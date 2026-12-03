@@ -67,7 +67,7 @@ function scrollDown() {
 
 // ------------------------------------------------------------------ codes
 
-/** A code that can be clicked: show a person, list the citations of a
+/** A code that can be clicked: show a person or a citation, list the citations of a
  *  source, or insert any other code at the cursor. */
 function codeLink(code) {
   if (!code) return "";
@@ -83,7 +83,7 @@ function codeLink(code) {
 }
 
 function clickCommand(code, kind) {
-  if (kind === "person") return `show ${code}`;
+  if (kind === "person" || kind === "citation") return `show ${code}`;
   if (kind === "source") return `list citations of ${code}`;
   return null;
 }
@@ -501,6 +501,7 @@ function renderOne(r) {
       return el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "), linkify(r.message));
     case "table": return renderTable(r);
     case "person": return renderPerson(r);
+    case "citation": return renderCitation(r);
     case "help": return renderHelp(r);
     default: return el("pre", { class: "json" }, JSON.stringify(r, null, 2));
   }
@@ -693,6 +694,63 @@ function renderPerson(d) {
     card.append(el("div", { class: "question" },
       el("div", { class: "row" }, codeLink(q.code), el("span", { class: "label" }, q.fact_type)),
       q.conclusions.map(renderConclusion)));
+  }
+  return card;
+}
+
+function renderCitation(c) {
+  const card = el("div", { class: "person citation" },
+    el("h3", {}, el("span", { class: "dim" }, "Citation"), codeLink(c.code),
+      c.locator ? el("span", { class: "name" }, c.locator) : null),
+    el("div", { class: "row" }, el("span", { class: "dim" }, "Source"), codeLink(c.source.code),
+      el("span", {}, c.source.title)),
+    c.text ? el("div", { class: "transcription" }, c.text) : null);
+
+  card.append(el("h4", {}, "Mentions"));
+  card.append(c.mentions.length ? el("ul", {}, c.mentions.map((m) => el("li", {},
+    el("div", { class: "row" }, codeLink(m.code),
+      m.name ? el("span", {}, m.name) : el("span", { class: "dim" }, "(no name)"),
+      m.identifications.length
+        ? [el("span", { class: "dim" }, "identified as"),
+           ...m.identifications.map((i) => el("span", { class: "row" },
+             codeLink(i.person), badges(i.status, i.confidence)))]
+        : el("span", { class: "dim" }, "not identified")))))
+    : el("div", { class: "empty" }, "(none)"));
+
+  card.append(el("h4", {}, "Evidences"));
+  if (!c.evidences.length) card.append(el("div", { class: "empty" }, "(none)"));
+  for (const e of c.evidences) {
+    const date = [e.date, e.end].filter(Boolean).join(" until ");
+    const facts = [];
+    if (date || e.written) facts.push(el("span", {},
+      date ? el("span", { class: "t-date" }, date) : null,
+      e.written ? el("span", { class: "dim" }, `${date ? " " : ""}(“${e.written}”)`) : null));
+    if (e.place) facts.push(el("span", {}, e.place));
+    if (e.attributes.length) facts.push(el("span", {}, e.attributes.map((a) => a.value).join(" ")));
+    const factNode = el("span", { class: "facts" });
+    facts.forEach((f, i) => { if (i) factNode.append(", "); factNode.append(f); });
+
+    const box = el("div", { class: "conclusion evidence-item" },
+      el("div", { class: "row" }, codeLink(e.code), el("span", { class: "label" }, e.fact_type),
+        factNode, el("span", { class: "dim" }, `${e.quality}, ${e.kind}`)));
+    if (e.roles.length) {
+      const p = el("div", { class: "sub" }, "roles: ");
+      e.roles.forEach((r, i) => {
+        if (i) p.append(", ");
+        p.append(codeLink(r.mention), ` as ${r.role}`);
+      });
+      box.append(p);
+    }
+    if (e.conclusions.length) {
+      box.append(el("table", { class: "evidence" }, el("tbody", {}, e.conclusions.map((k) => el("tr", {},
+        el("td", { class: `stance-${k.stance}` }, k.stance === "supports" ? "+ supports" : "− refutes"),
+        el("td", {}, codeLink(k.code)),
+        el("td", {}, codeLink(k.question), " ", k.fact_type),
+        el("td", {}, el("span", { class: "row" }, badges(k.status, k.confidence))),
+      )))));
+    }
+    if (e.note) box.append(el("div", { class: "sub" }, "note: ", e.note));
+    card.append(box);
   }
   return card;
 }

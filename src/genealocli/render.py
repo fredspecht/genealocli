@@ -9,7 +9,7 @@ from __future__ import annotations
 import unicodedata
 
 from .help import HelpResult
-from .results import Changed, Created, Dossier, Table
+from .results import Changed, CitationSheet, Created, Dossier, Table
 
 MAX_CELL = 60
 
@@ -40,6 +40,8 @@ def render(result) -> list:
         return _table(result)
     if isinstance(result, Dossier):
         return _dossier(result)
+    if isinstance(result, CitationSheet):
+        return _citation(result)
     if isinstance(result, HelpResult):
         return render_help(result)
     return [("", repr(result) + "\n")]
@@ -184,4 +186,62 @@ def _dossier(d: Dossier) -> list:
                 out.append(("class:dim", f"          {verb} {link['target']}{reason}\n"))
             if k["because"]:
                 out.append(("class:dim", f"          because: {k['because']}\n"))
+    return out
+
+
+def _evidence_date(e: dict) -> str:
+    """Date of an evidence in a citation sheet: day first, then as written."""
+    text = e["date"] or ""
+    if e["end"]:
+        text = f"{text} until {e['end']}".strip()
+    if e["written"]:
+        text = f'{text} ("{e["written"]}")' if text else f'"{e["written"]}"'
+    return text
+
+
+def _citation(c: CitationSheet) -> list:
+    out = [("class:title", "Citation "), ("class:code", c.code)]
+    out += [("", f"  {c.locator}\n")] if c.locator else [("", "\n")]
+    out += [("class:header", "  Source "), ("class:code", c.source["code"]),
+            ("", f"  {c.source['title']}\n")]
+    if c.text:
+        out += [("class:header", "  Text "), ("", f" \u201c{c.text}\u201d\n")]
+
+    out.append(("class:header", "  Mentions\n"))
+    if not c.mentions:
+        out.append(("class:dim", "    (none)\n"))
+    for m in c.mentions:
+        out += [("", "    "), ("class:code", m["code"])]
+        out += [("", f"  {m['name']}")] if m["name"] else [("class:dim", "  (no name)")]
+        if not m["identifications"]:
+            out.append(("class:dim", "  not identified"))
+        for j, i in enumerate(m["identifications"]):
+            out.append(("", ", " if j else "  identified as "))
+            out += [("class:code", i["person"]), ("", " ")] + _level(i["status"], i["confidence"])
+        out.append(("", "\n"))
+
+    out.append(("class:header", "  Evidences\n"))
+    if not c.evidences:
+        out.append(("class:dim", "    (none)\n"))
+    for e in c.evidences:
+        facts = [x for x in (_evidence_date(e), e["place"]) if x]
+        if e["attributes"]:
+            facts.append(" ".join(a["value"] for a in e["attributes"]))
+        out += [("", "    "), ("class:code", e["code"]), ("", f"  {e['fact_type']}")]
+        if facts:
+            out.append(("", "  " + ", ".join(facts)))
+        out.append(("class:dim", f"  ({e['quality']}, {e['kind']})\n"))
+        if e["roles"]:
+            out.append(("class:dim", "        roles: "))
+            for j, r in enumerate(e["roles"]):
+                if j:
+                    out.append(("class:dim", ", "))
+                out += [("class:code", r["mention"]), ("class:dim", f" as {r['role']}")]
+            out.append(("", "\n"))
+        for k in e["conclusions"]:
+            out += [("", f"        {k['stance']} "), ("class:code", k["code"]),
+                    ("", " ("), ("class:code", k["question"]), ("", f" {k['fact_type']})  ")]
+            out += _level(k["status"], k["confidence"]) + [("", "\n")]
+        if e["note"]:
+            out.append(("class:dim", f"        note: {e['note']}\n"))
     return out

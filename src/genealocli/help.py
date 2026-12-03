@@ -349,17 +349,20 @@ TOPICS = (
        aliases=("lister", "liste", "requête", "requêtes", "query", "sources",
                 "places", "citations")),
 
-    _T("show", "show : dossier complet d'une personne", "Requêtes",
-       "tout ce qui concerne une personne : identifications, questions, preuves",
-       signature="show PERSONNE",
-       syntax="show PERSONNE",
+    _T("show", "show : fiche d'une personne ou d'une citation", "Requêtes",
+       "dossier d'une personne (identifications, questions, preuves) ou fiche d'une citation",
+       signature="show PERSONNE | CITATION",
+       syntax="show PERSONNE\nshow CITATION",
        text="Affiche le dossier d'une personne : son nom retenu en titre, les mentions "
             "qui lui sont rattachées (avec citation et source), puis chaque question qui "
             "la concerne (dont ses questions de nom) avec ses conclusions et les preuves "
-            "pour et contre. Pour "
-            "l'instant, show n'accepte que le code d'une personne.",
-       examples=("show P1",),
-       see=("list", "person"),
+            "pour et contre. show C1 affiche la fiche d'une citation : sa source, sa "
+            "référence et son texte, ses mentions (avec le nom écrit et les personnes "
+            "identifiées), puis ses preuves (type, date jour en premier et telle qu'écrite, "
+            "lieu, qualité, rôles des mentions) avec les conclusions qu'elles soutiennent "
+            "ou réfutent. Les autres types de code ne sont pas encore acceptés.",
+       examples=("show P1", "show C1"),
+       see=("list", "person", "citation"),
        aliases=("afficher", "dossier", "fiche", "voir")),
 
     # ------------------------------------------------------------- shared
@@ -542,7 +545,7 @@ KEYWORD_DOC = {
     "person": "créer une personne", "question": "poser une question",
     "conclude": "conclure sur une question", "identify": "relier mention et personne",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
-    "link": "relier deux conclusions", "list": "lister", "show": "dossier d'une personne",
+    "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne ou d'une citation",
     "of": "de (citation, source ou personne)", "type": "type", "origin": "original, copie ou travail d'auteur",
     "reference": "cote, référence", "url": "adresse web", "locator": "emplacement dans la source",
     "text": "transcription", "in": "lieu parent", "coords": "latitude longitude",
