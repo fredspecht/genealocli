@@ -62,7 +62,8 @@ def test_show_person(loaded):
     assert [e["code"] for e in k1["evidence"]] == ["E1", "E3"]
     assert k1["place"]["label"] == "Strasbourg"
     text = plain(render(d))
-    assert "Person P1" in text and "replaces K1" in text
+    assert text.startswith("Person P1  Frédéric Specht\n") and "replaces K1" in text
+    assert "Names" not in text
     assert d.to_data()["result"] == "person"
 
 
