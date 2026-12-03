@@ -290,3 +290,21 @@ def test_failed_statement_binds_no_name(ex):
     with pytest.raises(DslError):
         run(ex, '@x = place "P" in L9')
     assert "@x" not in ex.names
+
+
+def test_mentions_creates_one_mention_per_name(ex):
+    results = run(ex, 'source "Acte de mariage":\n'
+                      '    citation locator "n° 12":\n'
+                      '        mentions @jean, @marie @temoin\n'
+                      '        evidence Marriage primary direct @jean as Husband, @marie as Wife\n'
+                      'person from @temoin possible')
+    mentions = [(r.code, r.name) for r in results if isinstance(r, Created) and r.kind == "mention"]
+    assert mentions == [("M1", "@jean"), ("M2", "@marie"), ("M3", "@temoin")]
+    assert ex.names["@temoin"] == "M3"
+    assert ex.conn.execute("SELECT COUNT(*) FROM mention WHERE id_citation = 1").fetchone()[0] == 3
+
+
+def test_mentions_only_in_a_citation_block(ex):
+    with pytest.raises(DslError) as e:
+        run(ex, 'source "A":\n    mentions @x')
+    assert "only in a citation block" in e.value.message

@@ -69,6 +69,9 @@ check("list questions", parse("list questions").statements[0] == ListQuery(1, "q
 check("explicit code still accepted", parse('S9 = source "x"').statements[0].code == "S9")
 check("from a local name", parse('from @acte:\n    citation').statements[0].owner == "@acte")
 
+check("mentions list", parse('from C1:\n    mentions @jean, @paul @jack').statements[0].items[0]
+      == Mentions(2, ("@jean", "@paul", "@jack")))
+
 def ev(line):
     return parse('from C1:\n    ' + line).statements[0].items[0]
 
@@ -132,6 +135,11 @@ fails("dangling comma", 'S = source "x" type "a",', 1, "after ','")
 fails("bad character", "list sources @", 1, "unexpected character")
 fails("bad escape", r'S = source "a\n"', 1, "escape")
 fails("error line in block", 'from S1:\n    C1 = citation locator "a"\n    C2 = citation oops', 3, "unexpected")
+fails("mentions without name", "from C1:\n    mentions", 2, "local name")
+fails("mentions with a code", "from C1:\n    mentions M1", 2, "local name")
+fails("mentions duplicate", "from C1:\n    mentions @a, @a", 2, "duplicate name")
+fails("mentions given a code", "from C1:\n    @a = mentions @b", 2, "cannot be given a code")
+fails("mentions outside block", "mentions @a", 1, "only allowed inside")
 fails("ending colon elsewhere", "list sources:", 1, "only 'from CODE:'")
 fails("colon on a place", 'place "x":\n    citation', 1, "only 'from CODE:'")
 fails("creation block not indented", 'source "x":\nlist sources', 1, "indented block")

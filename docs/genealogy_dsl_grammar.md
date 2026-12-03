@@ -1,8 +1,8 @@
-# DSL de saisie et d'interrogation : grammaire (version 0.7)
+# DSL de saisie et d'interrogation : grammaire (version 0.8)
 
 Langage de saisie des données, à mi-chemin entre langage naturel et SQL. Il alimente la base décrite dans `genealogy_mld.md` (SQLite, Python). Rien n'est encore implémenté : ce document sert à valider la syntaxe avant l'analyseur.
 
-Ajouts à la version 0.7 : `list questions [of PERSONNE]` liste les questions, toutes ou celles liées à une personne ; `list evidences [of CITATION | SOURCE | PERSONNE]` liste les preuves. Changements de la version 0.7 : plus besoin d'inventer un code. L'application attribue le code de chaque objet créé et l'affiche dans le message de création ; une création de source, de citation ou de question terminée par `:` ouvre directement son bloc ; un nom local `@nom = ...` permet de désigner l'objet plus loin dans le script ou la session. Version 0.6 : analyseur Python écrit à la main (`dsl_syntax.py`, sans dépendance), type de lieu accepté sans guillemets (`type municipality`), section « Analyseur syntaxique ». Version 0.5 : plus de commentaires dans le DSL ; plus de gestion de transaction, chaque instruction validée est écrite immédiatement dans la base. Version 0.4 : requêtes de lecture (`list`, `show`). Version 0.3 : un bloc `from Q1:` regroupe les conclusions d'une question. Version 0.2 : les blocs `from` s'appliquent aussi aux sources (`from S1:`), avec des blocs imbriqués ; un code est unique dans toute la base.
+Changements de la version 0.8 : `mentions @jean, @marie` crée plusieurs mentions en une ligne dans un bloc de citation. Ajouts à la version 0.7 : `list questions [of PERSONNE]` liste les questions, toutes ou celles liées à une personne ; `list evidences [of CITATION | SOURCE | PERSONNE]` liste les preuves. Version 0.7 : plus besoin d'inventer un code. L'application attribue le code de chaque objet créé et l'affiche dans le message de création ; une création de source, de citation ou de question terminée par `:` ouvre directement son bloc ; un nom local `@nom = ...` permet de désigner l'objet plus loin dans le script ou la session. Version 0.6 : analyseur Python écrit à la main (`dsl_syntax.py`, sans dépendance), type de lieu accepté sans guillemets (`type municipality`), section « Analyseur syntaxique ». Version 0.5 : plus de commentaires dans le DSL ; plus de gestion de transaction, chaque instruction validée est écrite immédiatement dans la base. Version 0.4 : requêtes de lecture (`list`, `show`). Version 0.3 : un bloc `from Q1:` regroupe les conclusions d'une question. Version 0.2 : les blocs `from` s'appliquent aussi aux sources (`from S1:`), avec des blocs imbriqués ; un code est unique dans toute la base.
 
 ## Principes
 
@@ -47,6 +47,7 @@ place         = "place" STRING { "type" NAME | "in" CODE
 (* blocks: indented, attached to one object, items depend on its kind *)
 from_block    = "from" CODE ":" { block_item } ;
 block_item    = [ target "=" ] ( block_citation | mention | evidence | block_conclude )
+              | mentions
               | [ target "=" ] block_citation ":" { block_item }
               | from_block ;
 block_citation = "citation" { "locator" STRING | "text" STRING } ;
@@ -54,6 +55,7 @@ block_conclude = "conclude" [ STATUS ] CONFIDENCE { co_clause } ;
 
 (* evidence layer *)
 mention       = "mention" ;
+mentions      = "mentions" LOCAL_NAME { [ "," ] LOCAL_NAME } ;  (* one mention per name *)
 evidence      = "evidence" NAME { QUALITY | KIND | ev_clause } ;
 ev_clause     = CODE "as" NAME                     (* a mention and its role *)
               | "on" date | "until" date
@@ -112,7 +114,7 @@ Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`
    Pas de référence en avant : un code ou un nom doit être défini plus haut ou exister déjà.
 3. **Blocs.** `from X:` rattache ses éléments à l'objet X, et les éléments permis dépendent du type de X :
    - source : des citations (`citation` sans `of`) et des blocs `from` imbriqués ;
-   - citation : des mentions et des preuves ;
+   - citation : des mentions et des preuves. `mentions @jean, @marie, @pierre` crée une mention par nom local, dans l'ordre, comme autant d'instructions `@nom = mention` (virgules facultatives, un nom ne peut pas être répété) ; chaque code attribué est affiché ;
    - question : des conclusions (`conclude` sans code de question).
 
    La création terminée par `:` (règle 2) ouvre un bloc de même nature. Un bloc `from C:` imbriqué dans un bloc `from S:` doit viser une citation de la source S. Un bloc de citation peut aussi s'écrire seul, au premier niveau. La forme `citation of S1` reste valable pour ajouter une citation à une source existante, hors bloc. De même, `conclude Q1 ...` reste valable hors bloc, avec le code de la question en premier argument. Un bloc de question ne contient que des conclusions : c'est le moyen de grouper les conclusions concurrentes d'une même question.
