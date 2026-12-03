@@ -125,8 +125,7 @@ Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`
 12. **Exécution et erreurs.** Il n'y a ni transaction visible, ni retour en arrière à la demande. Chaque instruction est validée (syntaxe, codes, règles de gestion) puis écrite immédiatement dans la base. Une instruction est atomique : en interne, elle s'exécute dans une transaction courte, ce qui permet de vérifier la règle « au moins une preuve soutient chaque conclusion », puisque `conclude` écrit la conclusion et ses liens `supported by` ensemble. Un bloc `from` n'écrit rien en lui-même : chacun de ses éléments est une instruction. À la première erreur, signalée avec son numéro de ligne, le script s'arrête : les instructions déjà appliquées restent en place et l'instruction fautive n'écrit rien.
 13. **Requêtes.** Elles sont en lecture seule et peuvent figurer dans un script : elles voient l'état courant de la base, donc toutes les instructions déjà exécutées. Le résultat est structuré (lignes, ou arbre pour `show`) : la CLI l'affiche en texte, et l'IHM pourra le recevoir en JSON. Les lignes sont dans l'ordre de création.
 14. **`list`.** `list sources` et `list places` donnent tous les objets du type. `list citations` donne toutes les citations, et `list citations of S1` celles d'une source : le code doit être celui d'une source. Colonnes : sources : `code`, `title`, `type`, `origin` ; lieux : `code`, `label`, `type`, lieu parent ; citations : `code`, source, `locator`, `text`.
-15. **`show P1`.** Dossier complet d'une personne. Dans cette première version, `show` n'accepte que le code d'une personne ; les autres types répondent par une erreur « not yet supported ». Le dossier contient, dans cet ordre :
-    - les noms conclus (conclusions des questions de type `Name`), avec statut et confiance ;
+15. **`show P1`.** Dossier complet d'une personne. Dans cette première version, `show` n'accepte que le code d'une personne ; les autres types répondent par une erreur « not yet supported ». Le dossier a pour titre le code de la personne suivi de son nom retenu (à défaut, le premier nom conclu). Il n'a pas de section propre aux noms : les noms apparaissent avec les autres questions, sous les questions de type `Name`. Il contient, dans cet ordre :
     - les identifications : les mentions rattachées à la personne, avec leur citation, leur source, le statut, la confiance et la justification ;
     - les questions qui concernent la personne ou dont une conclusion la fait participer, chacune avec toutes ses conclusions (statut, confiance, dates, lieu, justification, liens `replaces` et `derives from`) ;
     - pour chaque conclusion, les preuves qui la soutiennent ou la réfutent (type, qualité, type de preuve, date et lieu tels qu'écrits), avec leur citation et leur source.
@@ -266,9 +265,7 @@ show P1
 Aperçu de ce que `show P1` afficherait dans la CLI (format indicatif) :
 
 ```
-Person P1
-  Names
-    K2  Frédéric Specht  [retained, proved]
+Person P1  Frédéric Specht
   Identifications
     M1  civil record (C1, S1)    retained, proved
     M2  baptism record (C2, S2)  retained, probable

@@ -50,7 +50,7 @@ class Table:
 class Dossier:
     """Tree returned by `show P1`."""
     code: str
-    names: list = field(default_factory=list)
+    name: Optional[str] = None  # retained name, shown next to the code
     identifications: list = field(default_factory=list)
     questions: list = field(default_factory=list)
     line: int = 0

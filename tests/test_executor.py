@@ -52,7 +52,7 @@ def test_show_person(loaded):
     run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
     (d,) = run(loaded, "show P1")
     assert isinstance(d, Dossier)
-    assert d.names[0]["name"] == "Frédéric Specht"
+    assert d.name == "Frédéric Specht"
     assert [i["mention"] for i in d.identifications] == ["M1", "M2", "M3"]
     q1 = d.questions[0]
     assert q1["code"] == "Q1"

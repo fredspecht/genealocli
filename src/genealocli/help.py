@@ -336,12 +336,13 @@ TOPICS = (
                 "places", "citations")),
 
     _T("show", "show : dossier complet d'une personne", "Requêtes",
-       "tout ce qui concerne une personne : noms, identifications, questions, preuves",
+       "tout ce qui concerne une personne : identifications, questions, preuves",
        signature="show PERSONNE",
        syntax="show PERSONNE",
-       text="Affiche le dossier d'une personne : ses noms conclus, les mentions qui "
-            "lui sont rattachées (avec citation et source), puis chaque question qui "
-            "la concerne avec ses conclusions et les preuves pour et contre. Pour "
+       text="Affiche le dossier d'une personne : son nom retenu en titre, les mentions "
+            "qui lui sont rattachées (avec citation et source), puis chaque question qui "
+            "la concerne (dont ses questions de nom) avec ses conclusions et les preuves "
+            "pour et contre. Pour "
             "l'instant, show n'accepte que le code d'une personne.",
        examples=("show P1",),
        see=("list", "person"),
