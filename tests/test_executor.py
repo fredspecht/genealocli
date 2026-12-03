@@ -7,7 +7,7 @@ import pytest
 from genealocli.database import connect
 from genealocli.executor import DslError, Executor
 from genealocli.render import plain, render
-from genealocli.results import CitationSheet, Created, Dossier, Table
+from genealocli.results import CitationSheet, Created, Dossier, SourceSheet, Table
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -141,6 +141,23 @@ def test_show_citation(loaded):
     assert c.to_data()["result"] == "citation"
 
 
+def test_show_source(loaded):
+    (s,) = run(loaded, "show S1")
+    assert isinstance(s, SourceSheet) and s.title == "Civil birth record (example)"
+    assert s.origin == "original" and s.source_type == "civil registration"
+    assert s.citations == [{"code": "C1", "locator": "birth record (example)",
+                            "text": "Frédéric Specht, born 31 May 1986 in Strasbourg",
+                            "mentions": 1, "evidences": 2}]
+    assert s.persons == [{"code": "P1", "name": "Frédéric Specht", "via": [
+        {"mention": "M1", "citation": "C1", "status": "retained", "confidence": "proved"}]}]
+    text = plain(render(s))
+    assert text.startswith("Source S1  Civil birth record (example)\n")
+    assert "type civil registration · origin original" in text
+    assert "C1  birth record (example)  (1 mention, 2 evidences)" in text
+    assert "P1  Frédéric Specht  via M1 (C1) [retained, proved]" in text
+    assert s.to_data()["result"] == "source"
+
+
 def test_generated_codes_continue_numbering(loaded):
     (r,) = run(loaded, 'source "Census 1851"')
     assert r.code == "S4" and r.generated
@@ -155,7 +172,7 @@ def test_generated_codes_continue_numbering(loaded):
     ("list questions of S1", "S1 is a source, expected a person"),
     ("list questions of P9", "unknown code P9"),
     ("list evidences of Q1", "Q1 is a question, expected a citation or source or person"),
-    ("show S1", "not yet supported"),
+    ("show L1", "not yet supported"),
     ("show P9", "unknown code P9"),
     ("from P1:\n    mention", "needs a source, citation or question"),
     ("from C1:\n    citation", "not allowed in 'from C1:'"),

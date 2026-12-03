@@ -249,6 +249,7 @@ tr:hover td { background: var(--bg-soft); }
 .transcription::before { content: "“"; }
 .transcription::after { content: "”"; }
 .evidence-item .label { font-weight: 600; }
+.excerpt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70ch; }
 .question > .row .label { font-weight: 600; }
 .tag { color: var(--t-label); }
 .conclusion {

@@ -9,7 +9,7 @@ from __future__ import annotations
 import unicodedata
 
 from .help import HelpResult
-from .results import Changed, CitationSheet, Created, Dossier, Table
+from .results import Changed, CitationSheet, Created, Dossier, SourceSheet, Table
 
 MAX_CELL = 60
 
@@ -42,6 +42,8 @@ def render(result) -> list:
         return _dossier(result)
     if isinstance(result, CitationSheet):
         return _citation(result)
+    if isinstance(result, SourceSheet):
+        return _source(result)
     if isinstance(result, HelpResult):
         return render_help(result)
     return [("", repr(result) + "\n")]
@@ -244,4 +246,50 @@ def _citation(c: CitationSheet) -> list:
             out += _level(k["status"], k["confidence"]) + [("", "\n")]
         if e["note"]:
             out.append(("class:dim", f"        note: {e['note']}\n"))
+    return out
+
+
+EXCERPT = 80
+
+
+def _excerpt(text: str) -> str:
+    return text if len(text) <= EXCERPT else text[:EXCERPT - 1].rstrip() + "\u2026"
+
+
+def _count(n: int, word: str) -> str:
+    return f"{n} {word}" + ("s" if n != 1 else "")
+
+
+def _source(s: SourceSheet) -> list:
+    out = [("class:title", "Source "), ("class:code", s.code), ("", f"  {s.title}\n")]
+    details = [f"{k} {v}" for k, v in (("type", s.source_type), ("origin", s.origin),
+                                       ("reference", s.reference), ("url", s.url)) if v]
+    if details:
+        out.append(("class:dim", "  " + " \u00b7 ".join(details) + "\n"))
+
+    out.append(("class:header", "  Citations\n"))
+    if not s.citations:
+        out.append(("class:dim", "    (none)\n"))
+    for c in s.citations:
+        out += [("", "    "), ("class:code", c["code"])]
+        if c["locator"]:
+            out.append(("", f"  {c['locator']}"))
+        out.append(("class:dim", f"  ({_count(c['mentions'], 'mention')}, "
+                                 f"{_count(c['evidences'], 'evidence')})\n"))
+        if c["text"]:
+            out.append(("class:dim", f"        \u201c{_excerpt(c['text'])}\u201d\n"))
+
+    out.append(("class:header", "  Persons\n"))
+    if not s.persons:
+        out.append(("class:dim", "    (none)\n"))
+    for p in s.persons:
+        out += [("", "    "), ("class:code", p["code"])]
+        out += [("", f"  {p['name']}")] if p["name"] else [("class:dim", "  (no concluded name)")]
+        out.append(("class:dim", "  via "))
+        for j, v in enumerate(p["via"]):
+            if j:
+                out.append(("class:dim", ", "))
+            out += [("class:code", v["mention"]), ("class:dim", " ("), ("class:code", v["citation"]),
+                    ("class:dim", ") ")] + _level(v["status"], v["confidence"])
+        out.append(("", "\n"))
     return out

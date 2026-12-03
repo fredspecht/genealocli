@@ -127,12 +127,16 @@ Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`
 12. **Exécution et erreurs.** Il n'y a ni transaction visible, ni retour en arrière à la demande. Chaque instruction est validée (syntaxe, codes, règles de gestion) puis écrite immédiatement dans la base. Une instruction est atomique : en interne, elle s'exécute dans une transaction courte, ce qui permet de vérifier la règle « au moins une preuve soutient chaque conclusion », puisque `conclude` écrit la conclusion et ses liens `supported by` ensemble. Un bloc `from` n'écrit rien en lui-même : chacun de ses éléments est une instruction. À la première erreur, signalée avec son numéro de ligne, le script s'arrête : les instructions déjà appliquées restent en place et l'instruction fautive n'écrit rien.
 13. **Requêtes.** Elles sont en lecture seule et peuvent figurer dans un script : elles voient l'état courant de la base, donc toutes les instructions déjà exécutées. Le résultat est structuré (lignes, ou arbre pour `show`) : la CLI l'affiche en texte, et l'IHM pourra le recevoir en JSON. Les lignes sont dans l'ordre de création.
 14. **`list`.** `list sources` et `list places` donnent tous les objets du type. `list citations` donne toutes les citations, et `list citations of S1` celles d'une source : le code doit être celui d'une source. Colonnes : sources : `code`, `title`, `type`, `origin` ; lieux : `code`, `label`, `type`, lieu parent ; citations : `code`, source, `locator`, `text`. `list questions` donne toutes les questions, et `list questions of P1` celles liées à une personne (le code doit être celui d'une personne) : les questions qui la concernent (`about`) et celles dont une conclusion la fait participer, soit la même définition que la section Questions de `show`. Colonnes des questions : `code`, `type` (type de fait), `label`, `conclusions` (nombre), `retained` (conclusion retenue, vide sinon). `list evidences` donne toutes les preuves ; `list evidences of C1`, `of S1` ou `of P1` les limite à une citation, à une source ou à une personne (le code doit être l'un de ces trois). Les preuves d'une personne sont celles où figure une mention identifiée à cette personne, sauf identification écartée (`rejected`) ; une colonne `as` donne alors son rôle. Colonnes des preuves : `code`, `type` (type de fait), `quality`, `kind`, `date` (JJ/MM/AAAA, `until` pour la date de fin), `place` (tel qu'écrit), `citation`.
-15. **`show`.** Fiche d'un objet. `show` accepte le code d'une personne ou d'une citation ; les autres types répondent par une erreur « not yet supported ». Les dates sont affichées jour en premier.
+15. **`show`.** Fiche d'un objet. `show` accepte le code d'une personne, d'une source ou d'une citation ; les autres types répondent par une erreur « not yet supported ». Les dates sont affichées jour en premier.
 
     **`show P1`** : dossier complet d'une personne. Le dossier a pour titre le code de la personne suivi de son nom retenu (à défaut, le premier nom conclu). Il n'a pas de section propre aux noms : les noms apparaissent avec les autres questions, sous les questions de type `Name`. Il contient, dans cet ordre :
     - les identifications : les mentions rattachées à la personne, avec leur citation, leur source, le statut, la confiance et la justification ;
     - les questions qui concernent la personne ou dont une conclusion la fait participer, chacune avec toutes ses conclusions (statut, confiance, dates, lieu, justification, liens `replaces` et `derives from`) ;
     - pour chaque conclusion, les preuves qui la soutiennent ou la réfutent (type, qualité, type de preuve, date et lieu tels qu'écrits), avec leur citation et leur source.
+
+    **`show S1`** : fiche d'une source. Elle a pour titre le code de la source suivi de son titre, puis une ligne avec son type, son origine, sa référence et son url (ceux qui sont renseignés). Elle contient, dans cet ordre :
+    - les citations de la source : code, référence (`locator`), nombre de mentions et de preuves, et le début du texte (80 caractères dans la CLI) ;
+    - les personnes identifiées par les mentions de ses citations, avec leur nom retenu et, pour chaque mention, la citation, le statut et la confiance de l'identification (y compris les identifications proposées ou écartées).
 
     **`show C1`** : fiche d'une citation. Elle a pour titre le code de la citation suivi de sa référence (`locator`), et contient, dans cet ordre :
     - la source (code et titre) et le texte de la citation ;
@@ -271,6 +275,7 @@ list citations of S1
 list questions of P1
 list evidences of P1
 show P1
+show S1
 show C1
 ```
 
@@ -293,6 +298,18 @@ Person P1  Frédéric Specht
           supported by E5 (primary, C2/S2)
 ```
 
+Aperçu de ce que `show S1` afficherait dans la CLI (format indicatif) :
+
+```
+Source S1  Civil birth record (example)
+  type civil registration · origin original
+  Citations
+    C1  birth record (example)  (1 mention, 2 evidences)
+        “Frédéric Specht, born 31 May 1986 in Strasbourg”
+  Persons
+    P1  Frédéric Specht  via M1 (C1) [retained, proved]
+```
+
 Aperçu de ce que `show C1` afficherait dans la CLI (format indicatif) :
 
 ```
@@ -313,4 +330,4 @@ Citation C1  birth record (example)
 ## Points ouverts
 
 - **Mise à jour et suppression.** Requises par le projet, pas encore conçues. Pistes : `update CODE` avec les mêmes clauses qu'à la création ; `delete CODE` refusé tant que d'autres objets en dépendent, avec la liste de ces objets.
-- **Autres requêtes.** Par exemple les preuves d'une citation, les conclusions d'une question, `show` pour les autres types d'objets (sources, lieux, questions), des filtres `where`.
+- **Autres requêtes.** Par exemple les preuves d'une citation, les conclusions d'une question, `show` pour les autres types d'objets (lieux, questions, conclusions), des filtres `where`.

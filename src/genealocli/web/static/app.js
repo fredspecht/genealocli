@@ -67,8 +67,8 @@ function scrollDown() {
 
 // ------------------------------------------------------------------ codes
 
-/** A code that can be clicked: show a person or a citation, list the citations of a
- *  source, or insert any other code at the cursor. */
+/** A code that can be clicked: show a person, a source or a citation, or
+ *  insert any other code at the cursor. */
 function codeLink(code) {
   if (!code) return "";
   const kind = state.codes[code];
@@ -83,8 +83,7 @@ function codeLink(code) {
 }
 
 function clickCommand(code, kind) {
-  if (kind === "person" || kind === "citation") return `show ${code}`;
-  if (kind === "source") return `list citations of ${code}`;
+  if (kind === "person" || kind === "source" || kind === "citation") return `show ${code}`;
   return null;
 }
 
@@ -502,6 +501,7 @@ function renderOne(r) {
     case "table": return renderTable(r);
     case "person": return renderPerson(r);
     case "citation": return renderCitation(r);
+    case "source": return renderSource(r);
     case "help": return renderHelp(r);
     default: return el("pre", { class: "json" }, JSON.stringify(r, null, 2));
   }
@@ -695,6 +695,38 @@ function renderPerson(d) {
       el("div", { class: "row" }, codeLink(q.code), el("span", { class: "label" }, q.fact_type)),
       q.conclusions.map(renderConclusion)));
   }
+  return card;
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function renderSource(s) {
+  const details = [["type", s.source_type], ["origin", s.origin], ["reference", s.reference]]
+    .filter(([, v]) => v).map(([k, v]) => `${k} ${v}`);
+  const card = el("div", { class: "person source" },
+    el("h3", {}, el("span", { class: "dim" }, "Source"), codeLink(s.code),
+      el("span", { class: "name" }, s.title)),
+    details.length || s.url ? el("div", { class: "dim" }, details.join(" · "),
+      s.url ? [details.length ? " · url " : "url ",
+               el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.url)] : null)
+      : null);
+
+  card.append(el("h4", {}, "Citations"));
+  card.append(s.citations.length ? el("ul", {}, s.citations.map((c) => el("li", {},
+    el("div", { class: "row" }, codeLink(c.code), c.locator ? el("span", {}, c.locator) : null,
+      el("span", { class: "dim" }, `${plural(c.mentions, "mention")}, ${plural(c.evidences, "evidence")}`)),
+    c.text ? el("div", { class: "because excerpt" }, c.text) : null)))
+    : el("div", { class: "empty" }, "(none)"));
+
+  card.append(el("h4", {}, "Persons"));
+  card.append(s.persons.length ? el("ul", {}, s.persons.map((p) => el("li", {},
+    el("div", { class: "row" }, codeLink(p.code),
+      p.name ? el("span", {}, p.name) : el("span", { class: "dim" }, "(no concluded name)"),
+      el("span", { class: "dim" }, "via"),
+      p.via.map((v) => el("span", { class: "row" }, codeLink(v.mention),
+        el("span", { class: "dim" }, "(", codeLink(v.citation), ")"),
+        badges(v.status, v.confidence)))))))
+    : el("div", { class: "empty" }, "(none)"));
   return card;
 }
 
