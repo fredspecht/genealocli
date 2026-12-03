@@ -111,14 +111,14 @@ def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Opti
 # show PERSON
 # ---------------------------------------------------------------------------
 
-def _dates(conn, column: str, ident: int) -> dict:
+def _dates(conn, column: str, ident: int, lang: str = "en") -> dict:
     out = {}
     for r in conn.execute(
             "SELECT d.bound, d.year, d.month, d.day, d.qualifier, c.label AS calendar,"
             " d.julian_day_max, d.original_text FROM genealogical_date d"
             f" JOIN calendar c USING (id_calendar) WHERE d.{column} = ?", (ident,)):
         text = format_stored(r["year"], r["month"], r["day"], r["qualifier"], r["calendar"],
-                             r["julian_day_max"])
+                             r["julian_day_max"], lang)
         out[r["bound"]] = {"text": text, "written": r["original_text"]}
     return out
 
@@ -143,7 +143,7 @@ def _evidence_for(conn, conclusion_id: int) -> list:
             " JOIN source s ON s.id_source = c.id_source"
             " WHERE ce.id_conclusion = ? ORDER BY ce.stance DESC, e.id_evidence",
             (conclusion_id,)):
-        dates = _dates(conn, "id_evidence", r["id_evidence"])
+        dates = _dates(conn, "id_evidence", r["id_evidence"], "fr")
         out.append({
             "code": r["code"], "stance": r["stance"], "fact_type": r["fact_type"],
             "quality": r["information_quality"], "kind": r["evidence_kind"],
@@ -162,7 +162,7 @@ def _conclusions_for(conn, question_id: int) -> list:
             " FROM conclusion k LEFT JOIN place pl USING (id_place)"
             " WHERE k.id_question = ? ORDER BY k.id_conclusion", (question_id,)):
         kid = r["id_conclusion"]
-        dates = _dates(conn, "id_conclusion", kid)
+        dates = _dates(conn, "id_conclusion", kid, "fr")
         links = [{"type": l[0], "target": l[1], "reason": l[2]} for l in conn.execute(
             "SELECT cl.link_type, k2.code, cl.reason FROM conclusion_link cl"
             " JOIN conclusion k2 ON k2.id_conclusion = cl.id_conclusion_to"
@@ -256,7 +256,7 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: int, code: str,
             " JOIN fact_type ft USING (id_fact_type) WHERE e.id_citation = ?"
             " ORDER BY e.id_evidence", (citation_id,)).fetchall():
         eid = e["id_evidence"]
-        dates = _dates(conn, "id_evidence", eid)
+        dates = _dates(conn, "id_evidence", eid, "fr")
         start, end = dates.get("start", {}), dates.get("end", {})
         sheet.evidences.append({
             "code": e["code"], "fact_type": e["fact_type"],

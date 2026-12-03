@@ -34,7 +34,7 @@ def test_full_example_runs_on_an_empty_base():
     for example in TOPIC_BY_NAME["example"].examples:
         list(ex.run(example + "\n"))
     out = plain(render(list(ex.run("show P1"))[0]))
-    assert out.startswith("Person P1  Frédéric Specht\n") and "K1" in out
+    assert out.startswith("Personne P1  Frédéric Specht\n") and "K1" in out
 
 
 def test_topics_are_consistent():

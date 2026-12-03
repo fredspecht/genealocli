@@ -365,7 +365,10 @@ TOPICS = (
             "référence et son texte, ses mentions (avec le nom écrit et les personnes "
             "identifiées), puis ses preuves (type, date jour en premier et telle qu'écrite, "
             "lieu, qualité, rôles des mentions) avec les conclusions qu'elles soutiennent "
-            "ou réfutent. Les autres types de code ne sont pas encore acceptés.",
+            "ou réfutent. Les autres types de code ne sont pas encore acceptés. La fiche "
+            "est en français : statuts (retenue, proposée, écartée), confiance (prouvée, "
+            "probable…), qualité, types de fait et rôles de base sont traduits ; les "
+            "mots-clés à saisir restent en anglais.",
        examples=("show P1", "show S1", "show C1"),
        see=("list", "person", "source", "citation"),
        aliases=("afficher", "dossier", "fiche", "voir")),
@@ -387,9 +390,9 @@ TOPICS = (
             "entre parenthèses (grégorien par défaut) ; en républicain, 0002-01-12 "
             "est le 12 vendémiaire an II et le mois 13 désigne les jours "
             "complémentaires. written garde la date telle qu'écrite, dans une preuve "
-            "seulement. show affiche les dates jour en premier : 31/05/1986, 05/1850, "
-            "about 1850, between 05/1850 and 08/1850, 11/02/1700 (julian), "
-            "12/01/an II en républicain.",
+            "seulement. show affiche les dates jour en premier et en français : "
+            "31/05/1986, 05/1850, vers 1850, avant 03/1900, entre 05/1850 et 08/1850, "
+            "11/02/1700 (julien), 12/01/an II en républicain.",
        examples=(
            'on 1986-05-31',
            'on 1850-03',

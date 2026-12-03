@@ -71,6 +71,11 @@ def test_run_citation(console):
     assert sheet["evidences"][0]["conclusions"][0]["stance"] == "supports"
 
 
+def test_meta_gives_the_french_labels(console):
+    labels = console.meta()["labels"]
+    assert labels["retained"] == "retenue" and labels["Birth"] == "Naissance"
+
+
 def test_run_source(console):
     sheet = console.run("show S1")["results"][0]
     assert sheet["result"] == "source" and sheet["citations"][0]["code"] == "C1"

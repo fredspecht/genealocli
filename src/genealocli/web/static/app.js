@@ -10,6 +10,7 @@ const menu = $("#completions");
 
 const state = {
   codes: {},          // code -> kind (source, person...)
+  labels: {},         // French labels of the values shown by show
   history: [],        // oldest first
   histPos: null,      // index while browsing, null otherwise
   draft: "",
@@ -667,17 +668,30 @@ function renderTable(t) {
   return wrap;
 }
 
+// The output of show is in French; the DSL keywords stay in English.
+const fr = (v) => (v === null || v === undefined ? v : state.labels[v] ?? v);
+const NONE = "(aucune)";
+const period = (start, end) => (start && end ? `${start} jusqu'à ${end}` : start || "");
+const roleList = (prefix, items, codeOf, roleOf) => {
+  const p = el("div", { class: "sub" }, prefix);
+  items.forEach((x, i) => {
+    if (i) p.append(", ");
+    p.append(codeLink(codeOf(x)), ` comme ${fr(roleOf(x))}`);
+  });
+  return p;
+};
+
 function badges(status, confidence) {
   return [
-    status ? el("span", { class: "badge status" }, status) : null,
-    confidence ? el("span", { class: "badge confidence" }, confidence) : null,
+    status ? el("span", { class: "badge status", title: status }, fr(status)) : null,
+    confidence ? el("span", { class: "badge confidence", title: confidence }, fr(confidence)) : null,
   ];
 }
 
 function renderPerson(d) {
   const card = el("div", { class: "person" },
-    el("h3", {}, el("span", { class: "dim" }, "Person"), codeLink(d.code),
-      d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(no concluded name)")));
+    el("h3", {}, el("span", { class: "dim" }, "Personne"), codeLink(d.code),
+      d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)")));
 
   card.append(el("h4", {}, "Identifications"));
   card.append(d.identifications.length ? el("ul", {}, d.identifications.map((i) => el("li", {},
@@ -686,22 +700,22 @@ function renderPerson(d) {
       el("span", { class: "dim" }, "(", codeLink(i.citation), ", ", codeLink(i.source), ")"),
       badges(i.status, i.confidence)),
     i.justification ? el("div", { class: "because" }, i.justification) : null)))
-    : el("div", { class: "empty" }, "(none)"));
+    : el("div", { class: "empty" }, NONE));
 
   card.append(el("h4", {}, "Questions"));
-  if (!d.questions.length) card.append(el("div", { class: "empty" }, "(none)"));
+  if (!d.questions.length) card.append(el("div", { class: "empty" }, NONE));
   for (const q of d.questions) {
     card.append(el("div", { class: "question" },
-      el("div", { class: "row" }, codeLink(q.code), el("span", { class: "label" }, q.fact_type)),
+      el("div", { class: "row" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type))),
       q.conclusions.map(renderConclusion)));
   }
   return card;
 }
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 function renderSource(s) {
-  const details = [["type", s.source_type], ["origin", s.origin], ["reference", s.reference]]
+  const details = [["type", s.source_type], ["origine", fr(s.origin)], ["référence", s.reference]]
     .filter(([, v]) => v).map(([k, v]) => `${k} ${v}`);
   const card = el("div", { class: "person source" },
     el("h3", {}, el("span", { class: "dim" }, "Source"), codeLink(s.code),
@@ -714,19 +728,19 @@ function renderSource(s) {
   card.append(el("h4", {}, "Citations"));
   card.append(s.citations.length ? el("ul", {}, s.citations.map((c) => el("li", {},
     el("div", { class: "row" }, codeLink(c.code), c.locator ? el("span", {}, c.locator) : null,
-      el("span", { class: "dim" }, `${plural(c.mentions, "mention")}, ${plural(c.evidences, "evidence")}`)),
+      el("span", { class: "dim" }, `${plural(c.mentions, "mention")}, ${plural(c.evidences, "preuve")}`)),
     c.text ? el("div", { class: "because excerpt" }, c.text) : null)))
-    : el("div", { class: "empty" }, "(none)"));
+    : el("div", { class: "empty" }, NONE));
 
-  card.append(el("h4", {}, "Persons"));
+  card.append(el("h4", {}, "Personnes"));
   card.append(s.persons.length ? el("ul", {}, s.persons.map((p) => el("li", {},
     el("div", { class: "row" }, codeLink(p.code),
-      p.name ? el("span", {}, p.name) : el("span", { class: "dim" }, "(no concluded name)"),
-      el("span", { class: "dim" }, "via"),
+      p.name ? el("span", {}, p.name) : el("span", { class: "dim" }, "(aucun nom conclu)"),
+      el("span", { class: "dim" }, "par"),
       p.via.map((v) => el("span", { class: "row" }, codeLink(v.mention),
         el("span", { class: "dim" }, "(", codeLink(v.citation), ")"),
         badges(v.status, v.confidence)))))))
-    : el("div", { class: "empty" }, "(none)"));
+    : el("div", { class: "empty" }, NONE));
   return card;
 }
 
@@ -741,47 +755,40 @@ function renderCitation(c) {
   card.append(el("h4", {}, "Mentions"));
   card.append(c.mentions.length ? el("ul", {}, c.mentions.map((m) => el("li", {},
     el("div", { class: "row" }, codeLink(m.code),
-      m.name ? el("span", {}, m.name) : el("span", { class: "dim" }, "(no name)"),
+      m.name ? el("span", {}, m.name) : el("span", { class: "dim" }, "(sans nom)"),
       m.identifications.length
-        ? [el("span", { class: "dim" }, "identified as"),
+        ? [el("span", { class: "dim" }, "identifiée à"),
            ...m.identifications.map((i) => el("span", { class: "row" },
              codeLink(i.person), badges(i.status, i.confidence)))]
-        : el("span", { class: "dim" }, "not identified")))))
-    : el("div", { class: "empty" }, "(none)"));
+        : el("span", { class: "dim" }, "non identifiée")))))
+    : el("div", { class: "empty" }, NONE));
 
-  card.append(el("h4", {}, "Evidences"));
-  if (!c.evidences.length) card.append(el("div", { class: "empty" }, "(none)"));
+  card.append(el("h4", {}, "Preuves"));
+  if (!c.evidences.length) card.append(el("div", { class: "empty" }, NONE));
   for (const e of c.evidences) {
-    const date = [e.date, e.end].filter(Boolean).join(" until ");
+    const date = period(e.date, e.end);
     const facts = [];
     if (date || e.written) facts.push(el("span", {},
       date ? el("span", { class: "t-date" }, date) : null,
-      e.written ? el("span", { class: "dim" }, `${date ? " " : ""}(“${e.written}”)`) : null));
+      e.written ? el("span", { class: "dim" }, `${date ? " " : ""}(« ${e.written} »)`) : null));
     if (e.place) facts.push(el("span", {}, e.place));
     if (e.attributes.length) facts.push(el("span", {}, e.attributes.map((a) => a.value).join(" ")));
     const factNode = el("span", { class: "facts" });
     facts.forEach((f, i) => { if (i) factNode.append(", "); factNode.append(f); });
 
     const box = el("div", { class: "conclusion evidence-item" },
-      el("div", { class: "row" }, codeLink(e.code), el("span", { class: "label" }, e.fact_type),
-        factNode, el("span", { class: "dim" }, `${e.quality}, ${e.kind}`)));
-    if (e.roles.length) {
-      const p = el("div", { class: "sub" }, "roles: ");
-      e.roles.forEach((r, i) => {
-        if (i) p.append(", ");
-        p.append(codeLink(r.mention), ` as ${r.role}`);
-      });
-      box.append(p);
-    }
+      el("div", { class: "row" }, codeLink(e.code), el("span", { class: "label" }, fr(e.fact_type)),
+        factNode, el("span", { class: "dim" }, `${fr(e.quality)}, ${fr(e.kind)}`)));
+    if (e.roles.length) box.append(roleList("rôles : ", e.roles, (r) => r.mention, (r) => r.role));
     if (e.conclusions.length) {
       box.append(el("table", { class: "evidence" }, el("tbody", {}, e.conclusions.map((k) => el("tr", {},
-        el("td", { class: `stance-${k.stance}` }, k.stance === "supports" ? "+ supports" : "− refutes"),
+        el("td", { class: `stance-${k.stance}` }, k.stance === "supports" ? "+ soutient" : "− réfute"),
         el("td", {}, codeLink(k.code)),
-        el("td", {}, codeLink(k.question), " ", k.fact_type),
+        el("td", {}, codeLink(k.question), " ", fr(k.fact_type)),
         el("td", {}, el("span", { class: "row" }, badges(k.status, k.confidence))),
       )))));
     }
-    if (e.note) box.append(el("div", { class: "sub" }, "note: ", e.note));
+    if (e.note) box.append(el("div", { class: "sub" }, "note : ", e.note));
     card.append(box);
   }
   return card;
@@ -789,7 +796,7 @@ function renderCitation(c) {
 
 function renderConclusion(k) {
   const facts = [];
-  if (k.start) facts.push(el("span", { class: "t-date" }, k.start + (k.end ? ` until ${k.end}` : "")));
+  if (k.start) facts.push(el("span", { class: "t-date" }, period(k.start, k.end)));
   if (k.place) facts.push(el("span", {}, k.place.label, " ", el("span", { class: "dim" }, "("), codeLink(k.place.code), el("span", { class: "dim" }, ")")));
   if (k.attributes.length) facts.push(el("span", {}, k.attributes.map((a) => a.value).join(" ")));
   const factNode = el("span", { class: "facts" });
@@ -798,28 +805,23 @@ function renderConclusion(k) {
   const box = el("div", { class: `conclusion ${k.status}` },
     el("div", { class: "row" }, codeLink(k.code), factNode, badges(k.status, k.confidence)));
   if (k.participants.length) {
-    const p = el("div", { class: "sub" }, "participants: ");
-    k.participants.forEach((x, i) => {
-      if (i) p.append(", ");
-      p.append(codeLink(x.person), ` as ${x.role}`);
-    });
-    box.append(p);
+    box.append(roleList("participants : ", k.participants, (x) => x.person, (x) => x.role));
   }
   if (k.evidence.length) {
     box.append(el("table", { class: "evidence" }, el("tbody", {}, k.evidence.map((e) => el("tr", {},
-      el("td", { class: `stance-${e.stance}`, title: e.stance }, e.stance === "supports" ? "+ supported by" : "− refuted by"),
+      el("td", { class: `stance-${e.stance}`, title: e.stance }, e.stance === "supports" ? "+ soutenue par" : "− réfutée par"),
       el("td", {}, codeLink(e.code)),
-      el("td", {}, e.fact_type),
-      el("td", { class: "dim" }, `${e.quality}, ${e.kind}`),
+      el("td", {}, fr(e.fact_type)),
+      el("td", { class: "dim" }, `${fr(e.quality)}, ${fr(e.kind)}`),
       el("td", {}, [e.date, e.place].filter(Boolean).join(", ")),
       el("td", { class: "dim", title: e.source_title }, codeLink(e.citation), " / ", codeLink(e.source)),
     )))));
   }
   for (const l of k.links) {
-    const verb = l.type === "replaces" ? "replaces" : "derives from";
-    box.append(el("div", { class: "sub" }, `${verb} `, codeLink(l.target), l.reason ? `: ${l.reason}` : ""));
+    const verb = l.type === "replaces" ? "remplace" : "découle de";
+    box.append(el("div", { class: "sub" }, `${verb} `, codeLink(l.target), l.reason ? ` : ${l.reason}` : ""));
   }
-  if (k.note) box.append(el("div", { class: "sub" }, "note: ", k.note));
+  if (k.note) box.append(el("div", { class: "sub" }, "note : ", k.note));
   if (k.because) box.append(el("div", { class: "because" }, k.because));
   return box;
 }
@@ -879,6 +881,7 @@ async function init() {
     $("#db").textContent = meta.db;
     document.title = `genealocli · ${meta.db}`;
     setCodes(meta.codes);
+    state.labels = meta.labels || {};
     state.history = hist.items;
     welcome(meta);
   } catch (err) {
