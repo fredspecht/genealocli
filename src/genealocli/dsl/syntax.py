@@ -36,7 +36,7 @@ from typing import Optional
 __all__ = [
     "parse", "DslSyntaxError", "KEYWORDS",
     "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence",
-    "Person", "Identify", "Question", "Conclude", "StatusChange", "Link",
+    "Person", "SetDefaultQuestions", "Identify", "Question", "Conclude", "StatusChange", "Link",
     "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate",
 ]
 
@@ -168,6 +168,17 @@ class Person:
     mention: Optional[str] = None       # "person from M1 ..."
     confidence: Optional[str] = None
     justification: Optional[str] = None
+    # `with questions ...`: None without the clause, "default", "none", or
+    # "list" with the fact types in `questions`.
+    with_questions: Optional[str] = None
+    questions: tuple = ()
+
+
+@dataclass(frozen=True)
+class SetDefaultQuestions:
+    """`set default questions Name, Birth, Death` (or `none`)."""
+    line: int
+    fact_types: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -279,6 +290,7 @@ KEYWORDS = frozenset("""
     retained proposed rejected proved probable possible improbable
     original derivative authored gregorian julian republican
     sources places citations questions evidences
+    with set default none
 """.split())
 
 _TOP = {
@@ -287,6 +299,7 @@ _TOP = {
     "identify": "_identify", "retain": "_status_change",
     "reject": "_status_change", "propose": "_status_change",
     "link": "_link", "list": "_list", "show": "_show",
+    "set": "_set",
 }
 _BLOCK = {
     "citation": "_citation", "mentions": "_mentions",
@@ -903,7 +916,46 @@ class _Parser:
             tok = cur.peek()
             if tok is not None and tok.kind == "STRING":
                 justification = cur.string()
-        return Person(kw.line, code, mention, confidence, justification)
+        mode, types = None, ()
+        if not cur.at_end():
+            if cur.peek().kind == ",":
+                cur.next()
+            tok = cur.peek()
+            if not cur.is_word(tok, "with"):
+                cur.unexpected("'with questions' or the end of the statement", tok)
+            cur.next()
+            cur.expect("questions")
+            if cur.accept("default"):
+                mode = "default"
+            elif cur.accept("none"):
+                mode = "none"
+            else:
+                mode, types = "list", self._fact_type_list(cur)
+        return Person(kw.line, code, mention, confidence, justification, mode, types)
+
+    def _fact_type_list(self, cur) -> tuple:
+        """NAME { [","] NAME } up to the end of the statement, no repeats."""
+        names, seen = [], set()
+        while True:
+            tok = cur.peek()
+            name = cur.name("a fact type (Name, Birth, Death...)")
+            if name.lower() in seen:
+                self.err(f"fact type '{name}' is listed twice", tok)
+            seen.add(name.lower())
+            names.append(name)
+            if cur.at_end():
+                return tuple(names)
+            if cur.peek().kind == ",":
+                cur.next()
+                if cur.at_end():
+                    cur.fail_end("a fact type after ','")
+
+    def _set(self, cur, kw, code, in_block):
+        cur.expect("default")
+        cur.expect("questions")
+        if cur.accept("none"):
+            return SetDefaultQuestions(kw.line, ())
+        return SetDefaultQuestions(kw.line, self._fact_type_list(cur))
 
     def _identify(self, cur, kw, code, in_block):
         mention = cur.code("a mention code")

@@ -26,8 +26,10 @@ PRAGMA foreign_keys = ON;
 -- ------------------------------------------------------------
 
 CREATE TABLE fact_type (
-    id_fact_type INTEGER PRIMARY KEY,
-    label        TEXT NOT NULL UNIQUE
+    id_fact_type     INTEGER PRIMARY KEY,
+    label            TEXT NOT NULL UNIQUE,
+    -- 1: a question of this type is created by `person ... with questions default`
+    default_question INTEGER NOT NULL DEFAULT 0 CHECK (default_question IN (0, 1))
 );
 
 CREATE TABLE attribute_type (
@@ -352,6 +354,7 @@ INSERT INTO calendar (label) VALUES
 INSERT INTO fact_type (label) VALUES
     ('Birth'), ('Baptism'), ('Marriage'), ('Death'), ('Burial'),
     ('Name'), ('Occupation'), ('Residence');
+UPDATE fact_type SET default_question = 1 WHERE label IN ('Name', 'Birth', 'Death');
 
 INSERT INTO role (label) VALUES
     ('Child'), ('Father'), ('Mother'), ('Husband'), ('Wife'), ('Deceased'),

@@ -379,3 +379,33 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: 14.5px/1.5 
   .hints span:nth-child(n+4) { display: none; }
   .cmd { max-width: 92%; }
 }
+
+/* ---------------------------------------------------------------- questions of a new person */
+.offer {
+  border: 1px solid var(--faint); border-radius: 10px; padding: .7rem .9rem;
+  max-width: 36rem; background: var(--bg-soft);
+}
+.offer > .dim { font-size: 14px; margin-bottom: .5rem; }
+.offer-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .1rem 1rem; }
+@media (max-width: 520px) { .offer-opts { grid-template-columns: minmax(0, 1fr); } }
+.offer-opt { display: flex; gap: .5rem; align-items: baseline; padding: .2rem .3rem; border-radius: 6px; cursor: pointer; }
+.offer-opt:hover { background: var(--bg); }
+.offer-opt input { accent-color: var(--accent); }
+.offer-en { margin-left: auto; color: var(--t-label); font-size: 13px; }
+.offer-quick { margin-top: .4rem; font-size: 14px; display: flex; gap: 1rem; flex-wrap: wrap; }
+.offer-labels { display: flex; flex-direction: column; gap: .25rem; margin-top: .5rem; }
+.offer-labels label { display: flex; gap: .5rem; align-items: center; font-size: 14px; color: var(--dim); }
+.offer-labels label span { width: 7em; flex: none; }
+.offer-labels input {
+  flex: 1; min-width: 0; font: inherit; font-size: 15px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--faint); border-radius: 6px; padding: .1rem .4rem;
+}
+.offer-acts { display: flex; gap: .5rem; margin-top: .7rem; flex-wrap: wrap; }
+.offer-acts button {
+  border-radius: 6px; padding: .25rem .8rem; cursor: pointer; font-size: 15px;
+  border: 1px solid var(--faint); background: var(--bg);
+}
+.offer-acts .offer-go { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.offer-acts button:disabled { opacity: .5; cursor: default; }
+.offer button:focus-visible, .offer-opt:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.offer-done { font-size: 14px; border-left: 3px solid var(--faint); padding-left: .6rem; }

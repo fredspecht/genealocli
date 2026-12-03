@@ -1,8 +1,8 @@
-# DSL de saisie et d'interrogation : grammaire (version 0.9)
+# DSL de saisie et d'interrogation : grammaire (version 0.10)
 
 Langage de saisie des données, à mi-chemin entre langage naturel et SQL. Il alimente la base décrite dans `genealogy_mld.md` (SQLite, Python). Rien n'est encore implémenté : ce document sert à valider la syntaxe avant l'analyseur.
 
-Changements de la version 0.9 : `mentions` devient la seule façon de créer des mentions ; l'instruction `mention` (`@x = mention`, `M1 = mention`, mention sans nom) est retirée. Version 0.8 : `mentions @jean, @marie` crée plusieurs mentions en une ligne dans un bloc de citation. Ajouts à la version 0.7 : `list questions [of PERSONNE]` liste les questions, toutes ou celles liées à une personne ; `list evidences [of CITATION | SOURCE | PERSONNE]` liste les preuves. Version 0.7 : plus besoin d'inventer un code. L'application attribue le code de chaque objet créé et l'affiche dans le message de création ; une création de source, de citation ou de question terminée par `:` ouvre directement son bloc ; un nom local `@nom = ...` permet de désigner l'objet plus loin dans le script ou la session. Version 0.6 : analyseur Python écrit à la main (`dsl_syntax.py`, sans dépendance), type de lieu accepté sans guillemets (`type municipality`), section « Analyseur syntaxique ». Version 0.5 : plus de commentaires dans le DSL ; plus de gestion de transaction, chaque instruction validée est écrite immédiatement dans la base. Version 0.4 : requêtes de lecture (`list`, `show`). Version 0.3 : un bloc `from Q1:` regroupe les conclusions d'une question. Version 0.2 : les blocs `from` s'appliquent aussi aux sources (`from S1:`), avec des blocs imbriqués ; un code est unique dans toute la base.
+Changements de la version 0.10 : `person ... with questions Name, Birth, Death` crée la personne et une question par type de fait, liée à elle (`about`), en une seule instruction ; `with questions default` crée les questions par défaut, `with questions none` aucune ; `set default questions ...` règle la liste par défaut, gardée en base. Nouveaux mots réservés : `with`, `set`, `default`, `none`. Version 0.9 : `mentions` devient la seule façon de créer des mentions ; l'instruction `mention` (`@x = mention`, `M1 = mention`, mention sans nom) est retirée. Version 0.8 : `mentions @jean, @marie` crée plusieurs mentions en une ligne dans un bloc de citation. Ajouts à la version 0.7 : `list questions [of PERSONNE]` liste les questions, toutes ou celles liées à une personne ; `list evidences [of CITATION | SOURCE | PERSONNE]` liste les preuves. Version 0.7 : plus besoin d'inventer un code. L'application attribue le code de chaque objet créé et l'affiche dans le message de création ; une création de source, de citation ou de question terminée par `:` ouvre directement son bloc ; un nom local `@nom = ...` permet de désigner l'objet plus loin dans le script ou la session. Version 0.6 : analyseur Python écrit à la main (`dsl_syntax.py`, sans dépendance), type de lieu accepté sans guillemets (`type municipality`), section « Analyseur syntaxique ». Version 0.5 : plus de commentaires dans le DSL ; plus de gestion de transaction, chaque instruction validée est écrite immédiatement dans la base. Version 0.4 : requêtes de lecture (`list`, `show`). Version 0.3 : un bloc `from Q1:` regroupe les conclusions d'une question. Version 0.2 : les blocs `from` s'appliquent aussi aux sources (`from S1:`), avec des blocs imbriqués ; un code est unique dans toute la base.
 
 ## Principes
 
@@ -35,7 +35,7 @@ coded         = [ target "=" ] ( source | citation | place | person
               | [ target "=" ] ( source | citation | question ) ":" { block_item } ;
                                                    (* creation that opens its block *)
 target        = LOCAL_NAME | CODE ;                (* @fred, or an explicit code *)
-action        = identify | status_change | link ;
+action        = identify | status_change | link | set_default ;
 
 (* source layer *)
 source        = "source" STRING { "type" STRING | "origin" ORIGIN
@@ -62,7 +62,10 @@ ev_clause     = CODE "as" NAME                     (* a mention and its role *)
               | attribute | "note" STRING ;
 
 (* conclusion layer *)
-person        = "person" [ "from" CODE CONFIDENCE [ STRING ] ] ;
+person        = "person" [ "from" CODE CONFIDENCE [ STRING ] ]
+                [ "with" "questions" ( fact_types | "default" | "none" ) ] ;
+fact_types    = NAME { [ "," ] NAME } ;            (* fact types, no repeats *)
+set_default   = "set" "default" "questions" ( fact_types | "none" ) ;
 identify      = "identify" CODE "as" CODE [ STATUS ] CONFIDENCE [ STRING ] ;
 question      = "question" NAME STRING [ "about" CODE { "," CODE } ] ;
 conclude      = "conclude" CODE [ STATUS ] CONFIDENCE { co_clause } ;
@@ -122,6 +125,10 @@ Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`
 6. **`at`.** Dans une preuve, `at "texte"` est le lieu tel qu'écrit. Dans une conclusion, `at CODE` désigne un lieu normalisé défini par `place`.
 7. **Dates.** `on` donne le début et `until` la fin, chacun au plus une fois. `written` n'est permis que dans une preuve : il stocke la date telle qu'écrite dans le document. L'analyse calcule la fourchette en jours juliens. Pour `about`, `before`, `after` et `between`, les champs année, mois et jour gardent la première date saisie et la fourchette porte l'intervalle. Calendrier républicain : `0002-01-12 (republican)` pour le 12 vendémiaire an II ; le mois 13 désigne les jours complémentaires.
 8. **`person ... from M`** crée la personne et une identification retenue pour la mention. `identify` ajoute ou modifie une identification, avec le statut `proposed` par défaut.
+
+   **`with questions`** crée en plus une question par type de fait cité, liée à la personne (`about`), dans la même instruction atomique : un type inconnu ou cité deux fois refuse toute l'instruction, personne comprise. Les questions sont créées dans l'ordre de tri des questions d'une personne (`Name`, `Birth`, `Baptism`, `Marriage`, `Death`, `Burial`, puis les autres), quel que soit l'ordre saisi. Libellé généré : type de fait en français, puis le nom tel qu'écrit dans la mention identifiée (preuve `Name`, rôle `Holder`), à défaut le code de la personne : « Naissance de Jean Muller », « Nom d'Anne Roth », « Décès de P3 ». Si la personne reçoit un nom local, chaque question reçoit ce nom suivi de `_` et du type en minuscules (`@jean_name`, `@jean_birth`), utilisable aussitôt (`from @jean_birth:`). Le message de création affiche chaque code, avec son nom et son libellé. `with questions default` crée les questions des types par défaut ; `with questions none` n'en crée aucune. **Sans la clause, aucune question n'est créée** (comportement antérieur, scripts inchangés) ; la console web propose alors, sous le message de création, une carte où cocher les types voulus (les types par défaut cochés d'office) : elle envoie des instructions `question TYPE "libellé" about P3` ordinaires. Pas de carte pour un script chargé par `.load`.
+
+   **`set default questions Name, Birth, Death`** remplace la liste des types par défaut ; `set default questions none` la vide. Le réglage est gardé dans la base (colonne `fact_type.default_question`), donc commun au terminal et à la console web et à toutes les sessions. Valeur initiale : `Name`, `Birth`, `Death`.
 9. **Changements de statut.** `retain K4` échoue si une autre conclusion de la même question est déjà retenue : il faut d'abord `reject` l'ancienne. `retain M2 as P1` agit sur une identification.
 10. **Liens.** `link K4 replaces K1` : la conclusion K4 remplace K1, et les deux doivent répondre à la même question. `derives from` n'a pas cette contrainte.
 11. **Attributs.** Leur rang est celui de l'ordre d'apparition dans l'instruction. `given`, `family`, `nickname` et `occupation` sont des raccourcis vers les types d'attributs de même nom ; `attribute NAME STRING` couvre les types ajoutés plus tard.

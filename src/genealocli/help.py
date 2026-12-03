@@ -204,23 +204,51 @@ TOPICS = (
     # ------------------------------------------------------------- conclusion layer
     _T("person", "person : créer une personne", "Couche conclusion",
        "une personne conclue, souvent créée à partir d'une mention",
-       signature='[@nom =] person [from MENTION CONFIANCE ["justification"]]',
-       syntax='[@nom =] person\n'
-              '[@nom =] person from MENTION CONFIANCE ["justification"]',
+       signature='[@nom =] person [from MENTION CONFIANCE ["justification"]] '
+                 '[with questions TYPE {, TYPE} | default | none]',
+       syntax='[@nom =] person [from MENTION CONFIANCE ["justification"]]\n'
+              '    [with questions TYPE_DE_FAIT { , TYPE_DE_FAIT } | default | none]',
        text="Une personne est une conclusion : l'individu que le chercheur pense "
             "reconnaître derrière une ou plusieurs mentions. person from M1 crée la "
             "personne et une identification retenue de M1, avec un niveau de "
             "confiance (proved, probable, possible, improbable). Les autres mentions "
             "se rattachent ensuite avec identify. Le nom, la naissance, etc. ne sont "
             "pas des attributs de la personne : ce sont des conclusions (question puis "
-            "conclude).",
+            "conclude). with questions crée en même temps une question par type de "
+            "fait, liée à la personne (about), avec un libellé généré à partir du nom "
+            "écrit dans la mention : « Naissance de Jean Muller » (à défaut, le code de "
+            "la personne). with questions default crée les questions par défaut (Name, "
+            "Birth, Death au départ, à changer avec set default questions), with "
+            "questions none n'en crée aucune. Sans la clause, aucune question n'est "
+            "créée ; la console web propose alors de les cocher. Si la personne a un nom "
+            "local (@jean), chaque question en reçoit un : @jean_name, @jean_birth…, "
+            "utilisable aussitôt dans from @jean_birth:.",
        examples=(
            '@fred = person from M1 proved "Personne créée à partir de l\'acte de naissance."',
-           'person',
+           '@jean = person from @m_jean proved with questions Name, Birth, Marriage, Death',
+           '@marie = person from @m_marie probable with questions default',
+           'person with questions none',
            'show P1',
        ),
-       see=("identify", "question", "conclude", "show", "example"),
+       see=("identify", "question", "set", "conclude", "show", "example"),
        aliases=("personne", "personnes", "individu", "persons")),
+
+    _T("set", "set default questions : questions créées par défaut", "Couche conclusion",
+       "choisir les types de faits de person … with questions default",
+       signature='set default questions TYPE {, TYPE} | none',
+       syntax='set default questions TYPE_DE_FAIT { , TYPE_DE_FAIT }\n'
+              'set default questions none',
+       text="Remplace la liste des types de faits dont person … with questions default "
+            "crée une question. Le réglage est gardé dans la base (il vaut pour toutes "
+            "les sessions, terminal et web) ; au départ : Name, Birth, Death. La console "
+            "web coche ces types d'office sous chaque personne créée sans la clause "
+            "with questions. none vide la liste.",
+       examples=(
+           'set default questions Name, Birth, Baptism, Marriage, Death, Burial',
+           'set default questions none',
+       ),
+       see=("person", "question", "values"),
+       aliases=("default", "défaut", "réglage", "préselection", "présélection")),
 
     _T("identify", "identify : relier une mention à une personne", "Couche conclusion",
        "dire qu'une mention désigne une personne",
@@ -549,7 +577,7 @@ STATEMENT_TOPIC = {
     "mention": "mention", "mentions": "mention", "evidence": "evidence", "person": "person",
     "identify": "identify", "question": "question", "conclude": "conclude",
     "retain": "retain", "reject": "retain", "propose": "retain", "link": "link",
-    "list": "list", "show": "show",
+    "list": "list", "show": "show", "set": "set",
 }
 
 # Short meaning of every keyword, shown next to completions.
@@ -584,6 +612,9 @@ KEYWORD_DOC = {
     "republican": "calendrier républicain", "sources": "toutes les sources",
     "places": "tous les lieux", "citations": "citations",
     "questions": "questions", "evidences": "preuves",
+    "with": "with questions : questions créées avec la personne",
+    "set": "set default questions : questions par défaut",
+    "default": "les questions par défaut", "none": "aucune question",
 }
 
 KIND_LABEL = {

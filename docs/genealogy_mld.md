@@ -7,7 +7,7 @@ Notation : les attributs avant la barre `|` forment la clé primaire ; `#` dési
 ## Référentiels
 
 ```
-fact_type(id_fact_type | label)
+fact_type(id_fact_type | label, default_question)
 attribute_type(id_attribute_type | label)
 calendar(id_calendar | label)
 role(id_role | label)
