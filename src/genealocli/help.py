@@ -249,7 +249,7 @@ TOPICS = (
            '    conclude retained proved P1 as Child, on 1986-05-31 supported by E1',
            'question Marriage "Mariage de Jean et Marie" about P2, P3',
        ),
-       see=("conclude", "from", "values"),
+       see=("conclude", "from", "list", "values"),
        aliases=("questions", "recherche", "problème")),
 
     _T("conclude", "conclude : conclure sur une question", "Couche conclusion",
@@ -324,14 +324,21 @@ TOPICS = (
 
     # ------------------------------------------------------------- queries
     _T("list", "list : lister des objets", "Requêtes",
-       "lister les sources, les lieux ou les citations",
-       signature="list sources | list places | list citations [of SOURCE]",
-       syntax="list sources\nlist places\nlist citations [of SOURCE]",
+       "lister les sources, les lieux, les citations ou les questions",
+       signature="list sources | list places | list citations [of SOURCE] "
+                 "| list questions [of PERSONNE]",
+       syntax="list sources\nlist places\nlist citations [of SOURCE]\n"
+              "list questions [of PERSONNE]",
        text="Requêtes en lecture seule, dans l'ordre de création. list citations of S1 "
-            "se limite aux citations d'une source. Dans la console web, un code de "
+            "se limite aux citations d'une source. list questions of P1 donne les "
+            "questions liées à une personne, comme la section Questions de show : "
+            "celles qui la concernent (about) et celles dont une conclusion la fait "
+            "participer. Colonnes des questions : code, type de fait, libellé, nombre "
+            "de conclusions et conclusion retenue. Dans la console web, un code de "
             "source cliqué lance list citations of S….",
-       examples=("list sources", "list places", "list citations", "list citations of S1"),
-       see=("show", "source", "citation", "place"),
+       examples=("list sources", "list places", "list citations", "list citations of S1",
+                 "list questions", "list questions of P1"),
+       see=("show", "source", "citation", "place", "question"),
        aliases=("lister", "liste", "requête", "requêtes", "query", "sources",
                 "places", "citations")),
 
@@ -527,7 +534,7 @@ KEYWORD_DOC = {
     "conclude": "conclure sur une question", "identify": "relier mention et personne",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
     "link": "relier deux conclusions", "list": "lister", "show": "dossier d'une personne",
-    "of": "de (source)", "type": "type", "origin": "original, copie ou travail d'auteur",
+    "of": "de (source ou personne)", "type": "type", "origin": "original, copie ou travail d'auteur",
     "reference": "cote, référence", "url": "adresse web", "locator": "emplacement dans la source",
     "text": "transcription", "in": "lieu parent", "coords": "latitude longitude",
     "as": "rôle", "on": "date (début)", "until": "date de fin",
@@ -548,6 +555,7 @@ KEYWORD_DOC = {
     "gregorian": "calendrier grégorien", "julian": "calendrier julien",
     "republican": "calendrier républicain", "sources": "toutes les sources",
     "places": "tous les lieux", "citations": "citations",
+    "questions": "questions",
 }
 
 KIND_LABEL = {

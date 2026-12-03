@@ -48,6 +48,32 @@ def test_list_queries(loaded):
     assert isinstance(sources, Table)
 
 
+def test_list_questions_of_a_person(loaded):
+    run(loaded, """from C1:
+    @m_dad = mention
+    @e_dad = evidence Birth primary direct
+        @m_dad as Father
+@dad = person from @m_dad probable "Father named in the birth record."
+question Birth "Birth of the father" about @dad
+from Q1:
+    conclude proposed possible
+        P1 as Child, @dad as Father
+        supported by @e_dad""")
+    all_q, of_p1, of_dad = run(loaded, "list questions\nlist questions of P1\nlist questions of @dad")
+    assert all_q.columns == ["code", "type", "label", "conclusions", "retained"]
+    assert [r[0] for r in all_q.rows] == ["Q1", "Q2", "Q3", "Q4"]
+    assert all_q.rows[0] == ("Q1", "Birth", "Birth of Frédéric Specht", 3, "K1")
+    assert all_q.rows[3] == ("Q4", "Birth", "Birth of the father", 0, None)
+    assert of_p1.title == "Questions of P1"
+    assert [r[0] for r in of_p1.rows] == ["Q1", "Q2", "Q3"]
+    # Q4 is about the father; Q1 makes him a participant (as Father).
+    assert of_dad.title == "Questions of P2"
+    assert [r[0] for r in of_dad.rows] == ["Q1", "Q4"]
+    # Same definition as the Questions section of show.
+    dossier = run(loaded, "show P2")[0]
+    assert [q["code"] for q in dossier.questions] == ["Q1", "Q4"]
+
+
 def test_show_person(loaded):
     run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
     (d,) = run(loaded, "show P1")
@@ -78,6 +104,8 @@ def test_generated_codes_continue_numbering(loaded):
     ('S1 = source "dup"', "already used by a source"),
     ('X1 = place "x" in S1', "S1 is a source, expected a place"),
     ("list citations of C1", "C1 is a citation, expected a source"),
+    ("list questions of S1", "S1 is a source, expected a person"),
+    ("list questions of P9", "unknown code P9"),
     ("show S1", "not yet supported"),
     ("show P9", "unknown code P9"),
     ("from P1:\n    mention", "needs a source, citation or question"),

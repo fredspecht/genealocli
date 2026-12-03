@@ -500,8 +500,9 @@ class Executor:
     # ------------------------------------------------------------------ queries
 
     def _listquery(self, n: ListQuery, owner):
-        source_id = self._ref(n.of, "source", n.line) if n.of else None
-        return queries.list_query(self.conn, n.what, source_id, n.of, n.line)
+        table = "person" if n.what == "questions" else "source"
+        of_id = self._ref(n.of, table, n.line) if n.of else None
+        return queries.list_query(self.conn, n.what, of_id, n.of, n.line)
 
     def _show(self, n: Show, owner):
         found = resolve(self.conn, n.code)

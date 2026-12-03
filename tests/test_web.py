@@ -46,6 +46,13 @@ def test_run_query_and_codes(console):
     assert res["codes"]["P1"] == "person" and res["codes"]["S1"] == "source"
 
 
+def test_run_questions_of_person(console):
+    table = console.run("list questions of P1")["results"][0]
+    assert table["title"] == "Questions of P1"
+    assert table["columns"] == ["code", "type", "label", "conclusions", "retained"]
+    assert table["rows"][0]["code"] == "Q1" and table["rows"][0]["retained"] == "K1"
+
+
 def test_run_person(console):
     person = console.run("show P1")["results"][0]
     assert person["result"] == "person" and person["name"] == "Frédéric Specht"

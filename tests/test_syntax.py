@@ -62,7 +62,8 @@ check("B2 revision", [type(x).__name__ for x in b2.statements] == ["StatusChange
       and b2.statements[2].kind == "replaces" and b2.statements[2].because)
 d = parse(D)
 check("D queries", d.statements == (ListQuery(1, "sources"), ListQuery(2, "places"),
-      ListQuery(3, "citations", "S1"), Show(4, "P1")))
+      ListQuery(3, "citations", "S1"), ListQuery(4, "questions", "P1"), Show(5, "P1")))
+check("list questions", parse("list questions").statements[0] == ListQuery(1, "questions"))
 check("explicit code still accepted", parse('S9 = source "x"').statements[0].code == "S9")
 check("from a local name", parse('from @acte:\n    citation').statements[0].owner == "@acte")
 
@@ -123,6 +124,8 @@ fails("inconsistent indent", "from C1:\n    mention\n  mention", 3, "indentation
 fails("keyword as code", "source = source \"x\"", 1, "reserved")
 fails("code on query", "X = list sources", 1, "cannot be given a code")
 fails("trailing garbage", "list sources now", 1, "end of statement")
+fails("of on sources", "list sources of S1", 1, "end of statement")
+fails("unknown list", "list persons", 1, "'questions'")
 fails("dangling comma", 'S = source "x" type "a",', 1, "after ','")
 fails("bad character", "list sources @", 1, "unexpected character")
 fails("bad escape", r'S = source "a\n"', 1, "escape")

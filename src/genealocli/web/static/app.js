@@ -644,7 +644,7 @@ function renderMarked(target, tokens, span) {
   target.replaceChildren(part(before), mark, part(after));
 }
 
-const CODE_COLUMNS = new Set(["code", "source", "in"]);
+const CODE_COLUMNS = new Set(["code", "source", "in", "retained"]);
 const WIDE_COLUMNS = new Set(["title", "text", "locator", "label"]);
 
 function renderTable(t) {
