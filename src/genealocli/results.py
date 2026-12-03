@@ -41,7 +41,7 @@ class Table:
     line: int = 0
 
     def to_data(self) -> dict:
-        return {"result": "table", "title": self.title,
+        return {"result": "table", "title": self.title, "columns": list(self.columns),
                 "rows": [dict(zip(self.columns, r)) for r in self.rows]}
 
 

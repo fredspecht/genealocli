@@ -30,6 +30,25 @@ genealocli --json --db test.db run examples/d_queries.gen   # résultats en JSON
 
 `python -m genealocli` fonctionne aussi.
 
+### Console web
+
+```bash
+genealocli web                               # ouvre http://localhost:8765/ sur ./genealogy.db
+genealocli --db test.db web --load examples/a_frederic_specht.gen
+genealocli --db test.db web --port 9000 --no-browser
+```
+
+Même principe que la console du terminal (on tape des instructions du DSL, le résultat s'affiche sous la commande), mais dans le navigateur :
+
+- coloration syntaxique pendant la saisie (le même lexer que le terminal, couleurs adaptées au thème clair ou sombre) ;
+- complétion par Tab des mots-clés et des codes existants (menu quand il y a plusieurs choix, avec le type de chaque code) ;
+- historique partagé avec la console du terminal (`~/.genealocli_history`) ;
+- résultats dessinés : tableaux pour `list`, fiche pour `show P1` (noms, identifications, questions, conclusions avec statut et confiance, preuves pour et contre) ;
+- codes cliquables : une personne lance `show P1`, une source `list citations of S1`, les autres codes s'insèrent dans la saisie ;
+- glisser-déposer d'un fichier `.gen` pour l'exécuter, `.load FICHIER`, `.json` (vue JSON brute), `.clear` ou Ctrl+L.
+
+Le serveur n'utilise que la bibliothèque standard de Python. Il écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes venant d'autres sites.
+
 ### Dans la console
 
 | Touche | Effet |
@@ -64,7 +83,7 @@ Les libellés de référence (types de faits, rôles, types d'attributs) doivent
 
 ## Pas encore fait
 
-Mise à jour et suppression (`update`, `delete`), autres requêtes (`show` pour les autres types, filtres), IHM graphique de restitution (les résultats sont déjà disponibles en JSON pour elle).
+Mise à jour et suppression (`update`, `delete`), autres requêtes (`show` pour les autres types, filtres).
 
 ## Structure
 
@@ -79,6 +98,8 @@ src/genealocli/
   highlight.py    lexer Pygments et couleurs
   render.py       affichage texte des résultats
   repl.py         console interactive
+  web/server.py   console web : serveur HTTP et API JSON
+  web/static/     page de la console web (HTML, CSS, JavaScript)
   cli.py          point d'entrée
 examples/         exemples A, B et D de la grammaire
 tests/            pytest

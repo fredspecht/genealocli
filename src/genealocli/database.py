@@ -25,13 +25,15 @@ def schema_sql() -> str:
     return resources.files("genealocli").joinpath("schema.sql").read_text(encoding="utf-8")
 
 
-def connect(path: str = ":memory:") -> sqlite3.Connection:
+def connect(path: str = ":memory:", *, check_same_thread: bool = True) -> sqlite3.Connection:
     """Opens (and creates if needed) a genealogy database.
 
     The connection is in autocommit mode: the executor opens a short
-    transaction for each statement, as the grammar requires.
+    transaction for each statement, as the grammar requires. The web console
+    shares one connection between its threads (behind a lock), hence
+    `check_same_thread`.
     """
-    conn = sqlite3.connect(path, isolation_level=None)
+    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=check_same_thread)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     exists = conn.execute(
