@@ -69,6 +69,30 @@ def _cmd_repl(args) -> int:
     return 0
 
 
+def _cmd_web(args) -> int:
+    from .web.server import serve
+
+    conn = connect(args.db, check_same_thread=False)
+    history = None if args.db == ":memory:" else Path.home() / ".genealocli_history"
+    if args.load:
+        from .executor import Executor
+        executor = Executor(conn)
+        for path in args.load:
+            try:
+                for _ in executor.run(_read(path)):
+                    pass
+            except (DslSyntaxError, DslError) as exc:
+                print(f"{path}: {exc.pretty()}", file=sys.stderr)
+                return 1
+    try:
+        serve(conn, args.db, host=args.host, port=args.port,
+              open_browser=not args.no_browser, history_file=history)
+    except OSError as exc:
+        print(f"cannot listen on {args.host}:{args.port}: {exc.strerror or exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="genealocli",
@@ -92,6 +116,15 @@ def build_parser() -> argparse.ArgumentParser:
     c = sub.add_parser("check", help="check the syntax of a script, without the base")
     c.add_argument("file")
     c.set_defaults(func=_cmd_check)
+
+    w = sub.add_parser("web", help="console in the web browser")
+    w.add_argument("--port", type=int, default=8765, help="port (default 8765; 0 picks a free one)")
+    w.add_argument("--host", default="127.0.0.1",
+                   help="address to listen on (default 127.0.0.1, this computer only)")
+    w.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    w.add_argument("--load", action="append", metavar="FILE",
+                   help="run a script before starting (repeatable)")
+    w.set_defaults(func=_cmd_web)
 
     h = sub.add_parser("highlight", help="print a script with syntax highlighting")
     h.add_argument("file")

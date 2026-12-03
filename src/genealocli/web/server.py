@@ -1,0 +1,320 @@
+"""Local web console: a small HTTP server that runs the DSL for the browser.
+
+It reuses the parser, the executor and the lexer of the command line tool and
+only adds a JSON API in front of them:
+
+  GET  /api/meta                 base name, codes in the base with their kind
+  GET  /api/history              history shared with the terminal console
+  POST /api/highlight {text}     tokens of the text, with their colour class
+  POST /api/complete {text,pos}  completions of the word before the cursor
+  POST /api/run {text}           runs statements or a console command
+
+Standard library only (http.server). The server listens on 127.0.0.1 by
+default and refuses requests whose Host is not local, so that another web
+page cannot reach it through DNS rebinding.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import threading
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib import resources
+from pathlib import Path
+from typing import Optional
+
+from pygments.token import Comment, Error, Keyword, Literal, Name, Number, Operator, Punctuation, String
+
+from .. import __version__
+from ..database import CODED_TABLES
+from ..dsl.syntax import KEYWORDS
+from ..executor import DslError, DslSyntaxError, Executor
+from ..highlight import Code, Confidence, Date, GenealogyDslLexer, Label, MetaCommand, Status
+
+_WORD = re.compile(r"[A-Za-z0-9_-]+$")
+
+# Most specific token types first: Status is a sub-type of Keyword, etc.
+_TOKEN_CLASSES = [
+    (Status, "status"), (Confidence, "confidence"), (Keyword, "keyword"),
+    (Code, "code"), (Label, "label"), (Date, "date"), (String, "string"),
+    (Number, "number"), (MetaCommand, "meta"), (Error, "error"),
+    (Operator, "punct"), (Punctuation, "punct"), (Comment, "meta"),
+    (Name, "label"), (Literal, "date"),
+]
+
+HELP = """\
+Type DSL statements: they are written to the base as soon as they are valid.
+
+  Enter              runs the statement
+  a line ending with ':' (from S1:) opens a block, finish it with an empty line
+  Shift+Enter        new line inside a statement
+  Tab                completes keywords and existing codes
+  Up / Down          history (shared with the terminal console)
+  Ctrl+L             clears the screen
+  click on a code    show P1, list citations of S1, or inserts the code
+
+Queries:  list sources | list places | list citations [of S1] | show P1
+
+Commands:
+  .help              this help
+  .load FILE         runs a script file (path on this computer)
+  .clear             clears the screen
+  .json              toggles the raw JSON view of the results
+  drop a .gen file on the page to run it"""
+
+
+def token_class(ttype) -> str:
+    for parent, name in _TOKEN_CLASSES:
+        if ttype in parent:
+            return name
+    return ""
+
+
+def highlight_tokens(text: str) -> list:
+    """[[class, text], ...]; joining the texts gives `text` back exactly."""
+    out: list = []
+    for ttype, value in GenealogyDslLexer(stripnl=False, ensurenl=False).get_tokens(text):
+        cls = token_class(ttype)
+        if out and out[-1][0] == cls:
+            out[-1][1] += value
+        else:
+            out.append([cls, value])
+    return out
+
+
+def is_complete(text: str) -> bool:
+    """Same rule as the terminal console: a block ends with an empty line."""
+    lines = text.split("\n")
+    if not any(line.rstrip().endswith(":") for line in lines):
+        return True
+    return len(lines) > 1 and lines[-1].strip() == ""
+
+
+class Console:
+    """The state of one web console: a base, its executor and its history."""
+
+    def __init__(self, conn: sqlite3.Connection, db_label: str,
+                 history_file: Optional[Path] = None) -> None:
+        self.conn = conn
+        self.db_label = db_label
+        self.executor = Executor(conn)
+        self.history_file = history_file
+        self.lock = threading.Lock()
+
+    # ------------------------------------------------------------ queries
+
+    def codes(self) -> dict:
+        """{code: kind} for every code in the base."""
+        out = {}
+        for table, (_, kind) in CODED_TABLES.items():
+            for (code,) in self.conn.execute(f"SELECT code FROM {table} ORDER BY id_{table}"):
+                out[code] = kind
+        return out
+
+    def meta(self) -> dict:
+        with self.lock:
+            return {"version": __version__, "db": self.db_label, "codes": self.codes(),
+                    "keywords": sorted(KEYWORDS)}
+
+    def complete(self, text: str, pos: int) -> dict:
+        before = text[:pos]
+        m = _WORD.search(before)
+        word = m.group(0) if m else ""
+        if not word:
+            return {"start": pos, "word": "", "items": []}
+        low = word.lower()
+        with self.lock:
+            codes = self.codes()
+        items = [{"text": c, "kind": k} for c, k in codes.items()
+                 if c.startswith(word) and c != word]
+        items += [{"text": kw, "kind": "keyword"} for kw in sorted(KEYWORDS)
+                  if kw.startswith(low) and kw != low]
+        return {"start": pos - len(word), "word": word, "items": items}
+
+    # ------------------------------------------------------------ history
+
+    def history(self) -> list:
+        """Oldest first. Same file format as prompt_toolkit's FileHistory."""
+        if not self.history_file or not self.history_file.exists():
+            return []
+        from prompt_toolkit.history import FileHistory
+        return list(reversed(list(FileHistory(str(self.history_file)).load_history_strings())))
+
+    def remember(self, text: str) -> None:
+        if not self.history_file:
+            return
+        from prompt_toolkit.history import FileHistory
+        try:
+            FileHistory(str(self.history_file)).store_string(text)
+        except OSError:
+            pass
+
+    # ------------------------------------------------------------ running
+
+    def run(self, text: str, remember: bool = True) -> dict:
+        stripped = text.strip()
+        if not stripped:
+            return {"results": []}
+        if remember:
+            self.remember(text.rstrip("\n"))
+        if stripped.startswith("."):
+            return self.command(stripped)
+        return self.execute(text)
+
+    def command(self, line: str) -> dict:
+        name, _, arg = line.partition(" ")
+        name = name.lower()
+        if name == ".help":
+            return {"results": [{"result": "help", "text": HELP}]}
+        if name in (".clear", ".json"):
+            return {"results": [], "client": name[1:]}
+        if name == ".load":
+            path = Path(arg.strip()).expanduser()
+            if not arg.strip():
+                return {"results": [], "error": {"message": ".load needs a file name"}}
+            try:
+                script = path.read_text(encoding="utf-8")
+            except OSError as exc:
+                return {"results": [], "error": {"message": f"cannot read {path}: {exc.strerror or exc}"}}
+            out = self.execute(script)
+            out["loaded"] = {"path": str(path), "tokens": highlight_tokens(script)}
+            return out
+        if name in (".quit", ".exit", ".q"):
+            return {"results": [], "error": {"message": "close the browser tab to leave; "
+                                                        "stop the server with Ctrl-C"}}
+        return {"results": [], "error": {"message": f"unknown command {name}; type .help"}}
+
+    def execute(self, text: str) -> dict:
+        results: list = []
+        error = None
+        with self.lock:
+            try:
+                for result in self.executor.run(text):
+                    results.append(result.to_data())
+            except DslSyntaxError as exc:
+                error = {"kind": "syntax", "message": exc.message, "line": exc.line,
+                         "column": exc.column, "source": exc.source_line}
+            except DslError as exc:
+                error = {"kind": "semantic", "message": exc.message, "line": exc.line,
+                         "source": exc.source_line}
+            codes = self.codes()
+        out = {"results": results, "codes": codes}
+        if error:
+            out["error"] = error
+        return out
+
+
+# ---------------------------------------------------------------------------
+# HTTP
+# ---------------------------------------------------------------------------
+
+_STATIC_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+                 ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
+
+
+def _static(name: str) -> Optional[bytes]:
+    root = resources.files("genealocli.web").joinpath("static")
+    if "/" in name or name.startswith("."):
+        return None
+    item = root.joinpath(name)
+    return item.read_bytes() if item.is_file() else None
+
+
+class Handler(BaseHTTPRequestHandler):
+    console: Console
+    check_host = True
+    server_version = f"genealocli/{__version__}"
+
+    def log_message(self, fmt, *args):  # quiet: the terminal shows only errors
+        pass
+
+    def _host_ok(self) -> bool:
+        if not self.check_host:
+            return True
+        host = self.headers.get("Host") or ""
+        host = host.split("]")[0] + "]" if host.startswith("[") else host.rsplit(":", 1)[0]
+        return host in _LOCAL_HOSTS
+
+    def _send(self, status: int, body: bytes, ctype: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, data, status: int = 200) -> None:
+        self._send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"),
+                   "application/json; charset=utf-8")
+
+    def do_GET(self):
+        if not self._host_ok():
+            return self._json({"error": "forbidden host"}, HTTPStatus.FORBIDDEN)
+        path = self.path.split("?", 1)[0]
+        if path == "/api/meta":
+            return self._json(self.console.meta())
+        if path == "/api/history":
+            return self._json({"items": self.console.history()})
+        name = "index.html" if path == "/" else path.lstrip("/")
+        body = _static(name)
+        if body is None:
+            return self._json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+        ctype = _STATIC_TYPES.get(Path(name).suffix, "application/octet-stream")
+        self._send(200, body, ctype)
+
+    def do_POST(self):
+        if not self._host_ok():
+            return self._json({"error": "forbidden host"}, HTTPStatus.FORBIDDEN)
+        # A JSON body cannot be sent cross-origin without a preflight, which
+        # this server never answers: other web sites cannot post here.
+        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            return self._json({"error": "expected JSON"}, HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            data = json.loads(self.rfile.read(length) or b"{}")
+            text = str(data.get("text", ""))
+        except (ValueError, AttributeError):
+            return self._json({"error": "bad JSON"}, HTTPStatus.BAD_REQUEST)
+        path = self.path.split("?", 1)[0]
+        if path == "/api/run":
+            return self._json(self.console.run(text, remember=bool(data.get("remember", True))))
+        if path == "/api/highlight":
+            return self._json({"tokens": highlight_tokens(text), "complete": is_complete(text)})
+        if path == "/api/complete":
+            pos = int(data.get("pos", len(text)))
+            return self._json(self.console.complete(text, max(0, min(pos, len(text)))))
+        return self._json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+
+
+def make_server(console: Console, host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
+    handler = type("ConsoleHandler", (Handler,), {
+        "console": console,
+        "check_host": host in ("127.0.0.1", "localhost", "::1"),
+    })
+    server = ThreadingHTTPServer((host, port), handler)
+    server.daemon_threads = True
+    return server
+
+
+def serve(conn: sqlite3.Connection, db_label: str, host: str = "127.0.0.1", port: int = 8765,
+          open_browser: bool = True, history_file: Optional[Path] = None) -> None:
+    console = Console(conn, db_label, history_file)
+    server = make_server(console, host, port)
+    shown = "localhost" if host in ("127.0.0.1", "::1") else host
+    url = f"http://{shown}:{server.server_address[1]}/"
+    print(f"genealocli web console on {url}  (base: {db_label})")
+    print("Ctrl-C to stop.")
+    if open_browser:
+        threading.Timer(0.3, webbrowser.open, args=(url,)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        server.server_close()

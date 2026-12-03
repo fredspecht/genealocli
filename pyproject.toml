@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "genealocli"
 version = "0.1.0"
-description = "Interactive console for an evidence-centred genealogy DSL (SQLite)"
+description = "Interactive console (terminal and web) for an evidence-centred genealogy DSL (SQLite)"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
@@ -23,7 +23,7 @@ genealocli = "genealocli.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-genealocli = ["schema.sql"]
+genealocli = ["schema.sql", "web/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

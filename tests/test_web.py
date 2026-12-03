@@ -1,0 +1,125 @@
+"""Web console: JSON API over the existing parser and executor."""
+
+import json
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from genealocli.database import connect
+from genealocli.web.server import Console, highlight_tokens, is_complete, make_server
+
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+@pytest.fixture
+def console(tmp_path):
+    conn = connect(":memory:", check_same_thread=False)
+    c = Console(conn, ":memory:", history_file=tmp_path / "history")
+    c.run((EXAMPLES / "a_frederic_specht.gen").read_text(encoding="utf-8"), remember=False)
+    return c
+
+
+def test_highlight_round_trip_and_classes():
+    text = 'from S1:\n    K1 = conclude retained proved\n        P1 as Child, on 1986-05-31 "x"\n'
+    tokens = highlight_tokens(text)
+    assert "".join(t for _, t in tokens) == text
+    classes = {t.strip(): c for c, t in tokens if t.strip()}
+    assert classes["from"] == "keyword" and classes["S1"] == "code"
+    assert classes["retained"] == "status" and classes["proved"] == "confidence"
+    assert classes["1986-05-31"] == "date" and classes['"x"'] == "string"
+
+
+def test_is_complete_matches_terminal():
+    assert is_complete("list sources")
+    assert not is_complete("from S1:\n    citation")
+    assert is_complete("from S1:\n    citation\n")
+
+
+def test_run_query_and_codes(console):
+    res = console.run("list citations of S1")
+    table = res["results"][0]
+    assert table["result"] == "table" and table["columns"] == ["code", "source", "locator", "text"]
+    assert table["rows"][0]["code"] == "C1"
+    assert res["codes"]["P1"] == "person" and res["codes"]["S1"] == "source"
+
+
+def test_run_person(console):
+    person = console.run("show P1")["results"][0]
+    assert person["result"] == "person" and person["names"][0]["name"] == "Frédéric Specht"
+
+
+def test_errors_keep_results_before(console):
+    res = console.run('S9 = source "A"\nshow S9')
+    assert res["results"][0] == {"result": "created", "kind": "source", "code": "S9",
+                                 "line": 1, "generated": False}
+    assert res["error"]["kind"] == "semantic" and res["error"]["line"] == 2
+    syntax = console.run("list place")["error"]
+    assert syntax["kind"] == "syntax" and syntax["column"] == 6
+
+
+def test_commands(console, tmp_path):
+    assert console.run(".help")["results"][0]["result"] == "help"
+    assert console.run(".clear")["client"] == "clear"
+    script = tmp_path / "q.gen"
+    script.write_text("list places\n", encoding="utf-8")
+    res = console.run(f".load {script}")
+    assert res["results"][0]["title"] == "Places" and res["loaded"]["path"] == str(script)
+    assert "cannot read" in console.run(".load /nonexistent.gen")["error"]["message"]
+    assert "unknown command" in console.run(".nope")["error"]["message"]
+
+
+def test_history_is_shared_file(console):
+    console.run("list sources")
+    console.run("from S1:\n    citation locator \"p\"\n")
+    assert console.history()[-2:] == ["list sources", 'from S1:\n    citation locator "p"']
+
+
+def test_complete(console):
+    res = console.complete("show P", 6)
+    assert res["start"] == 5
+    assert res["items"][0] == {"text": "P1", "kind": "person"}
+    assert {"text": "person", "kind": "keyword"} in res["items"]
+    assert console.complete("show ", 5)["items"] == []
+
+
+@pytest.fixture
+def server(console):
+    srv = make_server(console, "127.0.0.1", 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+    srv.server_close()
+
+
+def _post(url, data, ctype="application/json", host=None):
+    req = urllib.request.Request(url, json.dumps(data).encode(), {"Content-Type": ctype})
+    if host:
+        req.add_header("Host", host)
+    with urllib.request.urlopen(req) as r:
+        return json.loads(r.read())
+
+
+def test_http(server):
+    with urllib.request.urlopen(server + "/") as r:
+        assert b"genealocli" in r.read()
+    with urllib.request.urlopen(server + "/app.js") as r:
+        assert r.headers["Content-Type"].startswith("text/javascript")
+    meta = json.loads(urllib.request.urlopen(server + "/api/meta").read())
+    assert meta["codes"]["S1"] == "source"
+    assert _post(server + "/api/run", {"text": "list sources"})["results"][0]["title"] == "Sources"
+    assert _post(server + "/api/complete", {"text": "li", "pos": 2})["items"][0]["text"] == "link"
+
+
+def test_http_refuses_foreign_requests(server):
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        _post(server + "/api/run", {"text": "list sources"}, ctype="text/plain")
+    assert exc.value.code == 415
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        _post(server + "/api/run", {"text": "list sources"}, host="evil.example:8765")
+    assert exc.value.code == 403
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        urllib.request.urlopen(server + "/../pyproject.toml")
+    assert exc.value.code == 404

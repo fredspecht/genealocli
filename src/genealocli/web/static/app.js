@@ -1,0 +1,663 @@
+/* genealocli web console: a console in the browser, results drawn as HTML. */
+"use strict";
+
+const $ = (sel) => document.querySelector(sel);
+const input = $("#input");
+const hl = $("#hl");
+const transcript = $("#transcript");
+const scroller = $("#scroll");
+const menu = $("#completions");
+
+const state = {
+  codes: {},          // code -> kind (source, person...)
+  history: [],        // oldest first
+  histPos: null,      // index while browsing, null otherwise
+  draft: "",
+  tokens: [],         // highlight of the current input
+  tokensText: "",
+  tokensFresh: false, // true once the server coloured the current text
+  hlSeq: 0,
+  json: false,
+  menuItems: [],
+  menuSel: 0,
+  menuStart: 0,
+  queue: Promise.resolve(),
+};
+
+// ------------------------------------------------------------------ helpers
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of children.flat()) {
+    if (c === null || c === undefined || c === false) continue;
+    node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return node;
+}
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+  const res = await fetch(path, opts);
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  return res.json();
+}
+
+function storage(key, value) {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    localStorage.setItem(key, value);
+  } catch (_) { /* private mode */ }
+  return null;
+}
+
+function scrollDown() {
+  scroller.scrollTop = scroller.scrollHeight;
+}
+
+// ------------------------------------------------------------------ codes
+
+/** A code that can be clicked: show a person, list the citations of a
+ *  source, or insert any other code at the cursor. */
+function codeLink(code) {
+  if (!code) return "";
+  const kind = state.codes[code];
+  if (!kind) return el("span", { class: "t-code" }, code);
+  const action = clickCommand(code, kind);
+  return el("span", {
+    class: "code-link", tabindex: "0", role: "button",
+    title: action ? `${kind} · click: ${action}` : `${kind} · click to insert`,
+    onclick: () => onCode(code),
+    onkeydown: (e) => { if (e.key === "Enter") onCode(code); },
+  }, code);
+}
+
+function clickCommand(code, kind) {
+  if (kind === "person") return `show ${code}`;
+  if (kind === "source") return `list citations of ${code}`;
+  return null;
+}
+
+function onCode(code) {
+  const cmd = clickCommand(code, state.codes[code]);
+  if (cmd) run(cmd);
+  else insertAtCursor(code);
+}
+
+/** Text in which known codes become links. */
+function linkify(text) {
+  if (text === null || text === undefined) return [];
+  const out = [];
+  const re = /[A-Za-z][A-Za-z_]*\d[A-Za-z0-9_-]*/g;
+  let last = 0;
+  for (const m of String(text).matchAll(re)) {
+    if (!(m[0] in state.codes)) continue;
+    out.push(String(text).slice(last, m.index), codeLink(m[0]));
+    last = m.index + m[0].length;
+  }
+  out.push(String(text).slice(last));
+  return out;
+}
+
+function setCodes(codes) {
+  if (!codes) return;
+  state.codes = codes;
+  const n = Object.keys(codes).length;
+  $("#count").textContent = `· ${n} code${n === 1 ? "" : "s"}`;
+}
+
+// ------------------------------------------------------------------ highlighting
+
+function renderTokens(target, tokens) {
+  target.replaceChildren(...tokens.map(([cls, text]) =>
+    cls ? el("span", { class: "t-" + cls }, text) : document.createTextNode(text)));
+}
+
+function paintInput() {
+  const text = input.value;
+  // Keep the colours of the unchanged beginning while the server answers.
+  let p = 0;
+  const old = state.tokensText;
+  while (p < text.length && p < old.length && text[p] === old[p]) p++;
+  const tokens = [];
+  let used = 0;
+  for (const [cls, t] of state.tokens) {
+    if (used >= p) break;
+    const piece = t.slice(0, p - used);
+    tokens.push([cls, piece]);
+    used += piece.length;
+  }
+  if (p < text.length) tokens.push(["", text.slice(p)]);
+  renderTokens(hl, tokens);
+  hl.append("​");            // keeps the height of a trailing newline
+  state.tokens = tokens;
+  state.tokensText = text;
+  state.tokensFresh = false;
+  autoGrow();
+  requestHighlight(text);
+}
+
+let hlTimer = null;
+function requestHighlight(text) {
+  clearTimeout(hlTimer);
+  const seq = ++state.hlSeq;
+  hlTimer = setTimeout(async () => {
+    try {
+      const { tokens } = await api("/api/highlight", { text });
+      if (seq !== state.hlSeq || input.value !== text) return;
+      state.tokens = tokens;
+      state.tokensText = text;
+      state.tokensFresh = true;
+      renderTokens(hl, tokens);
+      hl.append("​");
+    } catch (_) { /* server gone: keep plain text */ }
+  }, 25);
+}
+
+function autoGrow() {
+  input.style.height = "auto";
+  input.style.height = input.scrollHeight + "px";
+}
+
+// ------------------------------------------------------------------ editing
+
+function setInput(text, caret = text.length) {
+  input.value = text;
+  input.setSelectionRange(caret, caret);
+  paintInput();
+}
+
+function insertAtCursor(text) {
+  const { selectionStart: s, selectionEnd: e, value } = input;
+  const before = value.slice(0, s);
+  const pad = before && !/\s$/.test(before) ? " " : "";
+  setInput(before + pad + text + value.slice(e), s + pad.length + text.length);
+  input.focus();
+}
+
+function newline() {
+  const { selectionStart: s, value } = input;
+  const lineStart = value.lastIndexOf("\n", s - 1) + 1;
+  const line = value.slice(lineStart, s);
+  let indent = line.length - line.trimStart().length;
+  if (line.trimEnd().endsWith(":")) indent += 4;
+  else if (!line.trim()) indent = Math.max(0, indent - 4);
+  const ins = "\n" + " ".repeat(indent);
+  setInput(value.slice(0, s) + ins + value.slice(input.selectionEnd), s + ins.length);
+}
+
+/** Same rule as the terminal: a block (line ending with ':') ends with an
+ *  empty line; anything else runs at once. */
+function isComplete(text) {
+  const lines = text.split("\n");
+  if (!lines.some((l) => l.trimEnd().endsWith(":"))) return true;
+  return lines.length > 1 && lines[lines.length - 1].trim() === "";
+}
+
+function caretLine() {
+  const { selectionStart: s, value } = input;
+  const first = !value.slice(0, s).includes("\n");
+  const last = !value.slice(s).includes("\n");
+  return { first, last };
+}
+
+function historyMove(delta) {
+  const h = state.history;
+  if (!h.length) return false;
+  if (state.histPos === null) {
+    if (delta > 0) return false;
+    state.draft = input.value;
+    state.histPos = h.length;
+  }
+  const pos = state.histPos + delta;
+  if (pos < 0) return true;
+  if (pos >= h.length) {
+    state.histPos = null;
+    setInput(state.draft);
+    return true;
+  }
+  state.histPos = pos;
+  setInput(h[pos]);
+  return true;
+}
+
+// ------------------------------------------------------------------ completion
+
+async function complete() {
+  const text = input.value;
+  const pos = input.selectionStart;
+  let res;
+  try {
+    res = await api("/api/complete", { text, pos });
+  } catch (_) { return; }
+  if (input.value !== text) return;
+  const items = res.items;
+  if (!items.length) return;
+  if (items.length === 1) {
+    replaceWord(res.start, pos, items[0].text + " ");
+    return;
+  }
+  // Insert the common prefix, then show the menu.
+  let prefix = items[0].text;
+  for (const it of items) {
+    while (!it.text.startsWith(prefix)) prefix = prefix.slice(0, -1);
+  }
+  let end = pos;
+  if (prefix.length > res.word.length) {
+    replaceWord(res.start, pos, prefix);
+    end = res.start + prefix.length;
+  }
+  openMenu(items, res.start, end);
+}
+
+function replaceWord(start, end, text) {
+  const v = input.value;
+  setInput(v.slice(0, start) + text + v.slice(end), start + text.length);
+}
+
+function openMenu(items, start) {
+  state.menuItems = items;
+  state.menuSel = 0;
+  state.menuStart = start;
+  menu.replaceChildren(...items.map((it, i) => el("li", {
+    role: "option",
+    onmousedown: (e) => { e.preventDefault(); state.menuSel = i; acceptMenu(); },
+  }, el("span", { class: "t" }, it.text), el("span", { class: "k" }, it.kind))));
+  menu.hidden = false;
+  selectMenu(0);
+}
+
+function selectMenu(i) {
+  const n = state.menuItems.length;
+  state.menuSel = (i + n) % n;
+  [...menu.children].forEach((li, j) => li.setAttribute("aria-selected", j === state.menuSel));
+  menu.children[state.menuSel]?.scrollIntoView({ block: "nearest" });
+}
+
+function closeMenu() {
+  menu.hidden = true;
+  state.menuItems = [];
+}
+
+function acceptMenu() {
+  const it = state.menuItems[state.menuSel];
+  closeMenu();
+  if (it) replaceWord(state.menuStart, input.selectionStart, it.text + " ");
+}
+
+// ------------------------------------------------------------------ keys
+
+input.addEventListener("keydown", (e) => {
+  const menuOpen = !menu.hidden;
+  if (menuOpen) {
+    if (e.key === "ArrowDown" || (e.key === "Tab" && !e.shiftKey)) {
+      e.preventDefault(); selectMenu(state.menuSel + 1); return;
+    }
+    if (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey)) {
+      e.preventDefault(); selectMenu(state.menuSel - 1); return;
+    }
+    if (e.key === "Enter") { e.preventDefault(); acceptMenu(); return; }
+    if (e.key === "Escape") { e.preventDefault(); closeMenu(); return; }
+    closeMenu();
+  }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    if (e.shiftKey || e.altKey) { newline(); return; }
+    const text = input.value;
+    if (!text.trim() || text.trim().startsWith(".") || isComplete(text)) submit();
+    else newline();
+    return;
+  }
+  if (e.key === "Tab") {
+    e.preventDefault();
+    complete();
+    return;
+  }
+  if (e.key === "ArrowUp" && caretLine().first) {
+    if (historyMove(-1)) e.preventDefault();
+    return;
+  }
+  if (e.key === "ArrowDown" && caretLine().last) {
+    if (historyMove(+1)) e.preventDefault();
+    return;
+  }
+  if (e.key.toLowerCase() === "l" && e.ctrlKey) {
+    e.preventDefault();
+    transcript.replaceChildren();
+    return;
+  }
+  if (e.key === "Escape") setInput("");
+});
+
+input.addEventListener("input", () => {
+  state.histPos = null;
+  paintInput();
+});
+input.addEventListener("blur", () => setTimeout(closeMenu, 100));
+
+document.addEventListener("keydown", (e) => {
+  // Typing anywhere goes to the prompt, as in a terminal.
+  if (document.activeElement === input || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.length === 1 && !window.getSelection().toString()) input.focus();
+});
+
+$("#prompt-form").addEventListener("submit", (e) => { e.preventDefault(); submit(); });
+
+// ------------------------------------------------------------------ running
+
+function submit() {
+  const text = input.value.replace(/\s+$/, "");
+  if (!text.trim()) return;
+  const fresh = state.tokensFresh && state.tokensText === input.value;
+  const tokens = fresh ? state.tokens : null;
+  setInput("");
+  run(text, tokens);
+}
+
+async function run(text, tokens, opts = {}) {
+  const entry = el("div", { class: "entry" });
+  const cmd = el("div", { class: "cmd" + (opts.loaded ? " loaded" : "") },
+    el("span", { class: "sign" }, opts.loaded ? "↳" : ">"));
+  const body = el("span", { class: "body" });
+  if (opts.loaded) body.append(el("span", { class: "dim" }, opts.loaded));
+  else if (tokens) renderTokens(body, trimTokens(tokens, text.length));
+  else body.textContent = text;
+  cmd.append(body);
+  const out = el("div", { class: "out" }, el("div", { class: "pending" }, "running"));
+  entry.append(cmd, out);
+  transcript.append(entry);
+  scrollDown();
+
+  if (!opts.loaded && state.history[state.history.length - 1] !== text) {
+    state.history.push(text);
+  }
+  state.histPos = null;
+  // Statements run one after the other, in the order they were typed.
+  const turn = state.queue.then(() => execute(text, tokens, opts, entry, body, out));
+  state.queue = turn.catch(() => {});
+  return turn;
+}
+
+async function execute(text, tokens, opts, entry, body, out) {
+  try {
+    const res = await api("/api/run", { text, remember: !opts.loaded });
+    setCodes(res.codes);
+    if (!tokens && !opts.loaded) {   // the colours had not arrived yet
+      try { renderTokens(body, (await api("/api/highlight", { text })).tokens); } catch (_) { /* */ }
+    }
+    if (res.client === "clear") { transcript.replaceChildren(); return; }
+    if (res.client === "json") { toggleJson(); entry.remove(); return; }
+    out.replaceChildren(...renderResults(res));
+    if (res.loaded) {
+      const pre = el("pre");
+      renderTokens(pre, res.loaded.tokens);
+      out.prepend(el("details", { class: "script" },
+        el("summary", {}, `script ${res.loaded.path}`), pre));
+    }
+    if (!out.children.length) entry.removeChild(out);
+  } catch (err) {
+    out.replaceChildren(el("div", { class: "error" },
+      `Cannot reach the genealocli server (${err.message}). Is it still running?`));
+  } finally {
+    scrollDown();
+    input.focus();
+  }
+}
+
+function trimTokens(tokens, n) {
+  const out = [];
+  let used = 0;
+  for (const [cls, t] of tokens) {
+    if (used >= n) break;
+    out.push([cls, t.slice(0, n - used)]);
+    used += t.length;
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ results
+
+function renderResults(res) {
+  const nodes = [];
+  if (state.json) {
+    if (res.results.length || res.error) {
+      const data = res.error ? { results: res.results, error: res.error } : res.results;
+      nodes.push(el("pre", { class: "json" }, JSON.stringify(data, null, 2)));
+    }
+    return nodes;
+  }
+  // Consecutive "created" lines are grouped on one line, as a block makes many.
+  let created = [];
+  const flush = () => {
+    if (!created.length) return;
+    nodes.push(renderCreated(created));
+    created = [];
+  };
+  for (const r of res.results) {
+    if (r.result === "created") { created.push(r); continue; }
+    flush();
+    nodes.push(renderOne(r));
+  }
+  flush();
+  if (res.error) nodes.push(renderError(res.error));
+  return nodes;
+}
+
+function renderOne(r) {
+  switch (r.result) {
+    case "changed":
+      return el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "), linkify(r.message));
+    case "table": return renderTable(r);
+    case "person": return renderPerson(r);
+    case "help": return el("pre", { class: "help" }, r.text);
+    default: return el("pre", { class: "json" }, JSON.stringify(r, null, 2));
+  }
+}
+
+function renderCreated(list) {
+  const div = el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "), "created ");
+  list.forEach((r, i) => {
+    if (i) div.append(", ");
+    div.append(el("span", { class: "kind" }, r.kind + " "), codeLink(r.code));
+    if (r.generated) div.append(el("span", { class: "note", title: "code generated" }, "*"));
+  });
+  if (list.some((r) => r.generated)) div.append(el("span", { class: "note" }, "   * generated code"));
+  return div;
+}
+
+function renderError(err) {
+  const div = el("div", { class: "error" });
+  if (err.line) {
+    const what = err.kind === "syntax" ? "Syntax error" : "Error";
+    const col = err.column ? `, column ${err.column}` : "";
+    div.append(`${what}, line ${err.line}${col}: `);
+  }
+  div.append(err.message);
+  if (err.source) {
+    const src = el("span", { class: "src" });
+    renderTokensSync(src, err.source);
+    div.append(src);
+    if (err.column) {
+      div.append(el("span", { class: "src" }, " ".repeat(err.column - 1) + "^"));
+    }
+  }
+  return div;
+}
+
+function renderTokensSync(target, text) {
+  target.textContent = text;
+  api("/api/highlight", { text }).then(({ tokens }) => renderTokens(target, tokens)).catch(() => {});
+}
+
+const CODE_COLUMNS = new Set(["code", "source", "in"]);
+const WIDE_COLUMNS = new Set(["title", "text", "locator", "label"]);
+
+function renderTable(t) {
+  const wrap = el("div", {},
+    el("div", { class: "title" }, t.title, " ", el("span", { class: "count" }, `(${t.rows.length})`)));
+  if (!t.rows.length) {
+    wrap.append(el("div", { class: "empty" }, "(none)"));
+    return wrap;
+  }
+  const cols = t.columns || Object.keys(t.rows[0]);
+  const table = el("table", {},
+    el("thead", {}, el("tr", {}, cols.map((c) => el("th", {}, c)))),
+    el("tbody", {}, t.rows.map((row) => el("tr", {}, cols.map((c) => {
+      const v = row[c];
+      const cell = CODE_COLUMNS.has(c) ? codeLink(v) : (v ?? "");
+      return el("td", { class: WIDE_COLUMNS.has(c) ? "wide" : null }, cell);
+    })))));
+  wrap.append(el("div", { class: "table-wrap" }, table));
+  return wrap;
+}
+
+function badges(status, confidence) {
+  return [
+    status ? el("span", { class: "badge status" }, status) : null,
+    confidence ? el("span", { class: "badge confidence" }, confidence) : null,
+  ];
+}
+
+function renderPerson(d) {
+  const retained = d.names.find((n) => n.status === "retained") || d.names[0];
+  const card = el("div", { class: "person" },
+    el("h3", {}, el("span", { class: "dim" }, "Person"), codeLink(d.code),
+      retained ? el("span", { class: "name" }, retained.name) : el("span", { class: "dim" }, "(no concluded name)")));
+
+  card.append(el("h4", {}, "Names"));
+  card.append(d.names.length ? el("ul", {}, d.names.map((n) => el("li", { class: "row" },
+    codeLink(n.conclusion), el("span", {}, n.name), badges(n.status, n.confidence))))
+    : el("div", { class: "empty" }, "(none)"));
+
+  card.append(el("h4", {}, "Identifications"));
+  card.append(d.identifications.length ? el("ul", {}, d.identifications.map((i) => el("li", {},
+    el("div", { class: "row" }, codeLink(i.mention),
+      el("span", {}, i.locator || i.title),
+      el("span", { class: "dim" }, "(", codeLink(i.citation), ", ", codeLink(i.source), ")"),
+      badges(i.status, i.confidence)),
+    i.justification ? el("div", { class: "because" }, i.justification) : null)))
+    : el("div", { class: "empty" }, "(none)"));
+
+  card.append(el("h4", {}, "Questions"));
+  if (!d.questions.length) card.append(el("div", { class: "empty" }, "(none)"));
+  for (const q of d.questions) {
+    card.append(el("div", { class: "question" },
+      el("div", { class: "row" }, codeLink(q.code), el("span", { class: "label" }, q.label),
+        el("span", { class: "tag" }, q.fact_type)),
+      q.conclusions.map(renderConclusion)));
+  }
+  return card;
+}
+
+function renderConclusion(k) {
+  const facts = [];
+  if (k.start) facts.push(el("span", { class: "t-date" }, k.start + (k.end ? ` until ${k.end}` : "")));
+  if (k.place) facts.push(el("span", {}, k.place.label, " ", el("span", { class: "dim" }, "("), codeLink(k.place.code), el("span", { class: "dim" }, ")")));
+  if (k.attributes.length) facts.push(el("span", {}, k.attributes.map((a) => a.value).join(" ")));
+  const factNode = el("span", { class: "facts" });
+  facts.forEach((f, i) => { if (i) factNode.append(", "); factNode.append(f); });
+
+  const box = el("div", { class: `conclusion ${k.status}` },
+    el("div", { class: "row" }, codeLink(k.code), badges(k.status, k.confidence), factNode));
+  if (k.participants.length) {
+    const p = el("div", { class: "sub" }, "participants: ");
+    k.participants.forEach((x, i) => {
+      if (i) p.append(", ");
+      p.append(codeLink(x.person), ` as ${x.role}`);
+    });
+    box.append(p);
+  }
+  if (k.evidence.length) {
+    box.append(el("table", { class: "evidence" }, el("tbody", {}, k.evidence.map((e) => el("tr", {},
+      el("td", { class: `stance-${e.stance}`, title: e.stance }, e.stance === "supports" ? "+ supports" : "− refutes"),
+      el("td", {}, codeLink(e.code)),
+      el("td", {}, e.fact_type),
+      el("td", { class: "dim" }, `${e.quality}, ${e.kind}`),
+      el("td", {}, [e.date, e.place].filter(Boolean).join(", ")),
+      el("td", { class: "dim", title: e.source_title }, codeLink(e.citation), " / ", codeLink(e.source)),
+    )))));
+  }
+  for (const l of k.links) {
+    const verb = l.type === "replaces" ? "replaces" : "derives from";
+    box.append(el("div", { class: "sub" }, `${verb} `, codeLink(l.target), l.reason ? `: ${l.reason}` : ""));
+  }
+  if (k.note) box.append(el("div", { class: "sub" }, "note: ", k.note));
+  if (k.because) box.append(el("div", { class: "because" }, k.because));
+  return box;
+}
+
+// ------------------------------------------------------------------ chrome
+
+function toggleJson() {
+  state.json = !state.json;
+  $("#json-toggle").setAttribute("aria-pressed", state.json);
+  $("#mode").textContent = state.json ? "JSON view" : "";
+}
+$("#json-toggle").addEventListener("click", () => { toggleJson(); input.focus(); });
+
+const THEMES = ["auto", "light", "dark"];
+function applyTheme(t) {
+  if (t === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", t);
+  $("#theme-toggle").textContent = t;
+  storage("genealocli-theme", t);
+}
+$("#theme-toggle").addEventListener("click", () => {
+  const cur = storage("genealocli-theme") || "auto";
+  applyTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
+  input.focus();
+});
+applyTheme(storage("genealocli-theme") || "auto");
+
+// drag and drop of a script
+const drop = $("#drop");
+let dragDepth = 0;
+window.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; drop.hidden = false; });
+window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; drop.hidden = true; } });
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  drop.hidden = true;
+  for (const file of e.dataTransfer.files) {
+    const text = await file.text();
+    await run(text, null, { loaded: `load ${file.name}` });
+  }
+});
+
+function welcome(meta) {
+  transcript.append(el("div", { class: "welcome" },
+    el("div", {}, el("span", { class: "spark" }, "✻ "), el("b", {}, "genealocli"),
+      el("span", { class: "dim" }, `  v${meta.version}`)),
+    el("div", {}, "base: ", meta.db),
+    el("div", { class: "dim" },
+      "Type a DSL statement, ", el("span", { class: "t-meta" }, ".help"),
+      " for help. Click a code to open it.")));
+}
+
+async function init() {
+  try {
+    const [meta, hist] = await Promise.all([api("/api/meta"), api("/api/history")]);
+    $("#db").textContent = meta.db;
+    document.title = `genealocli · ${meta.db}`;
+    setCodes(meta.codes);
+    state.history = hist.items;
+    welcome(meta);
+  } catch (err) {
+    transcript.append(el("div", { class: "error" }, `Cannot reach the genealocli server: ${err.message}`));
+  }
+  paintInput();
+  input.focus();
+}
+
+init();
