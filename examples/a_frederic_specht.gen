@@ -4,7 +4,7 @@
 source "Civil birth record (example)" type "civil registration" origin original:
     citation locator "birth record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg":
-        @m_birth = mention
+        mentions @m_birth
         @e_birth = evidence Birth primary direct
             @m_birth as Child, on 1986-05-31 written "31 May 1986", at "Strasbourg"
         @e_name = evidence Name primary direct
@@ -13,7 +13,7 @@ source "Civil birth record (example)" type "civil registration" origin original:
 source "Baptism record (example)" type "parish register" origin original:
     citation locator "baptism record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg, baptized 20 October 1986 in Ittenheim":
-        @m_baptism = mention
+        mentions @m_baptism
         @e_birth2 = evidence Birth secondary direct
             @m_baptism as Child, on 1986-05-31, at "Strasbourg"
         @e_name2 = evidence Name primary direct

@@ -21,7 +21,7 @@ from .results import DslError
 
 _WORD_BEFORE = re.compile(r"@?[A-Za-z][A-Za-z0-9_-]*$|@$")
 _STMT_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?([A-Za-z]+)")
-# `@fred = mention`: a local name defined in the text being typed.
+# `@fred = person`: a local name defined in the text being typed.
 _NAME_DEF = re.compile(r"(@[A-Za-z][A-Za-z0-9_-]*)\s*=\s*([A-Za-z]+)")
 # `mentions @jean, @paul`: several mentions named on one line.
 _MENTIONS_LINE = re.compile(r"^\s*mentions\b(.*)$", re.I | re.M)

@@ -1,8 +1,8 @@
-# DSL de saisie et d'interrogation : grammaire (version 0.8)
+# DSL de saisie et d'interrogation : grammaire (version 0.9)
 
 Langage de saisie des données, à mi-chemin entre langage naturel et SQL. Il alimente la base décrite dans `genealogy_mld.md` (SQLite, Python). Rien n'est encore implémenté : ce document sert à valider la syntaxe avant l'analyseur.
 
-Changements de la version 0.8 : `mentions @jean, @marie` crée plusieurs mentions en une ligne dans un bloc de citation. Ajouts à la version 0.7 : `list questions [of PERSONNE]` liste les questions, toutes ou celles liées à une personne ; `list evidences [of CITATION | SOURCE | PERSONNE]` liste les preuves. Version 0.7 : plus besoin d'inventer un code. L'application attribue le code de chaque objet créé et l'affiche dans le message de création ; une création de source, de citation ou de question terminée par `:` ouvre directement son bloc ; un nom local `@nom = ...` permet de désigner l'objet plus loin dans le script ou la session. Version 0.6 : analyseur Python écrit à la main (`dsl_syntax.py`, sans dépendance), type de lieu accepté sans guillemets (`type municipality`), section « Analyseur syntaxique ». Version 0.5 : plus de commentaires dans le DSL ; plus de gestion de transaction, chaque instruction validée est écrite immédiatement dans la base. Version 0.4 : requêtes de lecture (`list`, `show`). Version 0.3 : un bloc `from Q1:` regroupe les conclusions d'une question. Version 0.2 : les blocs `from` s'appliquent aussi aux sources (`from S1:`), avec des blocs imbriqués ; un code est unique dans toute la base.
+Changements de la version 0.9 : `mentions` devient la seule façon de créer des mentions ; l'instruction `mention` (`@x = mention`, `M1 = mention`, mention sans nom) est retirée. Version 0.8 : `mentions @jean, @marie` crée plusieurs mentions en une ligne dans un bloc de citation. Ajouts à la version 0.7 : `list questions [of PERSONNE]` liste les questions, toutes ou celles liées à une personne ; `list evidences [of CITATION | SOURCE | PERSONNE]` liste les preuves. Version 0.7 : plus besoin d'inventer un code. L'application attribue le code de chaque objet créé et l'affiche dans le message de création ; une création de source, de citation ou de question terminée par `:` ouvre directement son bloc ; un nom local `@nom = ...` permet de désigner l'objet plus loin dans le script ou la session. Version 0.6 : analyseur Python écrit à la main (`dsl_syntax.py`, sans dépendance), type de lieu accepté sans guillemets (`type municipality`), section « Analyseur syntaxique ». Version 0.5 : plus de commentaires dans le DSL ; plus de gestion de transaction, chaque instruction validée est écrite immédiatement dans la base. Version 0.4 : requêtes de lecture (`list`, `show`). Version 0.3 : un bloc `from Q1:` regroupe les conclusions d'une question. Version 0.2 : les blocs `from` s'appliquent aussi aux sources (`from S1:`), avec des blocs imbriqués ; un code est unique dans toute la base.
 
 ## Principes
 
@@ -46,7 +46,7 @@ place         = "place" STRING { "type" NAME | "in" CODE
 
 (* blocks: indented, attached to one object, items depend on its kind *)
 from_block    = "from" CODE ":" { block_item } ;
-block_item    = [ target "=" ] ( block_citation | mention | evidence | block_conclude )
+block_item    = [ target "=" ] ( block_citation | evidence | block_conclude )
               | mentions
               | [ target "=" ] block_citation ":" { block_item }
               | from_block ;
@@ -54,7 +54,6 @@ block_citation = "citation" { "locator" STRING | "text" STRING } ;
 block_conclude = "conclude" [ STATUS ] CONFIDENCE { co_clause } ;
 
 (* evidence layer *)
-mention       = "mention" ;
 mentions      = "mentions" LOCAL_NAME { [ "," ] LOCAL_NAME } ;  (* one mention per name *)
 evidence      = "evidence" NAME { QUALITY | KIND | ev_clause } ;
 ev_clause     = CODE "as" NAME                     (* a mention and its role *)
@@ -109,12 +108,12 @@ Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`
 1. **Codes.** L'application attribue le code de chaque objet créé : préfixe puis numéro libre suivant (`S` source, `C` citation, `M` mention, `E` preuve, `P` personne, `Q` question, `K` conclusion, `L` lieu). Le code est affiché dans le message de création (`created mention M7 (@fred)`), dans la CLI comme dans la console web. On n'écrit donc pas de code à la création. Un code est unique dans toute la base, tous types confondus, ce qui permet à `from S1:` de reconnaître le type de l'objet par son seul code. La forme `CODE = ...` reste acceptée (import de données, par exemple) : le DSL refuse alors un code déjà pris.
 2. **Désigner un objet qui vient d'être créé.** Deux moyens, sans connaître son code :
    - **Bloc ouvert à la création.** Une source, une citation ou une question dont la création se termine par `:` ouvre directement son bloc : `source "Acte":` équivaut à créer la source puis écrire `from S4:` avec son code. Un bloc de citation peut s'ouvrir ainsi dans un bloc de source.
-   - **Nom local.** `@fred = mention` donne le nom `@fred` à la mention créée. Le nom désigne l'objet partout où un code est attendu (`@fred as Child`, `person from @fred`, `from @acte:`, `show @p`). Il vit le temps du script ou de la session de la console, il n'est pas stocké en base : dans une autre session, on désigne l'objet par son code. Réutiliser un nom le fait désigner le nouvel objet. Un nom n'est lié que si l'instruction réussit.
+   - **Nom local.** `@fred = person` donne le nom `@fred` à la personne créée, `mentions @fred` à la mention créée. Le nom désigne l'objet partout où un code est attendu (`@fred as Child`, `person from @fred`, `from @acte:`, `show @p`). Il vit le temps du script ou de la session de la console, il n'est pas stocké en base : dans une autre session, on désigne l'objet par son code. Réutiliser un nom le fait désigner le nouvel objet. Un nom n'est lié que si l'instruction réussit.
    
    Pas de référence en avant : un code ou un nom doit être défini plus haut ou exister déjà.
 3. **Blocs.** `from X:` rattache ses éléments à l'objet X, et les éléments permis dépendent du type de X :
    - source : des citations (`citation` sans `of`) et des blocs `from` imbriqués ;
-   - citation : des mentions et des preuves. `mentions @jean, @marie, @pierre` crée une mention par nom local, dans l'ordre, comme autant d'instructions `@nom = mention` (virgules facultatives, un nom ne peut pas être répété) ; chaque code attribué est affiché ;
+   - citation : des mentions et des preuves. `mentions @jean, @marie, @pierre` crée une mention par nom local, dans l'ordre, chacune étant une instruction (virgules facultatives, un nom ne peut pas être répété) ; chaque code attribué est affiché. C'est la seule façon de créer une mention, même seule (`mentions @jean`) : une mention a toujours un nom local, et les formes `@x = mention`, `M1 = mention` et `mention` sans nom sont refusées avec un message qui oriente vers `mentions` ;
    - question : des conclusions (`conclude` sans code de question).
 
    La création terminée par `:` (règle 2) ouvre un bloc de même nature. Un bloc `from C:` imbriqué dans un bloc `from S:` doit viser une citation de la source S. Un bloc de citation peut aussi s'écrire seul, au premier niveau. La forme `citation of S1` reste valable pour ajouter une citation à une source existante, hors bloc. De même, `conclude Q1 ...` reste valable hors bloc, avec le code de la question en premier argument. Un bloc de question ne contient que des conclusions : c'est le moyen de grouper les conclusions concurrentes d'une même question.
@@ -186,7 +185,7 @@ Aucun code n'est saisi : l'application attribue `L1`, `L2`, `S1`, `C1`, `M1`, `E
 source "Civil birth record (example)" type "civil registration" origin original:
     citation locator "birth record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg":
-        @m_birth = mention
+        mentions @m_birth
         @e_birth = evidence Birth primary direct
             @m_birth as Child, on 1986-05-31 written "31 May 1986", at "Strasbourg"
         @e_name = evidence Name primary direct
@@ -195,7 +194,7 @@ source "Civil birth record (example)" type "civil registration" origin original:
 source "Baptism record (example)" type "parish register" origin original:
     citation locator "baptism record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg, baptized 20 October 1986 in Ittenheim":
-        @m_baptism = mention
+        mentions @m_baptism
         @e_birth2 = evidence Birth secondary direct
             @m_baptism as Child, on 1986-05-31, at "Strasbourg"
         @e_name2 = evidence Name primary direct
@@ -233,7 +232,7 @@ Dans une autre session : les objets de l'exemple A sont désignés par les codes
 ```
 source "Family bible (example)" origin derivative:
     citation:
-        @m_bible = mention
+        mentions @m_bible
         @e_bible = evidence Birth primary direct
             @m_bible as Child, on 1986-05-30 written "30 mai 1986"
 

@@ -63,7 +63,7 @@ def test_list_evidences(loaded):
 
 def test_list_evidences_of_a_person_skips_rejected_identifications(loaded):
     run(loaded, """from C1:
-    @m_dad = mention
+    mentions @m_dad
     @e_dad = evidence Birth primary direct
         @m_dad as Father
 @dad = person from @m_dad probable "Father named in the birth record."
@@ -75,7 +75,7 @@ identify M2 as @dad rejected improbable "Not the father."
 
 def test_list_questions_of_a_person(loaded):
     run(loaded, """from C1:
-    @m_dad = mention
+    mentions @m_dad
     @e_dad = evidence Birth primary direct
         @m_dad as Father
 @dad = person from @m_dad probable "Father named in the birth record."
@@ -175,9 +175,9 @@ def test_generated_codes_continue_numbering(loaded):
     ("list evidences of Q1", "Q1 is a question, expected a citation or source or person"),
     ("show L1", "not yet supported"),
     ("show P9", "unknown code P9"),
-    ("from P1:\n    mention", "needs a source, citation or question"),
+    ("from P1:\n    mentions @x", "needs a source, citation or question"),
     ("from C1:\n    citation", "not allowed in 'from C1:'"),
-    ("from S1:\n    from C2:\n        mention", "does not belong to source S1"),
+    ("from S1:\n    from C2:\n        mentions @x", "does not belong to source S1"),
     ("from C1:\n    evidence Birth M2 as Child", "belongs to citation C2, not C1"),
     ("from C1:\n    evidence Birthday M1 as Child", "unknown fact type 'Birthday'"),
     ("from C1:\n    evidence Birth M1 as Cousin", "unknown role 'Cousin'"),
@@ -243,7 +243,7 @@ def test_retain_flow_and_identification_status(loaded):
 def test_creation_without_code_and_local_names(ex):
     results = run(ex, 'source "Acte" origin original:\n'
                       '    citation locator "n° 1":\n'
-                      '        @fred = mention\n'
+                      '        mentions @fred\n'
                       '        evidence Birth primary direct @fred as Child, on 1986-05-31\n'
                       '@p = person from @fred proved\n'
                       'show @p')
@@ -268,7 +268,7 @@ def test_local_name_can_open_a_block_and_be_rebound(ex):
 
 
 def test_block_of_a_new_question(ex):
-    run(ex, 'source "A":\n    citation:\n        @m = mention\n'
+    run(ex, 'source "A":\n    citation:\n        mentions @m\n'
             '        @e = evidence Birth @m as Child\n'
             '@p = person from @m proved\n'
             'question Birth "Naissance" about @p:\n'
@@ -278,7 +278,6 @@ def test_block_of_a_new_question(ex):
 
 @pytest.mark.parametrize("text, fragment", [
     ("show @nobody", "unknown name @nobody"),
-    ('source "A":\n    mention', "'mention' is not allowed in 'from S1:'"),
 ])
 def test_local_name_errors(ex, text, fragment):
     with pytest.raises(DslError) as e:

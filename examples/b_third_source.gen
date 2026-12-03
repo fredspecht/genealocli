@@ -1,6 +1,6 @@
 source "Family bible (example)" origin derivative:
     citation:
-        @m_bible = mention
+        mentions @m_bible
         @e_bible = evidence Birth primary direct
             @m_bible as Child, on 1986-05-30 written "30 mai 1986"
 
