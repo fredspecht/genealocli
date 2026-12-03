@@ -140,3 +140,57 @@ def test_retain_flow_and_identification_status(loaded):
         "SELECT status FROM identification i JOIN mention m USING (id_mention)"
         " WHERE m.code = 'M3'").fetchone()[0]
     assert st == "retained"
+
+
+# ---------------------------------------------------------------- codes given by the application
+
+def test_creation_without_code_and_local_names(ex):
+    results = run(ex, 'source "Acte" origin original:\n'
+                      '    citation locator "n° 1":\n'
+                      '        @fred = mention\n'
+                      '        evidence Birth primary direct @fred as Child, on 1986-05-31\n'
+                      '@p = person from @fred proved\n'
+                      'show @p')
+    created = [r for r in results if isinstance(r, Created)]
+    assert [(r.kind, r.code, r.name) for r in created] == [
+        ("source", "S1", None), ("citation", "C1", None), ("mention", "M1", "@fred"),
+        ("evidence", "E1", None), ("person", "P1", "@p")]
+    assert all(r.generated for r in created)
+    assert "created mention M1 (@fred)" in plain(render(created[2]))
+    assert isinstance(results[-1], Dossier) and results[-1].code == "P1"
+    # the names live as long as the session (the executor)
+    (r,) = run(ex, "from C1:\n    evidence Name primary direct @fred as Holder, given \"F\"")
+    assert r.code == "E2"
+    assert ex.names == {"@fred": "M1", "@p": "P1"}
+
+
+def test_local_name_can_open_a_block_and_be_rebound(ex):
+    run(ex, '@acte = source "A"\nfrom @acte:\n    citation locator "p. 1"')
+    assert ex.conn.execute("SELECT code FROM citation").fetchone()[0] == "C1"
+    run(ex, '@acte = source "B"')
+    assert ex.names["@acte"] == "S2"
+
+
+def test_block_of_a_new_question(ex):
+    run(ex, 'source "A":\n    citation:\n        @m = mention\n'
+            '        @e = evidence Birth @m as Child\n'
+            '@p = person from @m proved\n'
+            'question Birth "Naissance" about @p:\n'
+            '    conclude retained proved @p as Child supported by @e')
+    assert tuple(ex.conn.execute("SELECT code, status FROM conclusion").fetchone()) == ("K1", "retained")
+
+
+@pytest.mark.parametrize("text, fragment", [
+    ("show @nobody", "unknown name @nobody"),
+    ('source "A":\n    mention', "'mention' is not allowed in 'from S1:'"),
+])
+def test_local_name_errors(ex, text, fragment):
+    with pytest.raises(DslError) as e:
+        run(ex, text)
+    assert fragment in e.value.message
+
+
+def test_failed_statement_binds_no_name(ex):
+    with pytest.raises(DslError):
+        run(ex, '@x = place "P" in L9')
+    assert "@x" not in ex.names

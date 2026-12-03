@@ -45,24 +45,25 @@ TOPICS = (
     # ------------------------------------------------------------- source layer
     _T("source", "source : créer une source", "Couche source",
        "un document consulté (acte, registre, livre, site)",
-       signature='[CODE =] source "titre" [type "…"] [origin original|derivative|authored] '
-                 '[reference "…"] [url "…"]',
-       syntax='[CODE =] source "titre"\n'
+       signature='[@nom =] source "titre" [type "…"] [origin original|derivative|authored] '
+                 '[reference "…"] [url "…"] [:]',
+       syntax='[@nom =] source "titre"\n'
               '    [type "type de source"]\n'
               '    [origin original | derivative | authored]\n'
               '    [reference "cote, référence"]\n'
-              '    [url "adresse"]',
+              '    [url "adresse"]\n'
+              '    [:   puis ses citations, indentées]',
        text="Une source est le document lui-même. Les clauses sont facultatives et dans "
             "n'importe quel ordre. origin indique si c'est l'original, une copie ou une "
-            "transcription (derivative), ou un travail d'auteur (authored). Sans CODE =, "
-            "le code est généré (S1, S2…). Les citations de la source se saisissent "
-            "ensuite dans un bloc from.",
+            "transcription (derivative), ou un travail d'auteur (authored). Le code (S1, "
+            "S2…) est attribué par l'application et affiché à la création. Terminée par "
+            "« : », la création ouvre directement le bloc des citations de la source.",
        examples=(
-           'S1 = source "Registre des naissances de Strasbourg, 1986" '
+           'source "Registre des naissances de Strasbourg, 1986" '
            'type "civil registration" origin original',
-           'S2 = source "Bible familiale" origin derivative reference "Archives privées"',
-           'from S1:\n'
-           '    C1 = citation locator "acte n° 1234"\n'
+           'source "Bible familiale" origin derivative reference "Archives privées"',
+           'source "Registre des naissances de Strasbourg, 1986" origin original:\n'
+           '    citation locator "acte n° 1234"\n'
            '        text "Frédéric Specht, né le 31 mai 1986"',
        ),
        see=("citation", "from", "list"),
@@ -70,23 +71,24 @@ TOPICS = (
 
     _T("citation", "citation : citer un passage d'une source", "Couche source",
        "un passage précis d'une source (page, acte, folio)",
-       signature='[CODE =] citation of SOURCE [locator "…"] [text "…"]   '
-                 '(dans from SOURCE: sans of)',
-       syntax='[CODE =] citation of SOURCE [locator "emplacement"] [text "transcription"]\n'
+       signature='[@nom =] citation of SOURCE [locator "…"] [text "…"] [:]   '
+                 '(dans un bloc de source : sans of)',
+       syntax='[@nom =] citation of SOURCE [locator "emplacement"] [text "transcription"] [:]\n'
               '\n'
-              'dans un bloc from SOURCE: (sans of) :\n'
-              '    [CODE =] citation [locator "emplacement"] [text "transcription"]',
+              'dans le bloc d\'une source (sans of) :\n'
+              '    [@nom =] citation [locator "emplacement"] [text "transcription"] [:]',
        text="Une citation désigne un endroit précis d'une source : locator dit où "
             "(page, numéro d'acte), text recopie ce qu'on y lit. Hors bloc, of SOURCE "
-            "est obligatoire. Dans un bloc from S1:, la citation est rattachée à S1 et "
-            "s'écrit sans of. Les mentions et preuves de la citation se saisissent "
-            "ensuite dans un bloc from CITATION:.",
+            "est obligatoire. Dans le bloc d'une source, la citation lui est rattachée et "
+            "s'écrit sans of. Terminée par « : », la création ouvre le bloc de la "
+            "citation, où se saisissent ses mentions et ses preuves.",
        examples=(
-           'C3 = citation of S1 locator "acte n° 1234" '
+           'citation of S1 locator "acte n° 1234" '
            'text "Frédéric Specht, né le 31 mai 1986 à Strasbourg"',
-           'from S1:\n'
-           '    C4 = citation locator "folio 12"\n'
-           '        text "baptisé le 20 octobre 1986"',
+           'source "Registre paroissial d\'Ittenheim":\n'
+           '    citation locator "folio 12" text "baptisé le 20 octobre 1986":\n'
+           '        @m = mention\n'
+           '        evidence Baptism primary direct @m as "Baptized person", on 1986-10-20',
            'list citations of S1',
        ),
        see=("source", "from", "mention", "evidence"),
@@ -94,16 +96,16 @@ TOPICS = (
 
     _T("place", "place : créer un lieu normalisé", "Couche source",
        "un lieu normalisé, utilisé par les conclusions (at L1)",
-       signature='[CODE =] place "nom" [type NOM] [in LIEU] [coords LAT LON]',
-       syntax='[CODE =] place "nom" [type NOM] [in LIEU_PARENT] [coords LATITUDE LONGITUDE]',
+       signature='[@nom =] place "nom" [type NOM] [in LIEU] [coords LAT LON]',
+       syntax='[@nom =] place "nom" [type NOM] [in LIEU_PARENT] [coords LATITUDE LONGITUDE]',
        text="Un lieu normalisé est une conclusion du chercheur : c'est lui que désigne "
-            "at CODE dans une conclusion. Une preuve garde au contraire le lieu tel "
+            "at LIEU dans une conclusion. Une preuve garde au contraire le lieu tel "
             "qu'écrit (at \"texte\"). in rattache le lieu à un lieu parent, coords "
-            "donne latitude et longitude en degrés décimaux. Code généré : L1, L2…",
+            "donne latitude et longitude en degrés décimaux. Code attribué : L1, L2…",
        examples=(
-           'L1 = place "Strasbourg" type municipality coords 48.5734 7.7521',
-           'L3 = place "Bas-Rhin" type department\n'
-           'L4 = place "Ittenheim" type municipality in L3',
+           'place "Strasbourg" type municipality coords 48.5734 7.7521',
+           '@bas_rhin = place "Bas-Rhin" type department\n'
+           'place "Ittenheim" type municipality in @bas_rhin',
            'list places',
        ),
        see=("conclude", "list"),
@@ -112,25 +114,25 @@ TOPICS = (
     _T("from", "from : bloc rattaché à un objet", "Couche source",
        "un bloc indenté dont les éléments appartiennent à une source, une citation "
        "ou une question",
-       signature="from CODE:   puis éléments indentés, ligne vide pour finir",
-       syntax='from SOURCE:      citation …   et   from CITATION: imbriqué\n'
-              'from CITATION:    mention …    et   evidence …\n'
-              'from QUESTION:    conclude …   (sans code de question)',
-       text="Une ligne from CODE: ouvre un bloc : les lignes suivantes, indentées de "
-            "4 espaces, appartiennent à l'objet CODE. Ce qu'on peut y mettre dépend "
-            "du type de l'objet. Dans la console, une ligne vide termine le bloc et "
+       signature="from CODE:  ou  source/citation/question …:   puis éléments indentés",
+       syntax='source …:   ou   from SOURCE:      citation …   (et son bloc)\n'
+              'citation …: ou   from CITATION:    mention …    et   evidence …\n'
+              'question …: ou   from QUESTION:    conclude …   (sans code de question)',
+       text="Une création de source, de citation ou de question terminée par « : » "
+            "ouvre le bloc du nouvel objet. from CODE: (ou from @nom:) rouvre le bloc "
+            "d'un objet existant. Les lignes suivantes, indentées de 4 espaces, "
+            "appartiennent à l'objet. Ce qu'on peut y mettre dépend du type de l'objet. Dans la console, une ligne vide termine le bloc et "
             "l'exécute. Une ligne plus indentée que la précédente la prolonge (ligne "
             "de continuation). Un bloc n'écrit rien lui-même : chacun de ses éléments "
             "est une instruction.",
        examples=(
-           'from S1:\n'
-           '    C1 = citation locator "acte n° 1234"\n'
-           '    from C1:\n'
-           '        M1 = mention\n'
-           '        E1 = evidence Birth primary direct\n'
-           '            M1 as Child, on 1986-05-31, at "Strasbourg"',
+           'source "Acte de naissance" origin original:\n'
+           '    citation locator "acte n° 1234":\n'
+           '        @m = mention\n'
+           '        evidence Birth primary direct\n'
+           '            @m as Child, on 1986-05-31, at "Strasbourg"',
            'from Q1:\n'
-           '    K1 = conclude retained proved\n'
+           '    conclude retained proved\n'
            '        P1 as Child, on 1986-05-31, at L1\n'
            '        supported by E1',
        ),
@@ -140,16 +142,17 @@ TOPICS = (
     # ------------------------------------------------------------- evidence layer
     _T("mention", "mention : une personne nommée dans une citation", "Couche preuve",
        "une personne telle qu'elle apparaît dans une citation",
-       signature="[CODE =] mention   (dans from CITATION:)",
-       syntax="from CITATION:\n    [CODE =] mention",
+       signature="[@nom =] mention   (dans le bloc d'une citation)",
+       syntax="citation …:   ou   from CITATION:\n    [@nom =] mention",
        text="Une mention représente une personne telle qu'elle apparaît dans le "
             "document, avant toute conclusion sur son identité. Elle n'existe que dans "
-            "un bloc from CITATION:. Les preuves la désignent par CODE as ROLE, et "
-            "person ... from MENTION ou identify la relient à une personne.",
+            "le bloc d'une citation. Donnez-lui un nom (@nom = mention) : les preuves "
+            "la désignent par @nom as ROLE, et person … from @nom ou identify la "
+            "relient à une personne.",
        examples=(
            'from C1:\n'
-           '    M1 = mention\n'
-           '    M2 = mention',
+           '    @jean = mention\n'
+           '    @marie = mention',
        ),
        see=("evidence", "person", "identify"),
        aliases=("mentions", "individu")),
@@ -157,18 +160,18 @@ TOPICS = (
     _T("evidence", "evidence : saisir une preuve", "Couche preuve",
        "ce qu'une citation affirme : un fait, ses mentions, sa date et son lieu tels "
        "qu'écrits",
-       signature="[CODE =] evidence TYPE [primary|secondary] [direct|indirect] "
+       signature="[@nom =] evidence TYPE [primary|secondary] [direct|indirect] "
                  "MENTION as ROLE [on DATE] [until DATE] [at \"lieu écrit\"] [given …] "
                  "[note \"…\"]",
        syntax='from CITATION:\n'
-              '    [CODE =] evidence TYPE_DE_FAIT\n'
+              '    [@nom =] evidence TYPE_DE_FAIT\n'
               '        [primary | secondary] [direct | indirect]\n'
               '        MENTION as ROLE { , MENTION as ROLE }   (au moins une)\n'
               '        [on DATE] [until DATE] [at "lieu tel qu\'écrit"]\n'
               '        [given "…"] [family "…"] [nickname "…"] [occupation "…"]\n'
               '        [attribute TYPE "valeur"] [note "…"]',
        text="Une preuve (evidence) dit ce qu'une citation affirme, sans l'interpréter. "
-            "Elle n'existe que dans un bloc from CITATION:. TYPE_DE_FAIT est un fait "
+            "Elle n'existe que dans le bloc d'une citation. TYPE_DE_FAIT est un fait "
             "connu de la base (Birth, Baptism, Marriage, Death, Burial, Name, "
             "Occupation, Residence). Au moins une clause MENTION as ROLE est "
             "obligatoire, avec des mentions de la même citation. primary/secondary "
@@ -179,16 +182,16 @@ TOPICS = (
             "lignes suivantes, plus indentées.",
        examples=(
            'from C1:\n'
-           '    M1 = mention\n'
-           '    E1 = evidence Birth primary direct\n'
-           '        M1 as Child, on 1986-05-31 written "31 mai 1986", at "Strasbourg"\n'
-           '    E2 = evidence Name primary direct\n'
-           '        M1 as Holder, given "Frédéric", family "Specht"',
+           '    @fred = mention\n'
+           '    evidence Birth primary direct\n'
+           '        @fred as Child, on 1986-05-31 written "31 mai 1986", at "Strasbourg"\n'
+           '    evidence Name primary direct\n'
+           '        @fred as Holder, given "Frédéric", family "Specht"',
            'from C2:\n'
-           '    M3 = mention\n'
-           '    M4 = mention\n'
-           '    E7 = evidence Marriage primary direct\n'
-           '        M3 as Husband, M4 as Wife, on 1955-06-18, at "Ittenheim"',
+           '    @jean = mention\n'
+           '    @marie = mention\n'
+           '    evidence Marriage primary direct\n'
+           '        @jean as Husband, @marie as Wife, on 1955-06-18, at "Ittenheim"',
        ),
        see=("mention", "dates", "attributes", "values", "conclude"),
        aliases=("preuve", "preuves", "fait", "faits", "naissance", "baptême",
@@ -197,9 +200,9 @@ TOPICS = (
     # ------------------------------------------------------------- conclusion layer
     _T("person", "person : créer une personne", "Couche conclusion",
        "une personne conclue, souvent créée à partir d'une mention",
-       signature='[CODE =] person [from MENTION CONFIANCE ["justification"]]',
-       syntax='[CODE =] person\n'
-              '[CODE =] person from MENTION CONFIANCE ["justification"]',
+       signature='[@nom =] person [from MENTION CONFIANCE ["justification"]]',
+       syntax='[@nom =] person\n'
+              '[@nom =] person from MENTION CONFIANCE ["justification"]',
        text="Une personne est une conclusion : l'individu que le chercheur pense "
             "reconnaître derrière une ou plusieurs mentions. person from M1 crée la "
             "personne et une identification retenue de M1, avec un niveau de "
@@ -208,8 +211,8 @@ TOPICS = (
             "pas des attributs de la personne : ce sont des conclusions (question puis "
             "conclude).",
        examples=(
-           'P1 = person from M1 proved "Personne créée à partir de l\'acte de naissance."',
-           'P2 = person',
+           '@fred = person from M1 proved "Personne créée à partir de l\'acte de naissance."',
+           'person',
            'show P1',
        ),
        see=("identify", "question", "conclude", "show", "example"),
@@ -234,26 +237,28 @@ TOPICS = (
 
     _T("question", "question : poser une question de recherche", "Couche conclusion",
        "un fait à établir (naissance de X, nom de X), qui regroupe les conclusions",
-       signature='[CODE =] question TYPE "libellé" [about PERSONNE {, PERSONNE}]',
-       syntax='[CODE =] question TYPE_DE_FAIT "libellé" [about PERSONNE { , PERSONNE }]',
+       signature='[@nom =] question TYPE "libellé" [about PERSONNE {, PERSONNE}] [:]',
+       syntax='[@nom =] question TYPE_DE_FAIT "libellé" [about PERSONNE { , PERSONNE }] [:]',
        text="Une question porte sur un type de fait (Birth, Name…) et regroupe les "
             "conclusions qui y répondent, y compris les conclusions concurrentes. "
             "about relie la question aux personnes concernées. Les conclusions se "
-            "saisissent ensuite dans un bloc from QUESTION: ou avec conclude QUESTION.",
+            "saisissent dans le bloc de la question (création terminée par « : », ou "
+            "from QUESTION:) ou avec conclude QUESTION.",
        examples=(
-           'Q1 = question Birth "Naissance de Frédéric Specht" about P1',
-           'Q2 = question Marriage "Mariage de Jean et Marie" about P2, P3',
+           'question Birth "Naissance de Frédéric Specht" about P1:\n'
+           '    conclude retained proved P1 as Child, on 1986-05-31 supported by E1',
+           'question Marriage "Mariage de Jean et Marie" about P2, P3',
        ),
        see=("conclude", "from", "values"),
        aliases=("questions", "recherche", "problème")),
 
     _T("conclude", "conclude : conclure sur une question", "Couche conclusion",
        "la réponse du chercheur à une question, appuyée sur des preuves",
-       signature="[CODE =] conclude [QUESTION] [STATUT] CONFIANCE PERSONNE as ROLE "
+       signature="[@nom =] conclude [QUESTION] [STATUT] CONFIANCE PERSONNE as ROLE "
                  "[on DATE] [at LIEU] supported by PREUVE {, PREUVE} [because \"…\"]",
-       syntax='[CODE =] conclude QUESTION [STATUT] CONFIANCE clauses…\n'
-              'dans from QUESTION: (sans code de question) :\n'
-              '    [CODE =] conclude [STATUT] CONFIANCE clauses…\n'
+       syntax='[@nom =] conclude QUESTION [STATUT] CONFIANCE clauses…\n'
+              'dans le bloc d\'une question (sans code de question) :\n'
+              '    [@nom =] conclude [STATUT] CONFIANCE clauses…\n'
               '\n'
               'clauses :  PERSONNE as ROLE   on DATE   until DATE   at LIEU\n'
               '           given/family/nickname/occupation "…"   attribute TYPE "…"\n'
@@ -268,13 +273,13 @@ TOPICS = (
             "pas un texte.",
        examples=(
            'from Q1:\n'
-           '    K1 = conclude retained proved\n'
+           '    conclude retained proved\n'
            '        P1 as Child, on 1986-05-31, at L1\n'
            '        supported by E1, E3\n'
            '        because "L\'acte de naissance l\'indique ; le baptême le confirme."',
-           'K2 = conclude Q2 retained proved P1 as Holder, '
+           'conclude Q2 retained proved P1 as Holder, '
            'given "Frédéric", family "Specht" supported by E2',
-           'K5 = conclude Q1 proposed possible P1 as Child, on 1986-05-30\n'
+           'conclude Q1 proposed possible P1 as Child, on 1986-05-30\n'
            '    supported by E6 refuted by E1 because "Source dérivée ; contredit K1."',
        ),
        see=("question", "retain", "link", "dates", "attributes", "values"),
@@ -387,7 +392,7 @@ TOPICS = (
             "(evidence Name) puis une conclusion (question Name).",
        examples=(
            'from C1:\n'
-           '    E2 = evidence Name primary direct\n'
+           '    evidence Name primary direct\n'
            '        M1 as Holder, given "Frédéric", family "Specht"',
            'occupation "cultivateur"',
        ),
@@ -395,18 +400,27 @@ TOPICS = (
        aliases=("attribut", "attribute", "given", "family", "nickname", "occupation",
                 "nom", "prénom", "surnom", "profession", "métier", "name")),
 
-    _T("codes", "codes : nommer et désigner les objets", "Éléments communs",
-       "CODE = …, codes générés, références entre instructions",
-       syntax='CODE = instruction     (CODE : une lettre puis lettres, chiffres, _ ou -)',
-       text="CODE = devant une instruction donne un code à l'objet créé. Sans code, "
-            "l'application en génère un : S source, C citation, M mention, E preuve, "
-            "P personne, Q question, K conclusion, L lieu, suivi du numéro libre "
-            "suivant. Pour désigner un objet plus loin dans le même script, donnez-lui "
-            "un code. Un code est unique dans toute la base et doit être défini avant "
-            "d'être utilisé. Les mots-clés ne peuvent pas servir de code.",
-       examples=('S1 = source "Registre paroissial"', 'source "Registre paroissial"'),
-       see=("source", "from"),
-       aliases=("code", "identifiant", "référence")),
+    _T("codes", "codes et noms : désigner les objets", "Éléments communs",
+       "codes attribués à la création, noms locaux @nom, références entre instructions",
+       syntax='instruction de création          → l\'application attribue le code\n'
+              '@nom = instruction de création   → le nom désigne l\'objet dans la session\n'
+              'source …:  citation …:  question …:   → ouvre le bloc de l\'objet créé',
+       text="On ne saisit pas de code : l'application attribue à chaque objet créé "
+            "le numéro libre suivant (S source, C citation, M mention, E preuve, "
+            "P personne, Q question, K conclusion, L lieu) et l'affiche dans le "
+            "message de création. Pour désigner l'objet plus loin, deux moyens : "
+            "terminer la création d'une source, d'une citation ou d'une question par "
+            "« : » pour ouvrir directement son bloc, ou lui donner un nom local "
+            "(@fred = mention) utilisable à la place d'un code (@fred as Child, "
+            "person from @fred, from @acte:). Un nom vit le temps du script ou de la "
+            "session de la console ; ensuite, on utilise le code affiché, unique dans "
+            "toute la base. La forme CODE = … reste acceptée pour imposer un code.",
+       examples=('source "Registre paroissial"',
+                 '@acte = source "Registre paroissial"\nfrom @acte:\n'
+                 '    citation locator "folio 12"'),
+       see=("source", "from", "mention"),
+       aliases=("code", "identifiant", "référence", "nom", "noms", "@", "alias",
+                "nom local")),
 
     _T("values", "valeurs : statuts, confiance, qualité, origine", "Éléments communs",
        "les listes de valeurs fixes du DSL",
@@ -420,7 +434,7 @@ TOPICS = (
             "proposée ou écartée. La confiance est une échelle ordinale, de prouvé à "
             "improbable. Les types de faits, rôles et types d'attributs sont des "
             "listes de la base : Tab les propose pendant la saisie.",
-       examples=('K1 = conclude Q1 retained probable P1 as Child supported by E1',),
+       examples=('conclude Q1 retained probable P1 as Child supported by E1',),
        see=("conclude", "identify", "evidence", "source"),
        aliases=("valeur", "statuts", "status", "confiance", "confidence", "proved",
                 "probable", "possible", "improbable", "retained", "proposed",
@@ -432,42 +446,39 @@ TOPICS = (
        "un scénario entier à copier : sources, citations, preuves, personne, "
        "conclusions",
        text="Saisie complète de la naissance et du nom d'une personne à partir de "
-            "deux actes. Chaque partie peut être collée telle quelle dans la console, "
-            "dans l'ordre (une ligne vide exécute un bloc).",
+            "deux actes, sans saisir aucun code : l'application les attribue et les "
+            "affiche, les noms @… relient les objets entre eux. Chaque partie peut "
+            "être collée telle quelle dans la console, dans l'ordre (une ligne vide "
+            "exécute un bloc).",
        examples=(
-           'L1 = place "Strasbourg" type municipality',
-           'S1 = source "Acte de naissance (exemple)" type "civil registration" '
-           'origin original\n'
-           'from S1:\n'
-           '    C1 = citation locator "acte n° 1234"\n'
-           '        text "Frédéric Specht, né le 31 mai 1986 à Strasbourg"\n'
-           '    from C1:\n'
-           '        M1 = mention\n'
-           '        E1 = evidence Birth primary direct\n'
-           '            M1 as Child, on 1986-05-31 written "31 mai 1986", '
+           '@strasbourg = place "Strasbourg" type municipality',
+           'source "Acte de naissance (exemple)" type "civil registration" '
+           'origin original:\n'
+           '    citation locator "acte n° 1234"\n'
+           '            text "Frédéric Specht, né le 31 mai 1986 à Strasbourg":\n'
+           '        @m_naissance = mention\n'
+           '        @e_naissance = evidence Birth primary direct\n'
+           '            @m_naissance as Child, on 1986-05-31 written "31 mai 1986", '
            'at "Strasbourg"\n'
-           '        E2 = evidence Name primary direct\n'
-           '            M1 as Holder, given "Frédéric", family "Specht"',
-           'S2 = source "Acte de baptême (exemple)" type "parish register" '
-           'origin original\n'
-           'from S2:\n'
-           '    C2 = citation locator "registre 1986, folio 12"\n'
-           '    from C2:\n'
-           '        M2 = mention\n'
-           '        E3 = evidence Birth secondary direct\n'
-           '            M2 as Child, on 1986-05-31, at "Strasbourg"',
-           'P1 = person from M1 proved "Créée à partir de l\'acte de naissance."',
-           'identify M2 as P1 retained probable "Même nom, même date de naissance."',
-           'Q1 = question Birth "Naissance de Frédéric Specht" about P1\n'
-           'from Q1:\n'
-           '    K1 = conclude retained proved\n'
-           '        P1 as Child, on 1986-05-31, at L1\n'
-           '        supported by E1, E3\n'
+           '        @e_nom = evidence Name primary direct\n'
+           '            @m_naissance as Holder, given "Frédéric", family "Specht"',
+           'source "Acte de baptême (exemple)" type "parish register" '
+           'origin original:\n'
+           '    citation locator "registre 1986, folio 12":\n'
+           '        @m_bapteme = mention\n'
+           '        @e_naissance2 = evidence Birth secondary direct\n'
+           '            @m_bapteme as Child, on 1986-05-31, at "Strasbourg"',
+           '@fred = person from @m_naissance proved "Créée à partir de l\'acte de naissance."',
+           'identify @m_bapteme as @fred retained probable "Même nom, même date de naissance."',
+           'question Birth "Naissance de Frédéric Specht" about @fred:\n'
+           '    conclude retained proved\n'
+           '        @fred as Child, on 1986-05-31, at @strasbourg\n'
+           '        supported by @e_naissance, @e_naissance2\n'
            '        because "L\'acte de naissance l\'indique ; le baptême le confirme."',
-           'Q2 = question Name "Nom de Frédéric Specht" about P1\n'
-           'K2 = conclude Q2 retained proved P1 as Holder, given "Frédéric", '
-           'family "Specht" supported by E2',
-           'show P1',
+           'question Name "Nom de Frédéric Specht" about @fred:\n'
+           '    conclude retained proved @fred as Holder, given "Frédéric", '
+           'family "Specht" supported by @e_nom',
+           'show @fred',
        ),
        see=("source", "evidence", "person", "conclude", "show"),
        aliases=("exemple", "exemples", "examples", "scénario", "tutoriel", "tutorial",
@@ -481,10 +492,10 @@ TOPICS = (
               '.clear            efface l\'écran (console web)\n'
               '.quit             quitte (Ctrl-D, console du terminal)',
        text="Entrée exécute une instruction d'une ligne. Une ligne qui finit par : "
-            "(from S1:) ouvre un bloc : Entrée passe alors à la ligne, indentée, et "
+            "(source \"…\": ou from S1:) ouvre un bloc : Entrée passe alors à la ligne, indentée, et "
             "une ligne vide exécute le tout. Alt+Entrée (terminal) ou Maj+Entrée "
             "(web) insère une ligne de continuation. Tab complète selon la position : "
-            "mots-clés valides à cet endroit, codes du bon type, types de faits et "
+            "mots-clés valides à cet endroit, codes et noms @ du bon type, types de faits et "
             "rôles. La barre du bas rappelle la syntaxe de l'instruction en cours. "
             "Haut et Bas parcourent l'historique. Dans la console web, les codes sont "
             "cliquables, comme les exemples de l'aide, et on peut déposer un fichier "

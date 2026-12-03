@@ -8,8 +8,8 @@ from genealocli.dsl.syntax import *
 DOC = Path(__file__).parent.parent.joinpath("docs", "genealogy_dsl_grammar.md").read_text(encoding="utf-8")
 blocks = re.findall(r"```\n(.*?)```", DOC, re.S)
 by_start = {b.lstrip().split("\n")[0].split()[0]: b for b in blocks}
-A = next(b for b in blocks if b.startswith("L1 = place"))
-B = next(b for b in blocks if b.startswith("S3 = source"))
+A = next(b for b in blocks if b.startswith("@strasbourg = place"))
+B = next(b for b in blocks if b.startswith('source "Family bible'))
 B2 = next(b for b in blocks if b.startswith("reject K1"))
 D = next(b for b in blocks if b.startswith("list sources"))
 
@@ -19,43 +19,52 @@ def check(name, cond):
         failures.append(name)
 
 a = parse(A)
-check("A parses", len(a.statements) == 14)
-s1 = a.statements[2]
-check("A source", isinstance(s1, Source) and s1.code == "S1" and s1.origin == "original")
-fb = a.statements[3]
-check("A from S1 / nested C1", isinstance(fb, FromBlock) and fb.owner == "S1"
-      and fb.items[0].text.startswith("Frédéric") and fb.items[1].owner == "C1")
-ev1 = fb.items[1].items[1]
-check("A evidence E1", ev1.code == "E1" and ev1.fact_type == "Birth" and ev1.quality == "primary"
+check("A parses", len(a.statements) == 9)
+check("A place with local name", a.statements[0].code == "@strasbourg")
+fb = a.statements[2]
+s1 = fb.head
+check("A source opens its block", isinstance(fb, FromBlock) and fb.owner is None
+      and isinstance(s1, Source) and s1.code is None and s1.origin == "original")
+cb = fb.items[0]
+check("A nested citation block", isinstance(cb, FromBlock) and isinstance(cb.head, Citation)
+      and cb.head.text.startswith("Frédéric") and cb.head.source is None)
+check("A mention name", cb.items[0] == Mention(7, "@m_birth"))
+ev1 = cb.items[1]
+check("A evidence", ev1.code == "@e_birth" and ev1.fact_type == "Birth" and ev1.quality == "primary"
       and ev1.kind == "direct" and ev1.start.written == "31 May 1986"
       and ev1.start.first == IsoDate(1986, 5, 31) and ev1.place_text == "Strasbourg"
-      and ev1.involvements == (RoleRef("M1", "Child"),))
-ev2 = fb.items[1].items[2]
+      and ev1.involvements == (RoleRef("@m_birth", "Child"),))
+ev2 = cb.items[2]
 check("A attributes", [x.kind for x in ev2.attributes] == ["given", "family"])
-ev5 = a.statements[5].items[1].items[3]
-check("A quoted role", ev5.involvements == (RoleRef("M2", "Baptized person"),))
-p1 = a.statements[6]
-check("A person from", isinstance(p1, Person) and p1.mention == "M1" and p1.confidence == "proved")
-idf = a.statements[7]
+ev5 = a.statements[3].items[0].items[3]
+check("A quoted role", ev5.involvements == (RoleRef("@m_baptism", "Baptized person"),))
+p1 = a.statements[4]
+check("A person from", isinstance(p1, Person) and p1.mention == "@m_birth"
+      and p1.code == "@fred" and p1.confidence == "proved")
+idf = a.statements[5]
 check("A identify (continuation)", isinstance(idf, Identify) and idf.status == "retained"
       and idf.justification.startswith("Same name"))
-q1 = a.statements[8]
-check("A question about", isinstance(q1, Question) and q1.about == ("P1",))
-k1 = a.statements[9].items[0]
+q1 = a.statements[6]
+check("A question opens its block", isinstance(q1.head, Question) and q1.head.about == ("@fred",))
+k1 = q1.items[0]
 check("A conclude", isinstance(k1, Conclude) and k1.question is None and k1.status == "retained"
-      and k1.place == "L1" and k1.supported_by == ("E1", "E3")
-      and k1.participations == (RoleRef("P1", "Child"),) and k1.because.startswith("The civil"))
+      and k1.place == "@strasbourg" and k1.supported_by == ("@e_birth", "@e_birth2")
+      and k1.participations == (RoleRef("@fred", "Child"),) and k1.because.startswith("The civil"))
 
 b = parse(B)
-check("B parses", len(b.statements) == 4)
-k4 = b.statements[3].items[0]
-check("B competing conclusion", k4.code == "K4" and k4.status == "proposed" and k4.supported_by == ("E6",))
+check("B parses", len(b.statements) == 3)
+k4 = b.statements[2].items[0]
+check("B competing conclusion", k4.code is None and k4.status == "proposed"
+      and k4.supported_by == ("@e_bible",))
+check("B bare citation block", isinstance(b.statements[0].items[0].head, Citation))
 b2 = parse(B2)
 check("B2 revision", [type(x).__name__ for x in b2.statements] == ["StatusChange", "StatusChange", "Link"]
       and b2.statements[2].kind == "replaces" and b2.statements[2].because)
 d = parse(D)
 check("D queries", d.statements == (ListQuery(1, "sources"), ListQuery(2, "places"),
       ListQuery(3, "citations", "S1"), Show(4, "P1")))
+check("explicit code still accepted", parse('S9 = source "x"').statements[0].code == "S9")
+check("from a local name", parse('from @acte:\n    citation').statements[0].owner == "@acte")
 
 def ev(line):
     return parse('from C1:\n    ' + line).statements[0].items[0]
@@ -119,6 +128,10 @@ fails("bad character", "list sources @", 1, "unexpected character")
 fails("bad escape", r'S = source "a\n"', 1, "escape")
 fails("error line in block", 'from S1:\n    C1 = citation locator "a"\n    C2 = citation oops', 3, "unexpected")
 fails("ending colon elsewhere", "list sources:", 1, "only 'from CODE:'")
+fails("colon on a place", 'place "x":\n    citation', 1, "only 'from CODE:'")
+fails("creation block not indented", 'source "x":\nlist sources', 1, "indented block")
+fails("mention block in citation block", 'source "x":\n    citation:\n        mention:\n            mention', 3, "only 'from CODE:'")
+fails("local name as fact type", "from C1:\n    evidence @x M1 as Child", 2, "unexpected")
 
 
 

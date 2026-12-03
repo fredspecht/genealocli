@@ -17,6 +17,7 @@ class Created:
     code: str
     line: int
     generated: bool = False
+    name: Optional[str] = None      # local name given with `@name = ...`
 
     def to_data(self) -> dict:
         return {"result": "created", **asdict(self)}

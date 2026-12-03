@@ -2,7 +2,7 @@
 
 Console interactive (REPL) pour tester le DSL de saisie et d'interrogation d'une base généalogique **centrée sur la preuve** : SQLite, Python, mots-clés du DSL en anglais, coloration syntaxique de la saisie.
 
-La grammaire (version 0.6) est décrite dans [`docs/genealogy_dsl_grammar.md`](docs/genealogy_dsl_grammar.md) et le modèle de données dans [`docs/genealogy_mld.md`](docs/genealogy_mld.md).
+La grammaire (version 0.7) est décrite dans [`docs/genealogy_dsl_grammar.md`](docs/genealogy_dsl_grammar.md) et le modèle de données dans [`docs/genealogy_mld.md`](docs/genealogy_mld.md).
 
 ## Installation
 
@@ -69,16 +69,27 @@ Le serveur n'utilise que la bibliothèque standard de Python. Il écoute sur 127
 | Touche | Effet |
 |---|---|
 | Entrée | exécute une instruction d'une ligne |
-| `from S1:` puis Entrée | ouvre un bloc, indenté automatiquement ; une ligne vide l'exécute |
+| `source "…":` ou `from S1:` puis Entrée | ouvre un bloc, indenté automatiquement ; une ligne vide l'exécute |
 | Alt+Entrée (ou Échap puis Entrée) | nouvelle ligne dans une instruction (ligne de continuation) |
-| Tab | complète selon la position : mots-clés valides, codes du bon type, types de faits, rôles |
+| Tab | complète selon la position : mots-clés valides, codes et noms `@` du bon type, types de faits, rôles |
 | Haut / Bas | historique (`~/.genealocli_history`) |
 
 Commandes : `help [SUJET]`, `.load FICHIER`, `.json` (bascule la sortie JSON), `.quit` (ou Ctrl-D).
 
-Exemple de session :
+Exemple de session : aucun code n'est saisi, l'application les attribue et les affiche.
 
 ```
+gen> source "Acte de naissance" origin original:
+...      citation locator "acte n° 1234":
+...          @fred = mention
+...          evidence Birth primary direct @fred as Child, on 1986-05-31
+...
+created source S1
+created citation C1
+created mention M1 (@fred)
+created evidence E1
+gen> person from @fred proved
+created person P1
 gen> list sources
 gen> list places
 gen> list citations of S1
@@ -87,12 +98,13 @@ gen> show P1
 
 ## Ce qui est implémenté
 
-- **Toute la grammaire 0.6** : sources, citations, lieux, mentions, preuves, personnes, identifications, questions, conclusions, `retain` / `reject` / `propose`, `link`, blocs `from` imbriqués.
+- **Toute la grammaire 0.7** : sources, citations, lieux, mentions, preuves, personnes, identifications, questions, conclusions, `retain` / `reject` / `propose`, `link`, blocs `from` imbriqués.
+- **Codes attribués automatiquement** : on crée un objet sans code, l'application attribue le suivant (`S`, `C`, `M`, `E`, `P`, `Q`, `K`, `L` + numéro libre) et l'affiche dans le message de création. Une création de source, de citation ou de question terminée par `:` ouvre son bloc ; `@nom = …` donne un nom local, utilisable à la place d'un code pendant le script ou la session.
 - **Requêtes de lecture** : `list sources`, `list places`, `list citations [of S]`, `show P` (dossier complet d'une personne : noms, identifications, questions, conclusions et preuves avec citation et source).
-- **Règles sémantiques** de la grammaire : code unique dans toute la base, codes générés (`S`, `C`, `M`, `E`, `P`, `Q`, `K`, `L` + numéro libre suivant), type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.
+- **Règles sémantiques** de la grammaire : code unique dans toute la base, type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.
 - **Exécution** : chaque instruction est atomique et écrite immédiatement ; un script s'arrête à la première erreur, avec son numéro de ligne.
 - **Dates** : grégorien, julien et républicain (mois 13 = jours complémentaires), fourchette en jours juliens. `about` élargit l'intervalle de 5 ans de chaque côté (choix à valider).
-- **Coloration** par classes de jetons : mot-clé, statut, confiance, code, chaîne, date, libellé, ponctuation.
+- **Coloration** par classes de jetons : mot-clé, statut, confiance, code et nom `@`, chaîne, date, libellé, ponctuation.
 
 Les libellés de référence (types de faits, rôles, types d'attributs) doivent exister dans la base : un libellé inconnu est refusé avec la liste des valeurs connues.
 

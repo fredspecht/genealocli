@@ -1,8 +1,8 @@
-# DSL de saisie et d'interrogation : grammaire (version 0.6, à valider)
+# DSL de saisie et d'interrogation : grammaire (version 0.7)
 
 Langage de saisie des données, à mi-chemin entre langage naturel et SQL. Il alimente la base décrite dans `genealogy_mld.md` (SQLite, Python). Rien n'est encore implémenté : ce document sert à valider la syntaxe avant l'analyseur.
 
-Changements de la version 0.6 : analyseur Python écrit à la main (`dsl_syntax.py`, sans dépendance), type de lieu accepté sans guillemets (`type municipality`), section « Analyseur syntaxique ». Version 0.5 : plus de commentaires dans le DSL ; plus de gestion de transaction, chaque instruction validée est écrite immédiatement dans la base. Version 0.4 : requêtes de lecture (`list`, `show`). Version 0.3 : un bloc `from Q1:` regroupe les conclusions d'une question. Version 0.2 : les blocs `from` s'appliquent aussi aux sources (`from S1:`), avec des blocs imbriqués ; un code est unique dans toute la base.
+Changements de la version 0.7 : plus besoin d'inventer un code. L'application attribue le code de chaque objet créé et l'affiche dans le message de création ; une création de source, de citation ou de question terminée par `:` ouvre directement son bloc ; un nom local `@nom = ...` permet de désigner l'objet plus loin dans le script ou la session. Version 0.6 : analyseur Python écrit à la main (`dsl_syntax.py`, sans dépendance), type de lieu accepté sans guillemets (`type municipality`), section « Analyseur syntaxique ». Version 0.5 : plus de commentaires dans le DSL ; plus de gestion de transaction, chaque instruction validée est écrite immédiatement dans la base. Version 0.4 : requêtes de lecture (`list`, `show`). Version 0.3 : un bloc `from Q1:` regroupe les conclusions d'une question. Version 0.2 : les blocs `from` s'appliquent aussi aux sources (`from S1:`), avec des blocs imbriqués ; un code est unique dans toute la base.
 
 ## Principes
 
@@ -16,7 +16,8 @@ Changements de la version 0.6 : analyseur Python écrit à la main (`dsl_syntax.
 ## Lexique
 
 - Les mots-clés sont insensibles à la casse et réservés.
-- `CODE` : identifiant lisible (`S1`, `E12`, `K3`) : une lettre, puis lettres, chiffres, `_` ou `-`. Les codes sont sensibles à la casse.
+- `CODE` : identifiant lisible attribué par l'application (`S1`, `E12`, `K3`) : une lettre, puis lettres, chiffres, `_` ou `-`. Les codes sont sensibles à la casse.
+- `@nom` : nom local (`@fred`, `@acte_naissance`) donné à un objet au moment de sa création. Partout où la grammaire attend un `CODE` en référence, on peut écrire un nom local à la place.
 - `NAME` : un identifiant ou une chaîne (`Child`, `"Baptized person"`). Sert aux types de faits, aux rôles et aux types d'attributs, qui sont des libellés des tables de référence.
 - `STRING` : texte entre guillemets doubles, avec `\"` et `\\` comme échappements.
 - Les virgules entre clauses sont facultatives.
@@ -28,8 +29,11 @@ Changements de la version 0.6 : analyseur Python écrit à la main (`dsl_syntax.
 script        = { top } ;
 top           = coded | from_block | action | query ;
 
-coded         = [ CODE "=" ] ( source | citation | place | person
-                             | question | conclude ) ;
+coded         = [ target "=" ] ( source | citation | place | person
+                               | question | conclude )
+              | [ target "=" ] ( source | citation | question ) ":" { block_item } ;
+                                                   (* creation that opens its block *)
+target        = LOCAL_NAME | CODE ;                (* @fred, or an explicit code *)
 action        = identify | status_change | link ;
 
 (* source layer *)
@@ -41,7 +45,8 @@ place         = "place" STRING { "type" NAME | "in" CODE
 
 (* blocks: indented, attached to one object, items depend on its kind *)
 from_block    = "from" CODE ":" { block_item } ;
-block_item    = [ CODE "=" ] ( block_citation | mention | evidence | block_conclude )
+block_item    = [ target "=" ] ( block_citation | mention | evidence | block_conclude )
+              | [ target "=" ] block_citation ":" { block_item }
               | from_block ;
 block_citation = "citation" { "locator" STRING | "text" STRING } ;
 block_conclude = "conclude" [ STATUS ] CONFIDENCE { co_clause } ;
@@ -93,16 +98,22 @@ CONFIDENCE = "proved" | "probable" | "possible" | "improbable" ;
 CALENDAR   = "gregorian" | "julian" | "republican" ;
 ```
 
+Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`, `as`, `about`, `at`, `by`, `in`, `show`…) accepte aussi un `LOCAL_NAME` (`@nom`).
+
 ## Règles sémantiques
 
-1. **Codes.** `CODE = ...` donne un code à l'objet créé. Sans code, l'application en génère un : préfixe puis numéro libre suivant (`S` source, `C` citation, `M` mention, `E` preuve, `P` personne, `Q` question, `K` conclusion, `L` lieu). Les codes créés sont affichés dès l'exécution de l'instruction. Pour référencer un objet plus loin dans le même script, il faut lui donner un code explicite. Un code est unique dans toute la base, tous types confondus : le DSL le vérifie à la création et refuse un code déjà pris. C'est ce qui permet à `from S1:` de reconnaître le type de l'objet par son seul code.
-2. **Ordre.** Pas de référence en avant : un code doit être défini plus haut ou exister déjà en base.
+1. **Codes.** L'application attribue le code de chaque objet créé : préfixe puis numéro libre suivant (`S` source, `C` citation, `M` mention, `E` preuve, `P` personne, `Q` question, `K` conclusion, `L` lieu). Le code est affiché dans le message de création (`created mention M7 (@fred)`), dans la CLI comme dans la console web. On n'écrit donc pas de code à la création. Un code est unique dans toute la base, tous types confondus, ce qui permet à `from S1:` de reconnaître le type de l'objet par son seul code. La forme `CODE = ...` reste acceptée (import de données, par exemple) : le DSL refuse alors un code déjà pris.
+2. **Désigner un objet qui vient d'être créé.** Deux moyens, sans connaître son code :
+   - **Bloc ouvert à la création.** Une source, une citation ou une question dont la création se termine par `:` ouvre directement son bloc : `source "Acte":` équivaut à créer la source puis écrire `from S4:` avec son code. Un bloc de citation peut s'ouvrir ainsi dans un bloc de source.
+   - **Nom local.** `@fred = mention` donne le nom `@fred` à la mention créée. Le nom désigne l'objet partout où un code est attendu (`@fred as Child`, `person from @fred`, `from @acte:`, `show @p`). Il vit le temps du script ou de la session de la console, il n'est pas stocké en base : dans une autre session, on désigne l'objet par son code. Réutiliser un nom le fait désigner le nouvel objet. Un nom n'est lié que si l'instruction réussit.
+   
+   Pas de référence en avant : un code ou un nom doit être défini plus haut ou exister déjà.
 3. **Blocs.** `from X:` rattache ses éléments à l'objet X, et les éléments permis dépendent du type de X :
    - source : des citations (`citation` sans `of`) et des blocs `from` imbriqués ;
    - citation : des mentions et des preuves ;
    - question : des conclusions (`conclude` sans code de question).
 
-   Un bloc `from C:` imbriqué dans un bloc `from S:` doit viser une citation de la source S. Un bloc de citation peut aussi s'écrire seul, au premier niveau. La forme `citation of S1` reste valable pour ajouter une citation à une source existante, hors bloc. De même, `conclude Q1 ...` reste valable hors bloc, avec le code de la question en premier argument. Un bloc de question ne contient que des conclusions : c'est le moyen de grouper les conclusions concurrentes d'une même question.
+   La création terminée par `:` (règle 2) ouvre un bloc de même nature. Un bloc `from C:` imbriqué dans un bloc `from S:` doit viser une citation de la source S. Un bloc de citation peut aussi s'écrire seul, au premier niveau. La forme `citation of S1` reste valable pour ajouter une citation à une source existante, hors bloc. De même, `conclude Q1 ...` reste valable hors bloc, avec le code de la question en premier argument. Un bloc de question ne contient que des conclusions : c'est le moyen de grouper les conclusions concurrentes d'une même question.
 4. **Preuve.** Au moins une clause `CODE as NAME` est obligatoire (règle appliquée par le DSL, pas par la base), et chaque mention citée doit appartenir à la citation du bloc. La qualité et le type de preuve valent `undetermined` s'ils sont omis.
 5. **Conclusion.** `supported by` est obligatoire et la première preuve listée devient la preuve principale. La confiance est obligatoire, le statut vaut `proposed` s'il est omis.
 6. **`at`.** Dans une preuve, `at "texte"` est le lieu tel qu'écrit. Dans une conclusion, `at CODE` désigne un lieu normalisé défini par `place`.
@@ -124,9 +135,9 @@ CALENDAR   = "gregorian" | "julian" | "republican" ;
 
 Module `dsl_syntax.py` : analyseur récursif descendant écrit à la main, sans bibliothèque externe. `parse(texte)` renvoie un arbre de dataclasses figées (`Script`, `Source`, `Evidence`, `Conclude`, `FromBlock`…) ou lève `DslSyntaxError` (ligne, colonne, message, `pretty()` avec la ligne fautive). Tests : `test_dsl_syntax.py` (exemples A à D de ce document et cas d'erreur).
 
-**Découpage en lignes logiques.** Les lignes vides sont ignorées. Une ligne plus indentée que la précédente la prolonge, sauf si la précédente se termine par `:` (elle ouvre alors un bloc). Les éléments d'un bloc ont la même indentation ; l'indentation se fait avec des espaces, les tabulations sont refusées. Seul `from CODE:` peut se terminer par `:`.
+**Découpage en lignes logiques.** Les lignes vides sont ignorées. Une ligne plus indentée que la précédente la prolonge, sauf si la précédente se termine par `:` (elle ouvre alors un bloc). Les éléments d'un bloc ont la même indentation ; l'indentation se fait avec des espaces, les tabulations sont refusées. Seuls `from CODE:` et la création d'une source, d'une citation ou d'une question peuvent se terminer par `:`.
 
-**Jetons.** Mot (`[A-Za-z][A-Za-z0-9_-]*`, mots-clés insensibles à la casse, codes sensibles à la casse), chaîne (`\"` et `\\` comme seuls échappements), nombre/date (`-?[0-9][0-9.-]*`, forme vérifiée ensuite), ponctuation `= : , ( )`.
+**Jetons.** Mot (`@?[A-Za-z][A-Za-z0-9_-]*` ; avec `@`, c'est un nom local ; mots-clés insensibles à la casse, codes sensibles à la casse), chaîne (`\"` et `\\` comme seuls échappements), nombre/date (`-?[0-9][0-9.-]*`, forme vérifiée ensuite), ponctuation `= : , ( )`.
 
 **Virgules.** Elles sont facultatives entre clauses. Dans une liste de codes (`supported by E1, E3`, `about P1, P2`), une virgule continue la liste seulement si elle est suivie d'un code qui n'est pas lui-même le début d'une clause `CODE as NAME`. `supported by E1, E3, P1 as Child` est donc lu comme deux clauses.
 
@@ -145,84 +156,79 @@ Le lexique est prévu pour une coloration par classes de jetons :
 | mot-clé | `source`, `citation`, `from`, `evidence`, `conclude`, `supported by`, `on`, `at`, `as`… |
 | statut | `retained`, `proposed`, `rejected` |
 | confiance | `proved`, `probable`, `possible`, `improbable` |
-| code | les `CODE` avant `=` et dans les références |
+| code | les `CODE` et les noms locaux `@nom` |
 | chaîne | `STRING` |
 | date | dates ISO, qualificatifs (`about`, `between`…) et calendrier entre parenthèses |
 | ponctuation | `=`, `:`, `,` |
 
 ## Exemple A : Frédéric Specht, deux sources
 
+Aucun code n'est saisi : l'application attribue `L1`, `L2`, `S1`, `C1`, `M1`, `E1`… dans l'ordre de création et les affiche. Les noms `@…` servent à relier les objets dans le script.
+
 ```
-L1 = place "Strasbourg" type municipality
-L2 = place "Ittenheim" type municipality
+@strasbourg = place "Strasbourg" type municipality
+@ittenheim = place "Ittenheim" type municipality
 
-S1 = source "Civil birth record (example)" type "civil registration" origin original
-from S1:
-    C1 = citation locator "birth record (example)"
-        text "Frédéric Specht, born 31 May 1986 in Strasbourg"
-    from C1:
-        M1 = mention
-        E1 = evidence Birth primary direct
-            M1 as Child, on 1986-05-31 written "31 May 1986", at "Strasbourg"
-        E2 = evidence Name primary direct
-            M1 as Holder, given "Frédéric", family "Specht"
+source "Civil birth record (example)" type "civil registration" origin original:
+    citation locator "birth record (example)"
+            text "Frédéric Specht, born 31 May 1986 in Strasbourg":
+        @m_birth = mention
+        @e_birth = evidence Birth primary direct
+            @m_birth as Child, on 1986-05-31 written "31 May 1986", at "Strasbourg"
+        @e_name = evidence Name primary direct
+            @m_birth as Holder, given "Frédéric", family "Specht"
 
-S2 = source "Baptism record (example)" type "parish register" origin original
-from S2:
-    C2 = citation locator "baptism record (example)"
-        text "Frédéric Specht, born 31 May 1986 in Strasbourg, baptized 20 October 1986 in Ittenheim"
-    from C2:
-        M2 = mention
-        E3 = evidence Birth secondary direct
-            M2 as Child, on 1986-05-31, at "Strasbourg"
-        E4 = evidence Name primary direct
-            M2 as Holder, given "Frédéric", family "Specht"
-        E5 = evidence Baptism primary direct
-            M2 as "Baptized person", on 1986-10-20, at "Ittenheim"
+source "Baptism record (example)" type "parish register" origin original:
+    citation locator "baptism record (example)"
+            text "Frédéric Specht, born 31 May 1986 in Strasbourg, baptized 20 October 1986 in Ittenheim":
+        @m_baptism = mention
+        @e_birth2 = evidence Birth secondary direct
+            @m_baptism as Child, on 1986-05-31, at "Strasbourg"
+        @e_name2 = evidence Name primary direct
+            @m_baptism as Holder, given "Frédéric", family "Specht"
+        @e_baptism = evidence Baptism primary direct
+            @m_baptism as "Baptized person", on 1986-10-20, at "Ittenheim"
 
-P1 = person from M1 proved "Person created from this mention."
-identify M2 as P1 retained probable
-    "Same name, birth date and place as M1; no document links the two records; a homonym is not excluded."
+@fred = person from @m_birth proved "Person created from this mention."
+identify @m_baptism as @fred retained probable
+    "Same name, birth date and place as the birth record; no document links the two records; a homonym is not excluded."
 
-Q1 = question Birth "Birth of Frédéric Specht" about P1
-from Q1:
-    K1 = conclude retained proved
-        P1 as Child, on 1986-05-31, at L1
-        supported by E1, E3
+question Birth "Birth of Frédéric Specht" about @fred:
+    conclude retained proved
+        @fred as Child, on 1986-05-31, at @strasbourg
+        supported by @e_birth, @e_birth2
         because "The civil record states the birth explicitly; the baptism record confirms it."
 
-Q2 = question Name "Name of Frédéric Specht" about P1
-from Q2:
-    K2 = conclude retained proved
-        P1 as Holder, given "Frédéric", family "Specht"
-        supported by E2, E4
+question Name "Name of Frédéric Specht" about @fred:
+    conclude retained proved
+        @fred as Holder, given "Frédéric", family "Specht"
+        supported by @e_name, @e_name2
         because "Both records give the same name."
 
-Q3 = question Baptism "Baptism of Frédéric Specht" about P1
-from Q3:
-    K3 = conclude retained probable
-        P1 as "Baptized person", on 1986-10-20, at L2
-        supported by E5
-        because "Single record; relies on the probable identification of M2."
+question Baptism "Baptism of Frédéric Specht" about @fred:
+    conclude retained probable
+        @fred as "Baptized person", on 1986-10-20, at @ittenheim
+        supported by @e_baptism
+        because "Single record; relies on the probable identification of the baptism mention."
 ```
 
 ## Exemple B : une troisième source donne une autre date, puis révision
 
-```
-S3 = source "Family bible (example)" origin derivative
-from S3:
-    C3 = citation
-    from C3:
-        M3 = mention
-        E6 = evidence Birth primary direct
-            M3 as Child, on 1986-05-30 written "30 mai 1986"
+Dans une autre session : les objets de l'exemple A sont désignés par les codes affichés à leur création (`P1`, `Q1`, `K1`).
 
-identify M3 as P1 proposed possible "Same name; the date differs by one day."
+```
+source "Family bible (example)" origin derivative:
+    citation:
+        @m_bible = mention
+        @e_bible = evidence Birth primary direct
+            @m_bible as Child, on 1986-05-30 written "30 mai 1986"
+
+identify @m_bible as P1 proposed possible "Same name; the date differs by one day."
 
 from Q1:
-    K4 = conclude proposed possible
+    conclude proposed possible
         P1 as Child, on 1986-05-30
-        supported by E6
+        supported by @e_bible
         because "Derivative source; contradicts K1."
 ```
 

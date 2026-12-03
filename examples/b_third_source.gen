@@ -1,15 +1,13 @@
-S3 = source "Family bible (example)" origin derivative
-from S3:
-    C3 = citation
-    from C3:
-        M3 = mention
-        E6 = evidence Birth primary direct
-            M3 as Child, on 1986-05-30 written "30 mai 1986"
+source "Family bible (example)" origin derivative:
+    citation:
+        @m_bible = mention
+        @e_bible = evidence Birth primary direct
+            @m_bible as Child, on 1986-05-30 written "30 mai 1986"
 
-identify M3 as P1 proposed possible "Same name; the date differs by one day."
+identify @m_bible as P1 proposed possible "Same name; the date differs by one day."
 
 from Q1:
-    K4 = conclude proposed possible
+    conclude proposed possible
         P1 as Child, on 1986-05-30
-        supported by E6
+        supported by @e_bible
         because "Derivative source; contradicts K1."

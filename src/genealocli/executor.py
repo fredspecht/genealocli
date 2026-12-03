@@ -8,6 +8,7 @@ first error; statements already run stay in the base.
 
 from __future__ import annotations
 
+import dataclasses
 import sqlite3
 from contextlib import contextmanager
 from typing import Iterator, Optional
@@ -17,7 +18,7 @@ from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, to_stored
 from .dsl.syntax import (
     Citation, Conclude, DslSyntaxError, Evidence, FromBlock, Identify, Link,
-    ListQuery, Mention, Person, Place, Question, Show, Source, StatusChange,
+    ListQuery, Mention, Person, Place, Question, RoleRef, Show, Source, StatusChange,
     parse,
 )
 from .results import Changed, Created, DslError
@@ -30,10 +31,21 @@ ATTRIBUTE_LABELS = {
 }
 
 
+# Fields of the statement nodes that hold a reference to an existing object
+# (a code or a local name), as opposed to the code given to a new object.
+_REF_FIELDS = frozenset({
+    "source", "parent", "mention", "person", "about", "question", "place",
+    "supported_by", "refuted_by", "target", "of", "involvements", "participations",
+})
+
+
 class Executor:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self.conn = conn
         self._src_lines: list = []
+        # Local names (`@fred = mention`) -> code given by the application.
+        # They live as long as the executor: the script, or the console session.
+        self.names: dict = {}
 
     # ------------------------------------------------------------------ public
 
@@ -77,13 +89,45 @@ class Executor:
         return self.conn.execute(sql, args).fetchone()
 
     def _new_code(self, table: str, code: Optional[str], line: int) -> tuple:
-        """Returns (code, generated). A code is unique in the whole base."""
-        if code is None:
+        """Returns (code, generated). A code is unique in the whole base.
+
+        Without a code, or with a local name (`@fred`), the application
+        generates the code; the name is bound once the statement succeeded.
+        """
+        if code is None or code.startswith("@"):
             return next_code(self.conn, table), True
         found = resolve(self.conn, code)
         if found:
             self._error(f"code {code} is already used by a {CODED_TABLES[found[0]][1]}", line)
         return code, False
+
+    def _code_of(self, ref: str, line: int) -> str:
+        """The code behind a reference: a local name (`@fred`) or a code."""
+        if not ref.startswith("@"):
+            return ref
+        code = self.names.get(ref)
+        if code is None:
+            known = ", ".join(sorted(self.names)) or "none yet"
+            self._error(f"unknown name {ref} (names defined in this session: {known})", line)
+        return code
+
+    def _bind(self, node):
+        """The node with every local name used as a reference replaced by its code."""
+        if not dataclasses.is_dataclass(node) or isinstance(node, FromBlock):
+            return node
+        changes = {}
+        for f in dataclasses.fields(node):
+            if f.name not in _REF_FIELDS and not (f.name == "code" and isinstance(node, Show)):
+                continue
+            value = getattr(node, f.name)
+            if isinstance(value, str):
+                changes[f.name] = self._code_of(value, node.line)
+            elif isinstance(value, tuple):
+                changes[f.name] = tuple(
+                    dataclasses.replace(v, code=self._code_of(v.code, node.line))
+                    if isinstance(v, RoleRef) else self._code_of(v, node.line)
+                    for v in value)
+        return dataclasses.replace(node, **changes) if changes else node
 
     def _ref(self, code: str, tables, line: int) -> int:
         """Id of the object named by `code`, which must be of one of `tables`."""
@@ -139,11 +183,19 @@ class Executor:
             yield self._statement(node, owner=None)
 
     def _from_block(self, node: FromBlock, parent: Optional[tuple]) -> Iterator:
-        try:
-            owner = self._block_owner(node, parent)
-        except DslError as exc:
-            exc.statement = "from"
-            raise
+        if node.head is not None:
+            # `source "T":` creates the owner of the block, then runs the block.
+            created = self._statement(node.head, owner=parent)
+            yield created
+            table = type(node.head).__name__.lower()
+            ident = resolve(self.conn, created.code)[1]
+            owner = (table, ident, created.code)
+        else:
+            try:
+                owner = self._block_owner(node, parent)
+            except DslError as exc:
+                exc.statement = "from"
+                raise
         for item in node.items:
             if isinstance(item, FromBlock):
                 yield from self._from_block(item, parent=owner)
@@ -151,7 +203,8 @@ class Executor:
                 yield self._statement(item, owner=owner)
 
     def _block_owner(self, node: FromBlock, parent: Optional[tuple]) -> tuple:
-        found = resolve(self.conn, node.owner)
+        code = self._code_of(node.owner, node.line)
+        found = resolve(self.conn, code)
         if found is None:
             self._error(f"unknown code {node.owner}", node.line)
         table, ident = found
@@ -170,7 +223,7 @@ class Executor:
             src = self._one("SELECT id_source FROM citation WHERE id_citation = ?", (ident,))[0]
             if src != pid:
                 self._error(f"citation {node.owner} does not belong to source {pcode}", node.line)
-        return (table, ident, node.owner)
+        return (table, ident, code)
 
     _ALLOWED_IN = {
         "source": (Citation,),
@@ -180,10 +233,15 @@ class Executor:
 
     def _statement(self, node, owner: Optional[tuple]):
         try:
-            return self._run_statement(node, owner)
+            result = self._run_statement(self._bind(node), owner)
         except DslError as exc:
             exc.statement = statement_keyword(node)
             raise
+        name = getattr(node, "code", None)
+        if isinstance(result, Created) and name and name.startswith("@"):
+            self.names[name] = result.code
+            result.name = name
+        return result
 
     def _run_statement(self, node, owner: Optional[tuple]):
         if owner is not None and not isinstance(node, self._ALLOWED_IN[owner[0]]):
