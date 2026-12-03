@@ -1,0 +1,151 @@
+"""Read-only queries: `list ...` and `show PERSON` (grammar rules 13 to 15)."""
+
+from __future__ import annotations
+
+import sqlite3
+from typing import Optional
+
+from .dates import format_stored, jdn_to_gregorian
+from .results import Dossier, Table
+
+
+def list_query(conn: sqlite3.Connection, what: str, source_id: Optional[int],
+               source_code: Optional[str], line: int = 0) -> Table:
+    if what == "sources":
+        rows = conn.execute(
+            "SELECT code, title, source_type, origin FROM source ORDER BY id_source").fetchall()
+        return Table("Sources", ["code", "title", "type", "origin"], [tuple(r) for r in rows], line)
+    if what == "places":
+        rows = conn.execute(
+            "SELECT p.code, p.label, p.place_type, parent.code FROM place p"
+            " LEFT JOIN place parent ON parent.id_place = p.id_parent_place"
+            " ORDER BY p.id_place").fetchall()
+        return Table("Places", ["code", "label", "type", "in"], [tuple(r) for r in rows], line)
+    sql = ("SELECT c.code, s.code, c.locator, c.transcription FROM citation c"
+           " JOIN source s USING (id_source)")
+    args: tuple = ()
+    title = "Citations"
+    if source_id is not None:
+        sql += " WHERE c.id_source = ?"
+        args = (source_id,)
+        title = f"Citations of {source_code}"
+    rows = conn.execute(sql + " ORDER BY c.id_citation", args).fetchall()
+    return Table(title, ["code", "source", "locator", "text"], [tuple(r) for r in rows], line)
+
+
+# ---------------------------------------------------------------------------
+# show PERSON
+# ---------------------------------------------------------------------------
+
+def _dates(conn, column: str, ident: int) -> dict:
+    out = {}
+    for r in conn.execute(
+            "SELECT d.bound, d.year, d.month, d.day, d.qualifier, c.label AS calendar,"
+            " d.julian_day_max, d.original_text FROM genealogical_date d"
+            f" JOIN calendar c USING (id_calendar) WHERE d.{column} = ?", (ident,)):
+        text = format_stored(r["year"], r["month"], r["day"], r["qualifier"], r["calendar"])
+        if r["qualifier"] == "between" and r["julian_day_max"] is not None:
+            text += f" and {jdn_to_gregorian(r['julian_day_max'])} (gregorian end)"
+            if r["calendar"] == "Gregorian":
+                text = text.replace(" (gregorian end)", "")
+        out[r["bound"]] = {"text": text, "written": r["original_text"]}
+    return out
+
+
+def _attributes(conn, table: str, ident: int) -> list:
+    return [{"type": r[0], "value": r[1]} for r in conn.execute(
+        f"SELECT t.label, a.value FROM {table}_attribute a"
+        " JOIN attribute_type t USING (id_attribute_type)"
+        f" WHERE a.id_{table} = ? ORDER BY a.rank", (ident,))]
+
+
+def _evidence_for(conn, conclusion_id: int) -> list:
+    out = []
+    for r in conn.execute(
+            "SELECT e.id_evidence, e.code, ce.stance, ft.label AS fact_type,"
+            " e.information_quality, e.evidence_kind, e.place_text,"
+            " c.code AS citation, s.code AS source, s.title AS source_title"
+            " FROM conclusion_evidence ce"
+            " JOIN evidence e USING (id_evidence)"
+            " JOIN fact_type ft USING (id_fact_type)"
+            " JOIN citation c ON c.id_citation = e.id_citation"
+            " JOIN source s ON s.id_source = c.id_source"
+            " WHERE ce.id_conclusion = ? ORDER BY ce.stance DESC, e.id_evidence",
+            (conclusion_id,)):
+        dates = _dates(conn, "id_evidence", r["id_evidence"])
+        out.append({
+            "code": r["code"], "stance": r["stance"], "fact_type": r["fact_type"],
+            "quality": r["information_quality"], "kind": r["evidence_kind"],
+            "date": dates.get("start", {}).get("written") or dates.get("start", {}).get("text"),
+            "place": r["place_text"], "citation": r["citation"], "source": r["source"],
+            "source_title": r["source_title"],
+        })
+    return out
+
+
+def _conclusions_for(conn, question_id: int) -> list:
+    out = []
+    for r in conn.execute(
+            "SELECT k.id_conclusion, k.code, k.status, k.confidence, k.justification,"
+            " k.description, pl.code AS place_code, pl.label AS place_label"
+            " FROM conclusion k LEFT JOIN place pl USING (id_place)"
+            " WHERE k.id_question = ? ORDER BY k.id_conclusion", (question_id,)):
+        kid = r["id_conclusion"]
+        dates = _dates(conn, "id_conclusion", kid)
+        links = [{"type": l[0], "target": l[1], "reason": l[2]} for l in conn.execute(
+            "SELECT cl.link_type, k2.code, cl.reason FROM conclusion_link cl"
+            " JOIN conclusion k2 ON k2.id_conclusion = cl.id_conclusion_to"
+            " WHERE cl.id_conclusion_from = ?", (kid,))]
+        participants = [{"person": p[0], "role": p[1]} for p in conn.execute(
+            "SELECT pe.code, ro.label FROM participation pa JOIN person pe USING (id_person)"
+            " JOIN role ro USING (id_role) WHERE pa.id_conclusion = ? ORDER BY pe.id_person",
+            (kid,))]
+        out.append({
+            "code": r["code"], "status": r["status"], "confidence": r["confidence"],
+            "start": dates.get("start", {}).get("text"),
+            "end": dates.get("end", {}).get("text"),
+            "place": ({"code": r["place_code"], "label": r["place_label"]}
+                      if r["place_code"] else None),
+            "participants": participants,
+            "attributes": _attributes(conn, "conclusion", kid),
+            "note": r["description"],
+            "because": r["justification"],
+            "links": links,
+            "evidence": _evidence_for(conn, kid),
+        })
+    return out
+
+
+def person_dossier(conn: sqlite3.Connection, person_id: int, code: str, line: int = 0) -> Dossier:
+    dossier = Dossier(code, line=line)
+
+    for r in conn.execute(
+            "SELECT k.code, n.given_name, n.family_name, n.status, n.confidence"
+            " FROM v_person_name n JOIN conclusion k USING (id_conclusion)"
+            " WHERE n.id_person = ? ORDER BY k.id_conclusion", (person_id,)):
+        full = " ".join(x for x in (r["given_name"], r["family_name"]) if x)
+        dossier.names.append({"conclusion": r["code"], "name": full,
+                              "status": r["status"], "confidence": r["confidence"]})
+
+    for r in conn.execute(
+            "SELECT m.code AS mention, c.code AS citation, c.locator, s.code AS source,"
+            " s.title, i.status, i.confidence, i.justification"
+            " FROM identification i JOIN mention m USING (id_mention)"
+            " JOIN citation c ON c.id_citation = m.id_citation"
+            " JOIN source s ON s.id_source = c.id_source"
+            " WHERE i.id_person = ? ORDER BY m.id_mention", (person_id,)):
+        dossier.identifications.append(dict(r))
+
+    for r in conn.execute(
+            "SELECT q.id_question, q.code, q.label, ft.label AS fact_type"
+            " FROM question q JOIN fact_type ft USING (id_fact_type)"
+            " WHERE q.id_question IN (SELECT id_question FROM question_person WHERE id_person = ?)"
+            "    OR q.id_question IN (SELECT k.id_question FROM conclusion k"
+            "                         JOIN participation p USING (id_conclusion)"
+            "                         WHERE p.id_person = ?)"
+            " ORDER BY q.id_question", (person_id, person_id)):
+        dossier.questions.append({
+            "code": r["code"], "label": r["label"], "fact_type": r["fact_type"],
+            "conclusions": _conclusions_for(conn, r["id_question"]),
+        })
+    return dossier

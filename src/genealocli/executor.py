@@ -1,0 +1,439 @@
+"""Semantic layer of the DSL: checks a parsed script against the base and runs it.
+
+No visible transaction (grammar rule 12): each statement is validated, then
+written at once inside a short internal transaction. A `from` block writes
+nothing by itself, each of its items is a statement. The script stops at the
+first error; statements already run stay in the base.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from typing import Iterator, Optional
+
+from . import queries
+from .database import CODED_TABLES, next_code, resolve
+from .dates import DateError, to_stored
+from .dsl.syntax import (
+    Citation, Conclude, DslSyntaxError, Evidence, FromBlock, Identify, Link,
+    ListQuery, Mention, Person, Place, Question, Show, Source, StatusChange,
+    parse,
+)
+from .results import Changed, Created, DslError
+
+ATTRIBUTE_LABELS = {
+    "given": "Given name",
+    "family": "Family name",
+    "nickname": "Nickname",
+    "occupation": "Occupation",
+}
+
+
+class Executor:
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self.conn = conn
+        self._src_lines: list = []
+
+    # ------------------------------------------------------------------ public
+
+    def run(self, text: str) -> Iterator:
+        """Parses then runs a script, yielding one result per statement.
+
+        Raises DslSyntaxError before anything is written if the script does
+        not parse, or DslError at the first statement that fails.
+        """
+        script = parse(text)
+        self._src_lines = text.splitlines()
+        for node in script.statements:
+            yield from self._top(node)
+
+    # ------------------------------------------------------------------ helpers
+
+    def _error(self, message: str, line: int):
+        src = self._src_lines[line - 1] if 0 < line <= len(self._src_lines) else None
+        raise DslError(message, line, src)
+
+    @contextmanager
+    def _tx(self, line: int):
+        self.conn.execute("BEGIN")
+        try:
+            yield
+            self.conn.execute("COMMIT")
+        except sqlite3.IntegrityError as exc:
+            self.conn.execute("ROLLBACK")
+            self._error(f"rejected by the database: {exc}", line)
+        except BaseException:
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK")
+            raise
+
+    def _one(self, sql: str, args=()):
+        return self.conn.execute(sql, args).fetchone()
+
+    def _new_code(self, table: str, code: Optional[str], line: int) -> tuple:
+        """Returns (code, generated). A code is unique in the whole base."""
+        if code is None:
+            return next_code(self.conn, table), True
+        found = resolve(self.conn, code)
+        if found:
+            self._error(f"code {code} is already used by a {CODED_TABLES[found[0]][1]}", line)
+        return code, False
+
+    def _ref(self, code: str, tables, line: int) -> int:
+        """Id of the object named by `code`, which must be of one of `tables`."""
+        if isinstance(tables, str):
+            tables = (tables,)
+        found = resolve(self.conn, code)
+        if found is None:
+            self._error(f"unknown code {code}", line)
+        table, ident = found
+        if table not in tables:
+            expected = " or ".join(CODED_TABLES[t][1] for t in tables)
+            self._error(f"{code} is a {CODED_TABLES[table][1]}, expected a {expected}", line)
+        return ident
+
+    def _label_id(self, table: str, label: str, line: int) -> int:
+        """Id of a reference label (fact type, role, attribute type), any case."""
+        row = self._one(f"SELECT id_{table} FROM {table} WHERE label = ? COLLATE NOCASE", (label,))
+        if row is None:
+            known = ", ".join(r[0] for r in self.conn.execute(f"SELECT label FROM {table} ORDER BY 1"))
+            what = table.replace("_", " ")
+            self._error(f"unknown {what} '{label}'; known values: {known}", line)
+        return row[0]
+
+    def _insert_date(self, spec, bound: str, line: int, *, evidence=None, conclusion=None):
+        if spec is None:
+            return
+        try:
+            d = to_stored(spec)
+        except DateError as exc:
+            self._error(f"invalid date: {exc}", line)
+        cal = self._label_id("calendar", d.calendar_label, line)
+        self.conn.execute(
+            "INSERT INTO genealogical_date (id_calendar, id_evidence, id_conclusion, bound,"
+            " year, month, day, qualifier, julian_day_min, julian_day_max, original_text)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (cal, evidence, conclusion, bound, d.year, d.month, d.day, d.qualifier,
+             d.jd_min, d.jd_max, d.original_text))
+
+    def _insert_attributes(self, table: str, owner_id: int, attributes, line: int):
+        for rank, attr in enumerate(attributes, start=1):
+            label = attr.type_name if attr.kind == "custom" else ATTRIBUTE_LABELS[attr.kind]
+            type_id = self._label_id("attribute_type", label, line)
+            self.conn.execute(
+                f"INSERT INTO {table}_attribute (id_{table}, rank, id_attribute_type, value)"
+                " VALUES (?,?,?,?)", (owner_id, rank, type_id, attr.value))
+
+    # ------------------------------------------------------------------ dispatch
+
+    def _top(self, node) -> Iterator:
+        if isinstance(node, FromBlock):
+            yield from self._from_block(node, parent=None)
+        else:
+            yield self._statement(node, owner=None)
+
+    def _from_block(self, node: FromBlock, parent: Optional[tuple]) -> Iterator:
+        found = resolve(self.conn, node.owner)
+        if found is None:
+            self._error(f"unknown code {node.owner}", node.line)
+        table, ident = found
+        if parent is None:
+            if table not in ("source", "citation", "question"):
+                self._error(f"'from {node.owner}:' needs a source, citation or question, "
+                            f"not a {CODED_TABLES[table][1]}", node.line)
+        else:
+            ptable, pid, pcode = parent
+            if ptable != "source":
+                self._error(f"a block cannot be nested in 'from {pcode}:' "
+                            f"(a {CODED_TABLES[ptable][1]})", node.line)
+            if table != "citation":
+                self._error(f"inside 'from {pcode}:', a nested block must name a "
+                            f"citation of {pcode}", node.line)
+            src = self._one("SELECT id_source FROM citation WHERE id_citation = ?", (ident,))[0]
+            if src != pid:
+                self._error(f"citation {node.owner} does not belong to source {pcode}", node.line)
+        owner = (table, ident, node.owner)
+        for item in node.items:
+            if isinstance(item, FromBlock):
+                yield from self._from_block(item, parent=owner)
+            else:
+                yield self._statement(item, owner=owner)
+
+    _ALLOWED_IN = {
+        "source": (Citation,),
+        "citation": (Mention, Evidence),
+        "question": (Conclude,),
+    }
+
+    def _statement(self, node, owner: Optional[tuple]):
+        if owner is not None and not isinstance(node, self._ALLOWED_IN[owner[0]]):
+            allowed = {"source": "citations and nested 'from' blocks",
+                       "citation": "mentions and evidence",
+                       "question": "conclusions"}[owner[0]]
+            kind = type(node).__name__.lower()
+            self._error(f"'{kind}' is not allowed in 'from {owner[2]}:' "
+                        f"(a {owner[0]} block takes {allowed})", node.line)
+        method = getattr(self, "_" + type(node).__name__.lower())
+        return method(node, owner)
+
+    # ------------------------------------------------------------------ source layer
+
+    def _source(self, n: Source, owner):
+        code, gen = self._new_code("source", n.code, n.line)
+        with self._tx(n.line):
+            self.conn.execute(
+                "INSERT INTO source (code, title, reference, source_type, origin, url)"
+                " VALUES (?,?,?,?,?,?)",
+                (code, n.title, n.reference, n.source_type, n.origin, n.url))
+        return Created("source", code, n.line, gen)
+
+    def _citation(self, n: Citation, owner):
+        source_id = owner[1] if owner else self._ref(n.source, "source", n.line)
+        code, gen = self._new_code("citation", n.code, n.line)
+        with self._tx(n.line):
+            self.conn.execute(
+                "INSERT INTO citation (code, id_source, locator, transcription) VALUES (?,?,?,?)",
+                (code, source_id, n.locator, n.text))
+        return Created("citation", code, n.line, gen)
+
+    def _place(self, n: Place, owner):
+        parent = self._ref(n.parent, "place", n.line) if n.parent else None
+        lat = lon = None
+        if n.coords:
+            lat, lon = n.coords
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                self._error("coords out of range (latitude -90..90, longitude -180..180)", n.line)
+        code, gen = self._new_code("place", n.code, n.line)
+        with self._tx(n.line):
+            self.conn.execute(
+                "INSERT INTO place (code, label, place_type, latitude, longitude, id_parent_place)"
+                " VALUES (?,?,?,?,?,?)", (code, n.label, n.place_type, lat, lon, parent))
+        return Created("place", code, n.line, gen)
+
+    # ------------------------------------------------------------------ evidence layer
+
+    def _mention(self, n: Mention, owner):
+        code, gen = self._new_code("mention", n.code, n.line)
+        with self._tx(n.line):
+            self.conn.execute("INSERT INTO mention (code, id_citation) VALUES (?,?)",
+                              (code, owner[1]))
+        return Created("mention", code, n.line, gen)
+
+    def _evidence(self, n: Evidence, owner):
+        citation_id, citation_code = owner[1], owner[2]
+        fact = self._label_id("fact_type", n.fact_type, n.line)
+        involvements = []
+        for ref in n.involvements:
+            mid = self._ref(ref.code, "mention", n.line)
+            row = self._one("SELECT c.code FROM mention m JOIN citation c USING (id_citation)"
+                            " WHERE m.id_mention = ?", (mid,))
+            if row[0] != citation_code:
+                self._error(f"mention {ref.code} belongs to citation {row[0]}, "
+                            f"not {citation_code}", n.line)
+            involvements.append((mid, self._label_id("role", ref.role, n.line)))
+        code, gen = self._new_code("evidence", n.code, n.line)
+        with self._tx(n.line):
+            cur = self.conn.execute(
+                "INSERT INTO evidence (code, id_citation, id_fact_type, information_quality,"
+                " evidence_kind, description, place_text) VALUES (?,?,?,?,?,?,?)",
+                (code, citation_id, fact, n.quality or "undetermined",
+                 n.kind or "undetermined", n.note, n.place_text))
+            eid = cur.lastrowid
+            for mid, role in involvements:
+                self.conn.execute(
+                    "INSERT INTO involvement (id_evidence, id_mention, id_role, id_citation)"
+                    " VALUES (?,?,?,?)", (eid, mid, role, citation_id))
+            self._insert_attributes("evidence", eid, n.attributes, n.line)
+            self._insert_date(n.start, "start", n.line, evidence=eid)
+            self._insert_date(n.end, "end", n.line, evidence=eid)
+        return Created("evidence", code, n.line, gen)
+
+    # ------------------------------------------------------------------ conclusion layer
+
+    def _retained_identification(self, mention_id: int, except_person=None):
+        return self._one(
+            "SELECT p.code FROM identification i JOIN person p USING (id_person)"
+            " WHERE i.id_mention = ? AND i.status = 'retained' AND i.id_person IS NOT ?",
+            (mention_id, except_person))
+
+    def _person(self, n: Person, owner):
+        mention_id = None
+        if n.mention:
+            mention_id = self._ref(n.mention, "mention", n.line)
+            other = self._retained_identification(mention_id)
+            if other:
+                self._error(f"mention {n.mention} is already identified as {other[0]} "
+                            f"(retained); reject that identification first", n.line)
+        code, gen = self._new_code("person", n.code, n.line)
+        with self._tx(n.line):
+            pid = self.conn.execute("INSERT INTO person (code) VALUES (?)", (code,)).lastrowid
+            if mention_id is not None:
+                self.conn.execute(
+                    "INSERT INTO identification (id_mention, id_person, status, confidence,"
+                    " justification) VALUES (?,?,'retained',?,?)",
+                    (mention_id, pid, n.confidence, n.justification))
+        return Created("person", code, n.line, gen)
+
+    def _identify(self, n: Identify, owner):
+        mid = self._ref(n.mention, "mention", n.line)
+        pid = self._ref(n.person, "person", n.line)
+        status = n.status or "proposed"
+        if status == "retained":
+            other = self._retained_identification(mid, except_person=pid)
+            if other:
+                self._error(f"mention {n.mention} is already identified as {other[0]} "
+                            f"(retained); first write: reject {n.mention} as {other[0]}", n.line)
+        exists = self._one("SELECT 1 FROM identification WHERE id_mention = ? AND id_person = ?",
+                           (mid, pid))
+        with self._tx(n.line):
+            if exists:
+                self.conn.execute(
+                    "UPDATE identification SET status = ?, confidence = ?,"
+                    " justification = COALESCE(?, justification)"
+                    " WHERE id_mention = ? AND id_person = ?",
+                    (status, n.confidence, n.justification, mid, pid))
+            else:
+                self.conn.execute(
+                    "INSERT INTO identification (id_mention, id_person, status, confidence,"
+                    " justification) VALUES (?,?,?,?,?)",
+                    (mid, pid, status, n.confidence, n.justification))
+        verb = "updated" if exists else "added"
+        return Changed(f"identification {n.mention} as {n.person} {verb} "
+                       f"[{status}, {n.confidence}]", n.line)
+
+    def _question(self, n: Question, owner):
+        fact = self._label_id("fact_type", n.fact_type, n.line)
+        persons = [self._ref(c, "person", n.line) for c in n.about]
+        code, gen = self._new_code("question", n.code, n.line)
+        with self._tx(n.line):
+            qid = self.conn.execute(
+                "INSERT INTO question (code, id_fact_type, label) VALUES (?,?,?)",
+                (code, fact, n.label)).lastrowid
+            for pid in dict.fromkeys(persons):
+                self.conn.execute("INSERT INTO question_person VALUES (?,?)", (qid, pid))
+        return Created("question", code, n.line, gen)
+
+    def _retained_conclusion(self, question_id: int, except_id=None):
+        return self._one(
+            "SELECT code FROM conclusion WHERE id_question = ? AND status = 'retained'"
+            " AND id_conclusion IS NOT ?", (question_id, except_id))
+
+    def _conclude(self, n: Conclude, owner):
+        if owner is not None:
+            qid, qcode = owner[1], owner[2]
+        else:
+            qid, qcode = self._ref(n.question, "question", n.line), n.question
+        status = n.status or "proposed"
+        if status == "retained":
+            other = self._retained_conclusion(qid)
+            if other:
+                self._error(f"question {qcode} already has a retained conclusion ({other[0]}); "
+                            f"reject it first", n.line)
+        supports = [self._ref(c, "evidence", n.line) for c in n.supported_by]
+        refutes = [self._ref(c, "evidence", n.line) for c in n.refuted_by]
+        both = set(n.supported_by) & set(n.refuted_by)
+        if both:
+            self._error(f"evidence {', '.join(sorted(both))} cannot both support and refute "
+                        "the conclusion", n.line)
+        place = self._ref(n.place, "place", n.line) if n.place else None
+        participants = [(self._ref(r.code, "person", n.line),
+                         self._label_id("role", r.role, n.line)) for r in n.participations]
+        code, gen = self._new_code("conclusion", n.code, n.line)
+        with self._tx(n.line):
+            kid = self.conn.execute(
+                "INSERT INTO conclusion (code, id_question, status, confidence, justification,"
+                " description, id_place, id_main_evidence) VALUES (?,?,?,?,?,?,?,?)",
+                (code, qid, status, n.confidence, n.because, n.note, place,
+                 supports[0])).lastrowid
+            for eid in dict.fromkeys(supports):
+                self.conn.execute("INSERT INTO conclusion_evidence VALUES (?,?,'supports')",
+                                  (kid, eid))
+            for eid in dict.fromkeys(refutes):
+                self.conn.execute("INSERT INTO conclusion_evidence VALUES (?,?,'refutes')",
+                                  (kid, eid))
+            for pid, role in dict.fromkeys(participants):
+                self.conn.execute("INSERT INTO participation VALUES (?,?,?)", (kid, pid, role))
+            self._insert_attributes("conclusion", kid, n.attributes, n.line)
+            self._insert_date(n.start, "start", n.line, conclusion=kid)
+            self._insert_date(n.end, "end", n.line, conclusion=kid)
+        return Created("conclusion", code, n.line, gen)
+
+    # ------------------------------------------------------------------ revision
+
+    def _statuschange(self, n: StatusChange, owner):
+        status = {"retain": "retained", "reject": "rejected", "propose": "proposed"}[n.verb]
+        table = resolve(self.conn, n.target)
+        if table is None:
+            self._error(f"unknown code {n.target}", n.line)
+        if table[0] == "conclusion":
+            if n.person:
+                self._error(f"'{n.verb} {n.target} as ...' is only for identifications "
+                            "(a mention code)", n.line)
+            kid = table[1]
+            if status == "retained":
+                qid = self._one("SELECT id_question FROM conclusion WHERE id_conclusion = ?",
+                                (kid,))[0]
+                other = self._retained_conclusion(qid, except_id=kid)
+                if other:
+                    self._error(f"{other[0]} is already retained for the same question; "
+                                f"first write: reject {other[0]}", n.line)
+            with self._tx(n.line):
+                self.conn.execute("UPDATE conclusion SET status = ? WHERE id_conclusion = ?",
+                                  (status, kid))
+            return Changed(f"conclusion {n.target} is now {status}", n.line)
+        if table[0] == "mention":
+            if not n.person:
+                self._error(f"for a mention, write '{n.verb} {n.target} as PERSON'", n.line)
+            mid, pid = table[1], self._ref(n.person, "person", n.line)
+            if not self._one("SELECT 1 FROM identification WHERE id_mention = ? AND id_person = ?",
+                             (mid, pid)):
+                self._error(f"no identification of {n.target} as {n.person}; "
+                            "create it with 'identify'", n.line)
+            if status == "retained":
+                other = self._retained_identification(mid, except_person=pid)
+                if other:
+                    self._error(f"{n.target} is already identified as {other[0]} (retained); "
+                                f"first write: reject {n.target} as {other[0]}", n.line)
+            with self._tx(n.line):
+                self.conn.execute(
+                    "UPDATE identification SET status = ? WHERE id_mention = ? AND id_person = ?",
+                    (status, mid, pid))
+            return Changed(f"identification {n.target} as {n.person} is now {status}", n.line)
+        self._error(f"{n.target} is a {CODED_TABLES[table[0]][1]}; '{n.verb}' takes a "
+                    "conclusion, or a mention with 'as PERSON'", n.line)
+
+    def _link(self, n: Link, owner):
+        src = self._ref(n.source, "conclusion", n.line)
+        dst = self._ref(n.target, "conclusion", n.line)
+        if src == dst:
+            self._error("a conclusion cannot be linked to itself", n.line)
+        if n.kind == "replaces":
+            q1 = self._one("SELECT id_question FROM conclusion WHERE id_conclusion = ?", (src,))[0]
+            q2 = self._one("SELECT id_question FROM conclusion WHERE id_conclusion = ?", (dst,))[0]
+            if q1 != q2:
+                self._error(f"{n.source} and {n.target} answer different questions; "
+                            "'replaces' needs the same question", n.line)
+        with self._tx(n.line):
+            self.conn.execute("INSERT INTO conclusion_link VALUES (?,?,?,?)",
+                              (src, dst, n.kind, n.because))
+        verb = "replaces" if n.kind == "replaces" else "derives from"
+        return Changed(f"link added: {n.source} {verb} {n.target}", n.line)
+
+    # ------------------------------------------------------------------ queries
+
+    def _listquery(self, n: ListQuery, owner):
+        source_id = self._ref(n.of, "source", n.line) if n.of else None
+        return queries.list_query(self.conn, n.what, source_id, n.of, n.line)
+
+    def _show(self, n: Show, owner):
+        found = resolve(self.conn, n.code)
+        if found is None:
+            self._error(f"unknown code {n.code}", n.line)
+        if found[0] != "person":
+            self._error(f"show is not yet supported for a {CODED_TABLES[found[0]][1]} "
+                        "(only persons for now)", n.line)
+        return queries.person_dossier(self.conn, found[1], n.code, n.line)
+
+
+__all__ = ["Executor", "DslError", "DslSyntaxError"]
