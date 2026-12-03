@@ -142,17 +142,22 @@ TOPICS = (
     # ------------------------------------------------------------- evidence layer
     _T("mention", "mention : une personne nommée dans une citation", "Couche preuve",
        "une personne telle qu'elle apparaît dans une citation",
-       signature="[@nom =] mention   (dans le bloc d'une citation)",
-       syntax="citation …:   ou   from CITATION:\n    [@nom =] mention",
+       signature="[@nom =] mention   ou   mentions @nom {, @nom}   (dans le bloc d'une citation)",
+       syntax="citation …:   ou   from CITATION:\n"
+              "    [@nom =] mention\n"
+              "    mentions @nom { , @nom }        (une mention par nom)",
        text="Une mention représente une personne telle qu'elle apparaît dans le "
             "document, avant toute conclusion sur son identité. Elle n'existe que dans "
             "le bloc d'une citation. Donnez-lui un nom (@nom = mention) : les preuves "
             "la désignent par @nom as ROLE, et person … from @nom ou identify la "
-            "relient à une personne.",
+            "relient à une personne. Une citation nomme souvent plusieurs personnes : "
+            "mentions @jean, @marie, @pierre crée une mention par nom en une seule "
+            "ligne (virgules facultatives), et affiche le code attribué à chacune.",
        examples=(
            'from C1:\n'
-           '    @jean = mention\n'
-           '    @marie = mention',
+           '    mentions @jean, @marie, @pierre',
+           'from C1:\n'
+           '    @jean = mention',
        ),
        see=("evidence", "person", "identify"),
        aliases=("mentions", "individu")),
@@ -188,8 +193,7 @@ TOPICS = (
            '    evidence Name primary direct\n'
            '        @fred as Holder, given "Frédéric", family "Specht"',
            'from C2:\n'
-           '    @jean = mention\n'
-           '    @marie = mention\n'
+           '    mentions @jean, @marie\n'
            '    evidence Marriage primary direct\n'
            '        @jean as Husband, @marie as Wife, on 1955-06-18, at "Ittenheim"',
        ),
@@ -540,7 +544,7 @@ TOPIC_BY_NAME = {t.name: t for t in TOPICS}
 # Statement keyword -> topic, for signatures and error hints.
 STATEMENT_TOPIC = {
     "source": "source", "citation": "citation", "place": "place", "from": "from",
-    "mention": "mention", "evidence": "evidence", "person": "person",
+    "mention": "mention", "mentions": "mention", "evidence": "evidence", "person": "person",
     "identify": "identify", "question": "question", "conclude": "conclude",
     "retain": "retain", "reject": "retain", "propose": "retain", "link": "link",
     "list": "list", "show": "show",
@@ -550,7 +554,8 @@ STATEMENT_TOPIC = {
 KEYWORD_DOC = {
     "source": "créer une source", "citation": "citer un passage d'une source",
     "place": "créer un lieu normalisé", "from": "bloc rattaché à un objet",
-    "mention": "personne nommée dans la citation", "evidence": "saisir une preuve",
+    "mention": "personne nommée dans la citation",
+    "mentions": "plusieurs mentions : mentions @a, @b", "evidence": "saisir une preuve",
     "person": "créer une personne", "question": "poser une question",
     "conclude": "conclure sur une question", "identify": "relier mention et personne",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",

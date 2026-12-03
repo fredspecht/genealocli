@@ -18,7 +18,7 @@ from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, to_stored
 from .dsl.syntax import (
     Citation, Conclude, DslSyntaxError, Evidence, FromBlock, Identify, Link,
-    ListQuery, Mention, Person, Place, Question, RoleRef, Show, Source, StatusChange,
+    ListQuery, Mention, Mentions, Person, Place, Question, RoleRef, Show, Source, StatusChange,
     parse,
 )
 from .results import Changed, Created, DslError
@@ -200,7 +200,22 @@ class Executor:
             if isinstance(item, FromBlock):
                 yield from self._from_block(item, parent=owner)
             else:
-                yield self._statement(item, owner=owner)
+                yield from self._block_item(item, owner)
+
+    def _block_item(self, item, owner: tuple) -> Iterator:
+        if not isinstance(item, Mentions):
+            yield self._statement(item, owner=owner)
+            return
+        # `mentions @jean, @paul`: one mention, so one statement, per name.
+        if owner[0] != "citation":
+            try:
+                self._error(f"'mentions' is not allowed in 'from {owner[2]}:' "
+                            f"(only in a citation block)", item.line)
+            except DslError as exc:
+                exc.statement = "mentions"
+                raise
+        for name in item.names:
+            yield self._statement(Mention(item.line, name), owner=owner)
 
     def _block_owner(self, node: FromBlock, parent: Optional[tuple]) -> tuple:
         code = self._code_of(node.owner, node.line)

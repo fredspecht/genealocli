@@ -23,6 +23,8 @@ _WORD_BEFORE = re.compile(r"@?[A-Za-z][A-Za-z0-9_-]*$|@$")
 _STMT_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?([A-Za-z]+)")
 # `@fred = mention`: a local name defined in the text being typed.
 _NAME_DEF = re.compile(r"(@[A-Za-z][A-Za-z0-9_-]*)\s*=\s*([A-Za-z]+)")
+# `mentions @jean, @paul`: several mentions named on one line.
+_MENTIONS_LINE = re.compile(r"^\s*mentions\b(.*)$", re.I | re.M)
 _KIND_OF_KEYWORD = {"source": "source", "citation": "citation", "place": "place",
                     "mention": "mention", "evidence": "evidence", "person": "person",
                     "question": "question", "conclude": "conclusion"}
@@ -53,7 +55,7 @@ _NAME_LABEL = {"fact_type": "type de fait", "role": "rôle",
 
 _LIST_TAIL = re.compile(r"\b(by|about)\s+[A-Za-z0-9_\-]+(?:\s*,\s*[A-Za-z0-9_\-]+)*\s*,\s*$",
                         re.I)
-_BLOCK_ITEMS = {"source": {"citation", "from"}, "citation": {"mention", "evidence"},
+_BLOCK_ITEMS = {"source": {"citation", "from"}, "citation": {"mention", "mentions", "evidence"},
                 "question": {"conclude"}}
 _FROM_LINE = re.compile(r"\s*from\s+(@?[A-Za-z][A-Za-z0-9_-]*)\s*:\s*$", re.I)
 # A creation that opens its own block: `source "Acte":`, `@q = question ...:`.
@@ -161,6 +163,9 @@ def _names(text: str, names: Optional[dict], codes: dict) -> dict:
         kind = _KIND_OF_KEYWORD.get(m.group(2).lower())
         if kind:
             out[m.group(1)] = kind
+    for m in _MENTIONS_LINE.finditer(text):
+        for name in re.findall(r"@[A-Za-z][A-Za-z0-9_-]*", m.group(1)):
+            out[name] = "mention"
     return out
 
 

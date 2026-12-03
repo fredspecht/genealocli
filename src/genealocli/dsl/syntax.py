@@ -35,7 +35,7 @@ from typing import Optional
 
 __all__ = [
     "parse", "DslSyntaxError", "KEYWORDS",
-    "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Evidence",
+    "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence",
     "Person", "Identify", "Question", "Conclude", "StatusChange", "Link",
     "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate",
 ]
@@ -135,6 +135,13 @@ class Place:
 class Mention:
     line: int
     code: Optional[str]
+
+
+@dataclass(frozen=True)
+class Mentions:
+    """`mentions @jean, @paul`: one mention per local name, in a citation block."""
+    line: int
+    names: tuple                        # local names, at least one
 
 
 @dataclass(frozen=True)
@@ -260,7 +267,7 @@ QUALIFIERS = ("about", "before", "after")
 # Reserved words: they cannot be used as codes. A NAME (fact type, role,
 # attribute type) may be any word, keywords included (e.g. `Occupation`).
 KEYWORDS = frozenset("""
-    source citation place from mention evidence person question conclude
+    source citation place from mention mentions evidence person question conclude
     identify retain reject propose link list show
     of type origin reference url locator text in coords
     as on until at note given family nickname occupation attribute
@@ -280,7 +287,8 @@ _TOP = {
     "link": "_link", "list": "_list", "show": "_show",
 }
 _BLOCK = {
-    "citation": "_citation", "mention": "_mention", "evidence": "_evidence",
+    "citation": "_citation", "mention": "_mention", "mentions": "_mentions",
+    "evidence": "_evidence",
     "conclude": "_conclude",
 }
 _ASSIGNABLE = frozenset(
@@ -635,7 +643,7 @@ class _Parser:
                 self.err("a 'from' block cannot be given a code", tok)
             if in_block and kw in _TOP:
                 self.err(f"'{tok.raw}' is not allowed inside a 'from' block; "
-                         "allowed there: citation, mention, evidence, conclude, "
+                         "allowed there: citation, mention, mentions, evidence, conclude, "
                          "from", tok)
             if not in_block and kw in _BLOCK:
                 self.err(f"'{tok.raw}' is only allowed inside a 'from' block", tok)
@@ -834,6 +842,24 @@ class _Parser:
 
     def _mention(self, cur, kw, code, in_block):
         return Mention(kw.line, code)
+
+    def _mentions(self, cur, kw, code, in_block):
+        names = []
+        while True:
+            tok = cur.peek()
+            if tok is None:
+                cur.fail_end("a local name (@name)" if not names else "a local name after ','")
+            if tok.kind != "WORD" or not tok.raw.startswith("@"):
+                cur.unexpected("a local name (@name)", tok)
+            if tok.value in names:
+                self.err(f"duplicate name {tok.value}", tok)
+            names.append(tok.value)
+            cur.next()
+            if cur.at_end():
+                break
+            if cur.peek().kind == ",":
+                cur.next()
+        return Mentions(kw.line, tuple(names))
 
     def _evidence(self, cur, kw, code, in_block):
         fact_type = cur.name("a fact type")

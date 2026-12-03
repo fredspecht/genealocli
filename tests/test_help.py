@@ -115,7 +115,7 @@ def test_completion_follows_the_grammar(base):
 
 def test_completion_in_blocks(base):
     assert _texts("from S1:\n    ", base) == ["citation", "from"]
-    assert _texts("from C1:\n    ", base) == ["evidence", "mention"]
+    assert _texts("from C1:\n    ", base) == ["evidence", "mention", "mentions"]
     assert _texts("from Q1:\n    ", base) == ["conclude"]
     assert "Birth" in _texts("from C1:\n    E9 = evidence ", base)
     roles = _texts("from C1:\n    E9 = evidence Birth M1 as ", base)
@@ -170,7 +170,7 @@ def test_web_help_and_error_hint(base):
 
 def test_completion_of_local_names_and_creation_blocks(base):
     assert _texts('source "x":\n    ', base) == ["citation", "from"]
-    assert _texts('source "x":\n    citation:\n        ', base) == ["evidence", "mention"]
+    assert _texts('source "x":\n    citation:\n        ', base) == ["evidence", "mention", "mentions"]
     assert _texts('question Birth "x" about P1:\n    ', base) == ["conclude"]
     # a name defined earlier in the text being typed
     assert "@z" in _texts("from C1:\n    @z = mention\n    evidence Birth @", base)
@@ -192,3 +192,8 @@ def test_web_shows_the_given_code_and_name():
         ("source", "S1", "@acte"), ("citation", "C1", None)]
     items = console.complete("from @", 6)["items"]
     assert [i["text"] for i in items] == ["@acte"]
+
+
+def test_completion_after_a_mentions_line(base):
+    text = "from C1:\n    mentions @jean, @paul\n    evidence Marriage @"
+    assert _texts(text, base) == ["@jean", "@paul"]
