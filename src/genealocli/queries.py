@@ -23,6 +23,15 @@ _PERSON_QUESTIONS = (
     "                      WHERE p.id_person = ?)")
 
 
+# Order of the questions of a person (show P, list questions of P): by
+# priority of their fact type, then in creation order. Other types come last.
+QUESTION_PRIORITY = ("Name", "Birth", "Baptism", "Marriage", "Death", "Burial")
+_QUESTION_ORDER = (
+    " ORDER BY CASE ft.label "
+    + " ".join(f"WHEN '{t}' THEN {i}" for i, t in enumerate(QUESTION_PRIORITY, 1))
+    + f" ELSE {len(QUESTION_PRIORITY) + 1} END, q.id_question")
+
+
 def _list_questions(conn, person_id: Optional[int], person_code: Optional[str],
                     line: int) -> Table:
     sql = ("SELECT q.code, ft.label, q.label,"
@@ -36,7 +45,8 @@ def _list_questions(conn, person_id: Optional[int], person_code: Optional[str],
         sql += " WHERE " + _PERSON_QUESTIONS
         args = (person_id, person_id)
         title = f"Questions de {person_code}"
-    rows = conn.execute(sql + " ORDER BY q.id_question", args).fetchall()
+    order = _QUESTION_ORDER if person_id is not None else " ORDER BY q.id_question"
+    rows = conn.execute(sql + order, args).fetchall()
     return Table(title, ["code", "type", "libellé", "conclusions", "retenue"],
                  [(r[0], fr(r[1])) + tuple(r[2:]) for r in rows], line)
 
@@ -222,8 +232,8 @@ def person_dossier(conn: sqlite3.Connection, person_id: int, code: str, line: in
     for r in conn.execute(
             "SELECT q.id_question, q.code, q.label, ft.label AS fact_type"
             " FROM question q JOIN fact_type ft USING (id_fact_type)"
-            " WHERE " + _PERSON_QUESTIONS +
-            " ORDER BY q.id_question", (person_id, person_id)):
+            " WHERE " + _PERSON_QUESTIONS
+            + _QUESTION_ORDER, (person_id, person_id)):
         dossier.questions.append({
             "code": r["code"], "label": r["label"], "fact_type": r["fact_type"],
             "conclusions": _conclusions_for(conn, r["id_question"]),

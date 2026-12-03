@@ -50,7 +50,7 @@ def test_run_questions_of_person(console):
     table = console.run("list questions of P1")["results"][0]
     assert table["title"] == "Questions de P1"
     assert table["columns"] == ["code", "type", "libellé", "conclusions", "retenue"]
-    assert table["rows"][0]["code"] == "Q1" and table["rows"][0]["retenue"] == "K1"
+    assert table["rows"][0]["code"] == "Q2" and table["rows"][0]["retenue"] == "K2"   # Name first
 
 
 def test_run_evidences_of_citation(console):
