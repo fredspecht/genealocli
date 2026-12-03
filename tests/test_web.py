@@ -41,21 +41,21 @@ def test_is_complete_matches_terminal():
 def test_run_query_and_codes(console):
     res = console.run("list citations of S1")
     table = res["results"][0]
-    assert table["result"] == "table" and table["columns"] == ["code", "source", "locator", "text"]
+    assert table["result"] == "table" and table["columns"] == ["code", "source", "référence", "texte"]
     assert table["rows"][0]["code"] == "C1"
     assert res["codes"]["P1"] == "person" and res["codes"]["S1"] == "source"
 
 
 def test_run_questions_of_person(console):
     table = console.run("list questions of P1")["results"][0]
-    assert table["title"] == "Questions of P1"
-    assert table["columns"] == ["code", "type", "label", "conclusions", "retained"]
-    assert table["rows"][0]["code"] == "Q1" and table["rows"][0]["retained"] == "K1"
+    assert table["title"] == "Questions de P1"
+    assert table["columns"] == ["code", "type", "libellé", "conclusions", "retenue"]
+    assert table["rows"][0]["code"] == "Q1" and table["rows"][0]["retenue"] == "K1"
 
 
 def test_run_evidences_of_citation(console):
     table = console.run("list evidences of C1")["results"][0]
-    assert table["title"] == "Evidences of C1"
+    assert table["title"] == "Preuves de C1"
     assert table["rows"][0]["code"] == "E1" and table["rows"][0]["date"] == "31/05/1986"
     assert table["rows"][0]["citation"] == "C1"
 
@@ -97,7 +97,7 @@ def test_commands(console, tmp_path):
     script = tmp_path / "q.gen"
     script.write_text("list places\n", encoding="utf-8")
     res = console.run(f".load {script}")
-    assert res["results"][0]["title"] == "Places" and res["loaded"]["path"] == str(script)
+    assert res["results"][0]["title"] == "Lieux" and res["loaded"]["path"] == str(script)
     assert "cannot read" in console.run(".load /nonexistent.gen")["error"]["message"]
     assert "unknown command" in console.run(".nope")["error"]["message"]
 

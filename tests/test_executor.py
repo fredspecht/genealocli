@@ -41,7 +41,7 @@ def test_list_queries(loaded):
     sources, places, cits, all_cits = run(
         loaded, "list sources\nlist places\nlist citations of S1\nlist citations")
     assert [r[0] for r in sources.rows] == ["S1", "S2", "S3"]
-    assert sources.rows[0][3] == "original"
+    assert sources.rows[0][3] == "originale"
     assert places.rows[0][:3] == ("L1", "Strasbourg", "municipality")
     assert [r[0] for r in cits.rows] == ["C1"]
     assert [r[0] for r in all_cits.rows] == ["C1", "C2", "C3"]
@@ -51,14 +51,14 @@ def test_list_queries(loaded):
 def test_list_evidences(loaded):
     all_e, of_c1, of_s2, of_p1 = run(
         loaded, "list evidences\nlist evidences of C1\nlist evidences of S2\nlist evidences of P1")
-    assert all_e.title == "Evidences"
-    assert all_e.columns == ["code", "type", "quality", "kind", "date", "place", "citation"]
+    assert all_e.title == "Preuves"
+    assert all_e.columns == ["code", "type", "qualité", "nature", "date", "lieu", "citation"]
     assert [r[0] for r in all_e.rows] == ["E1", "E2", "E3", "E4", "E5", "E6"]
-    assert all_e.rows[0] == ("E1", "Birth", "primary", "direct", "31/05/1986", "Strasbourg", "C1")
+    assert all_e.rows[0] == ("E1", "Naissance", "primaire", "directe", "31/05/1986", "Strasbourg", "C1")
     assert [r[0] for r in of_c1.rows] == ["E1", "E2"]
-    assert of_s2.title == "Evidences of S2" and [r[0] for r in of_s2.rows] == ["E3", "E4", "E5"]
-    assert of_p1.columns[-1] == "as"
-    assert of_p1.rows[4][0] == "E5" and of_p1.rows[4][-1] == "Baptized person"
+    assert of_s2.title == "Preuves de S2" and [r[0] for r in of_s2.rows] == ["E3", "E4", "E5"]
+    assert of_p1.columns[-1] == "rôle"
+    assert of_p1.rows[4][0] == "E5" and of_p1.rows[4][-1] == "baptisé"
 
 
 def test_list_evidences_of_a_person_skips_rejected_identifications(loaded):
@@ -70,7 +70,7 @@ def test_list_evidences_of_a_person_skips_rejected_identifications(loaded):
 identify M2 as @dad rejected improbable "Not the father."
 """)
     (of_dad,) = run(loaded, "list evidences of @dad")
-    assert [(r[0], r[-1]) for r in of_dad.rows] == [("E7", "Father")]
+    assert [(r[0], r[-1]) for r in of_dad.rows] == [("E7", "père")]
 
 
 def test_list_questions_of_a_person(loaded):
@@ -85,14 +85,14 @@ from Q1:
         P1 as Child, @dad as Father
         supported by @e_dad""")
     all_q, of_p1, of_dad = run(loaded, "list questions\nlist questions of P1\nlist questions of @dad")
-    assert all_q.columns == ["code", "type", "label", "conclusions", "retained"]
+    assert all_q.columns == ["code", "type", "libellé", "conclusions", "retenue"]
     assert [r[0] for r in all_q.rows] == ["Q1", "Q2", "Q3", "Q4"]
-    assert all_q.rows[0] == ("Q1", "Birth", "Birth of Frédéric Specht", 3, "K1")
-    assert all_q.rows[3] == ("Q4", "Birth", "Birth of the father", 0, None)
-    assert of_p1.title == "Questions of P1"
+    assert all_q.rows[0] == ("Q1", "Naissance", "Birth of Frédéric Specht", 3, "K1")
+    assert all_q.rows[3] == ("Q4", "Naissance", "Birth of the father", 0, None)
+    assert of_p1.title == "Questions de P1"
     assert [r[0] for r in of_p1.rows] == ["Q1", "Q2", "Q3"]
     # Q4 is about the father; Q1 makes him a participant (as Father).
-    assert of_dad.title == "Questions of P2"
+    assert of_dad.title == "Questions de P2"
     assert [r[0] for r in of_dad.rows] == ["Q1", "Q4"]
     # Same definition as the Questions section of show.
     dossier = run(loaded, "show P2")[0]
