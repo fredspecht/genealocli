@@ -1,0 +1,966 @@
+"""Syntax layer of the genealogy DSL (grammar version 0.6).
+
+Turns DSL text into an AST made of frozen dataclasses. Hand-written lexer and
+recursive-descent parser, no third-party dependency (Python >= 3.9).
+
+What this layer checks
+  * the syntax of every statement and clause (see genealogy_dsl_grammar.md);
+  * indentation: `from CODE:` blocks and continuation lines;
+  * the shape of dates (YYYY, YYYY-MM, YYYY-MM-DD), calendars and qualifiers;
+  * the rules that depend on the statement alone: an evidence has at least one
+    `CODE as ROLE` clause, a conclusion has a `supported by` clause, no
+    single-valued clause is repeated, `written` is only used on evidence dates.
+
+What it does not check (semantic layer, which needs the database)
+  * that codes exist, are unique, or have the right kind for their position;
+  * value ranges (month 1-12, day 1-31, republican month 13, coordinates);
+  * that block items are allowed for the owner of the block (a `citation`
+    inside `from Q1:` for instance).
+
+Usage
+    from dsl_syntax import parse, DslSyntaxError
+    script = parse(text)            # -> Script(statements=(...))
+    try: ...
+    except DslSyntaxError as e:     # e.line, e.column, e.message, e.pretty()
+
+Command line: python dsl_syntax.py [file]   (reads stdin without argument)
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from dataclasses import dataclass
+from typing import Optional
+
+__all__ = [
+    "parse", "DslSyntaxError", "KEYWORDS",
+    "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Evidence",
+    "Person", "Identify", "Question", "Conclude", "StatusChange", "Link",
+    "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate",
+]
+
+
+# --------------------------------------------------------------------------
+# Errors
+# --------------------------------------------------------------------------
+
+class DslSyntaxError(Exception):
+    """Syntax error with a 1-based line and column."""
+
+    def __init__(self, message: str, line: int, column: int,
+                 source_line: Optional[str] = None) -> None:
+        super().__init__(f"line {line}, column {column}: {message}")
+        self.message = message
+        self.line = line
+        self.column = column
+        self.source_line = source_line
+
+    def pretty(self) -> str:
+        head = f"Syntax error, line {self.line}, column {self.column}: {self.message}"
+        if self.source_line is None:
+            return head
+        return f"{head}\n  {self.source_line}\n  {' ' * (self.column - 1)}^"
+
+
+# --------------------------------------------------------------------------
+# AST
+# --------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class IsoDate:
+    year: int
+    month: Optional[int] = None
+    day: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class DateSpec:
+    first: IsoDate
+    qualifier: Optional[str] = None     # about | before | after | between
+    second: Optional[IsoDate] = None    # only with "between"
+    calendar: Optional[str] = None      # gregorian | julian | republican
+    written: Optional[str] = None       # date as written in the document
+
+
+@dataclass(frozen=True)
+class RoleRef:
+    """`CODE as ROLE`: a mention (in an evidence) or a person (in a conclusion)."""
+    code: str
+    role: str
+
+
+@dataclass(frozen=True)
+class Attribute:
+    kind: str                           # given | family | nickname | occupation | custom
+    value: str
+    type_name: Optional[str] = None     # attribute type label, only for "custom"
+
+
+@dataclass(frozen=True)
+class Source:
+    line: int
+    code: Optional[str]
+    title: str
+    source_type: Optional[str] = None
+    origin: Optional[str] = None        # original | derivative | authored
+    reference: Optional[str] = None
+    url: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Citation:
+    line: int
+    code: Optional[str]
+    source: Optional[str]               # None inside a "from <source>:" block
+    locator: Optional[str] = None
+    text: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Place:
+    line: int
+    code: Optional[str]
+    label: str
+    place_type: Optional[str] = None
+    parent: Optional[str] = None
+    coords: Optional[tuple] = None      # (latitude, longitude)
+
+
+@dataclass(frozen=True)
+class Mention:
+    line: int
+    code: Optional[str]
+
+
+@dataclass(frozen=True)
+class Evidence:
+    line: int
+    code: Optional[str]
+    fact_type: str
+    involvements: tuple = ()            # tuple of RoleRef (mention code, role)
+    quality: Optional[str] = None       # primary | secondary
+    kind: Optional[str] = None          # direct | indirect
+    start: Optional[DateSpec] = None
+    end: Optional[DateSpec] = None
+    place_text: Optional[str] = None    # place as written
+    attributes: tuple = ()
+    note: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Person:
+    line: int
+    code: Optional[str]
+    mention: Optional[str] = None       # "person from M1 ..."
+    confidence: Optional[str] = None
+    justification: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Identify:
+    line: int
+    mention: str
+    person: str
+    confidence: str
+    status: Optional[str] = None
+    justification: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Question:
+    line: int
+    code: Optional[str]
+    fact_type: str
+    label: str
+    about: tuple = ()                   # person codes
+
+
+@dataclass(frozen=True)
+class Conclude:
+    line: int
+    code: Optional[str]
+    question: Optional[str]             # None inside a "from <question>:" block
+    confidence: str
+    status: Optional[str] = None
+    participations: tuple = ()          # tuple of RoleRef (person code, role)
+    start: Optional[DateSpec] = None
+    end: Optional[DateSpec] = None
+    place: Optional[str] = None         # place code
+    attributes: tuple = ()
+    note: Optional[str] = None
+    supported_by: tuple = ()            # evidence codes, first one = main evidence
+    refuted_by: tuple = ()
+    because: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class StatusChange:
+    line: int
+    verb: str                           # retain | reject | propose
+    target: str                         # conclusion code, or mention code with `person`
+    person: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Link:
+    line: int
+    source: str
+    kind: str                           # replaces | derives_from
+    target: str
+    because: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class ListQuery:
+    line: int
+    what: str                           # sources | places | citations
+    of: Optional[str] = None            # source code, only for citations
+
+
+@dataclass(frozen=True)
+class Show:
+    line: int
+    code: str
+
+
+@dataclass(frozen=True)
+class FromBlock:
+    line: int
+    owner: str
+    items: tuple = ()
+
+
+@dataclass(frozen=True)
+class Script:
+    statements: tuple = ()
+
+
+# --------------------------------------------------------------------------
+# Vocabulary
+# --------------------------------------------------------------------------
+
+STATUSES = ("retained", "proposed", "rejected")
+CONFIDENCES = ("proved", "probable", "possible", "improbable")
+ORIGINS = ("original", "derivative", "authored")
+CALENDARS = ("gregorian", "julian", "republican")
+QUALIFIERS = ("about", "before", "after")
+
+# Reserved words: they cannot be used as codes. A NAME (fact type, role,
+# attribute type) may be any word, keywords included (e.g. `Occupation`).
+KEYWORDS = frozenset("""
+    source citation place from mention evidence person question conclude
+    identify retain reject propose link list show
+    of type origin reference url locator text in coords
+    as on until at note given family nickname occupation attribute
+    primary secondary direct indirect
+    about before after between and written
+    supported refuted by because replaces derives
+    retained proposed rejected proved probable possible improbable
+    original derivative authored gregorian julian republican
+    sources places citations
+""".split())
+
+_TOP = {
+    "source": "_source", "citation": "_citation", "place": "_place",
+    "person": "_person", "question": "_question", "conclude": "_conclude",
+    "identify": "_identify", "retain": "_status_change",
+    "reject": "_status_change", "propose": "_status_change",
+    "link": "_link", "list": "_list", "show": "_show",
+}
+_BLOCK = {
+    "citation": "_citation", "mention": "_mention", "evidence": "_evidence",
+    "conclude": "_conclude",
+}
+_ASSIGNABLE = frozenset(
+    {"source", "citation", "place", "person", "question", "conclude",
+     "mention", "evidence"})
+
+_EVIDENCE_EXPECTED = ("a clause: 'CODE as ROLE', primary, secondary, direct, "
+                      "indirect, on, until, at, given, family, nickname, "
+                      "occupation, attribute, note")
+_CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', on, until, at, given, family, "
+                      "nickname, occupation, attribute, note, supported by, "
+                      "refuted by, because")
+
+
+# --------------------------------------------------------------------------
+# Lexer
+# --------------------------------------------------------------------------
+
+_SPLIT_LINES = re.compile(r"\r\n|\r|\n")
+
+_TOKEN_RE = re.compile(
+    r"""
+    (?P<WS>[ \t]+)
+  | (?P<WORD>[A-Za-z][A-Za-z0-9_-]*)
+  | (?P<NUM>-?[0-9][0-9.\-]*)
+  | (?P<STRING>"(?:[^"\\]|\\.)*")
+  | (?P<SYM>[=:,()])
+    """,
+    re.VERBOSE,
+)
+_ISO_RE = re.compile(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?")
+_NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+@dataclass(frozen=True)
+class _Token:
+    kind: str       # WORD | STRING | NUM | one of = : , ( )
+    value: str      # unescaped content for STRING, raw text otherwise
+    raw: str
+    line: int
+    col: int
+
+
+@dataclass
+class _Line:
+    """A logical line: a statement with its continuation lines merged."""
+    line: int
+    indent: int
+    tokens: list
+
+
+def _describe(tok: Optional[_Token]) -> str:
+    if tok is None:
+        return "end of statement"
+    if tok.kind == "STRING":
+        return "a string"
+    return f"'{tok.raw}'"
+
+
+class _Cursor:
+    """Reads the tokens of one logical line."""
+
+    def __init__(self, parser: "_Parser", tokens: list) -> None:
+        self.p = parser
+        self.t = tokens
+        self.i = 0
+
+    def peek(self, k: int = 0) -> Optional[_Token]:
+        j = self.i + k
+        return self.t[j] if j < len(self.t) else None
+
+    def at_end(self) -> bool:
+        return self.i >= len(self.t)
+
+    def next(self, expected: str = "more input") -> _Token:
+        if self.at_end():
+            self.fail_end(expected)
+        tok = self.t[self.i]
+        self.i += 1
+        return tok
+
+    def fail_end(self, expected: str):
+        last = self.t[-1]
+        self.p.err(f"unexpected end of statement; expected {expected}",
+                   line=last.line, col=last.col + len(last.raw))
+
+    def unexpected(self, expected: str, tok: Optional[_Token] = None):
+        tok = tok if tok is not None else self.peek()
+        if tok is None:
+            self.fail_end(expected)
+        self.p.err(f"unexpected {_describe(tok)}; expected {expected}", tok)
+
+    @staticmethod
+    def is_word(tok: Optional[_Token], *words: str) -> bool:
+        return (tok is not None and tok.kind == "WORD"
+                and tok.value.lower() in words)
+
+    def accept(self, *words: str) -> Optional[str]:
+        tok = self.peek()
+        if self.is_word(tok, *words):
+            self.i += 1
+            return tok.value.lower()
+        return None
+
+    def expect(self, word: str) -> _Token:
+        tok = self.peek()
+        if not self.is_word(tok, word):
+            self.unexpected(f"'{word}'", tok)
+        self.i += 1
+        return tok
+
+    def expect_sym(self, sym: str) -> _Token:
+        tok = self.peek()
+        if tok is None or tok.kind != sym:
+            self.unexpected(f"'{sym}'", tok)
+        self.i += 1
+        return tok
+
+    def expect_end(self) -> None:
+        tok = self.peek()
+        if tok is None:
+            return
+        if tok.kind == ":":
+            self.p.err("unexpected ':'; only 'from CODE:' opens a block", tok)
+        self.p.err(f"unexpected {_describe(tok)}; expected end of statement", tok)
+
+    def one_of(self, options: tuple, what: str) -> str:
+        tok = self.peek()
+        if not self.is_word(tok, *options):
+            self.unexpected(what, tok)
+        self.i += 1
+        return tok.value.lower()
+
+    def code(self, what: str = "a code") -> str:
+        tok = self.peek()
+        if tok is None:
+            self.fail_end(what)
+        if tok.kind != "WORD":
+            self.unexpected(what, tok)
+        if tok.value.lower() in KEYWORDS:
+            self.p.err(f"unexpected reserved word '{tok.raw}'; expected {what}", tok)
+        self.i += 1
+        return tok.value
+
+    def name(self, what: str = "a name") -> str:
+        tok = self.peek()
+        if tok is None:
+            self.fail_end(what)
+        if tok.kind not in ("WORD", "STRING"):
+            self.unexpected(what, tok)
+        self.i += 1
+        return tok.value
+
+    def string(self, what: str = "a string") -> str:
+        tok = self.peek()
+        if tok is None:
+            self.fail_end(what)
+        if tok.kind != "STRING":
+            self.unexpected(what, tok)
+        self.i += 1
+        return tok.value
+
+    def number(self, what: str = "a number") -> float:
+        tok = self.peek()
+        if tok is None:
+            self.fail_end(what)
+        if tok.kind != "NUM":
+            self.unexpected(what, tok)
+        if not _NUM_RE.fullmatch(tok.raw):
+            self.p.err(f"invalid number '{tok.raw}'", tok)
+        self.i += 1
+        return float(tok.raw)
+
+
+# --------------------------------------------------------------------------
+# Parser
+# --------------------------------------------------------------------------
+
+class _Parser:
+    def __init__(self, text: str) -> None:
+        if text.startswith("﻿"):
+            text = text[1:]
+        self.src_lines = _SPLIT_LINES.split(text)
+        self.lines = self._logical_lines()
+        self.pos = 0
+
+    # ---- errors ----------------------------------------------------------
+
+    def err(self, message: str, tok: Optional[_Token] = None, *,
+            line: Optional[int] = None, col: Optional[int] = None):
+        if tok is not None:
+            line, col = tok.line, tok.col
+        src = None
+        if line is not None and 1 <= line <= len(self.src_lines):
+            src = self.src_lines[line - 1]
+        raise DslSyntaxError(message, line or 1, col or 1, src)
+
+    # ---- lexing and logical lines ----------------------------------------
+
+    def _tokenize(self, raw: str, line_no: int, start: int) -> list:
+        tokens = []
+        pos = start
+        while pos < len(raw):
+            m = _TOKEN_RE.match(raw, pos)
+            if m is None:
+                ch = raw[pos]
+                if ch == '"':
+                    self.err("unterminated string (missing closing quote)",
+                             line=line_no, col=pos + 1)
+                self.err(f"unexpected character {ch!r}", line=line_no, col=pos + 1)
+            kind, text = m.lastgroup, m.group()
+            if kind != "WS":
+                if kind == "STRING":
+                    tokens.append(_Token("STRING", self._unescape(text, line_no, pos + 1),
+                                         text, line_no, pos + 1))
+                elif kind == "SYM":
+                    tokens.append(_Token(text, text, text, line_no, pos + 1))
+                else:
+                    tokens.append(_Token(kind, text, text, line_no, pos + 1))
+            pos = m.end()
+        return tokens
+
+    def _unescape(self, raw: str, line_no: int, col: int) -> str:
+        body = raw[1:-1]
+        out = []
+        i = 0
+        while i < len(body):
+            ch = body[i]
+            if ch != "\\":
+                out.append(ch)
+                i += 1
+                continue
+            nxt = body[i + 1]
+            if nxt not in ('"', "\\"):
+                self.err(f"invalid escape sequence '\\{nxt}' "
+                         "(only \\\" and \\\\ are allowed)",
+                         line=line_no, col=col + 1 + i)
+            out.append(nxt)
+            i += 2
+        return "".join(out)
+
+    def _logical_lines(self) -> list:
+        logical = []
+        for no, raw in enumerate(self.src_lines, start=1):
+            if raw.strip() == "":
+                continue
+            indent = len(raw) - len(raw.lstrip(" "))
+            if raw[indent] == "\t":
+                self.err("tabs are not allowed for indentation; use spaces",
+                         line=no, col=indent + 1)
+            tokens = self._tokenize(raw, no, indent)
+            prev = logical[-1] if logical else None
+            # A deeper line continues the previous statement, unless that
+            # statement opens a block (ends with ':').
+            if prev is not None and indent > prev.indent and prev.tokens[-1].kind != ":":
+                prev.tokens.extend(tokens)
+            else:
+                logical.append(_Line(no, indent, tokens))
+        return logical
+
+    # ---- script, blocks, statements ---------------------------------------
+
+    def parse_script(self) -> Script:
+        statements = []
+        while self.pos < len(self.lines):
+            ln = self.lines[self.pos]
+            if ln.indent != 0:
+                self.err("unexpected indentation (it matches no enclosing block); top-level statements start "
+                         "in column 1", ln.tokens[0])
+            statements.append(self._item(in_block=False))
+        return Script(tuple(statements))
+
+    def _item(self, in_block: bool):
+        ln = self.lines[self.pos]
+        self.pos += 1
+        cur = _Cursor(self, ln.tokens)
+        if cur.is_word(cur.peek(), "from"):
+            return self._from_block(ln, cur)
+        node = self._statement(cur, in_block)
+        cur.expect_end()
+        return node
+
+    def _from_block(self, ln: _Line, cur: _Cursor) -> FromBlock:
+        kw = cur.next()
+        owner = cur.code("the code of a source, citation or question")
+        colon = cur.expect_sym(":")
+        cur.expect_end()
+        nxt = self.lines[self.pos] if self.pos < len(self.lines) else None
+        if nxt is None or nxt.indent <= ln.indent:
+            self.err(f"expected an indented block after 'from {owner}:'", colon)
+        return FromBlock(kw.line, owner, tuple(self._block()))
+
+    def _block(self) -> list:
+        indent = self.lines[self.pos].indent
+        items = []
+        while self.pos < len(self.lines):
+            ln = self.lines[self.pos]
+            if ln.indent < indent:
+                break
+            if ln.indent > indent:
+                self.err("inconsistent indentation", ln.tokens[0])
+            items.append(self._item(in_block=True))
+        return items
+
+    def _statement(self, cur: _Cursor, in_block: bool):
+        first = cur.peek()
+        code = None
+        nxt = cur.peek(1)
+        if first.kind == "WORD" and nxt is not None and nxt.kind == "=":
+            if first.value.lower() in KEYWORDS:
+                self.err(f"'{first.raw}' is a reserved word and cannot be used "
+                         "as a code", first)
+            code = first.value
+            cur.next()
+            cur.next()
+        tok = cur.peek()
+        if tok is None:
+            cur.fail_end("a statement keyword")
+        if tok.kind != "WORD":
+            cur.unexpected("a statement keyword", tok)
+        kw = tok.value.lower()
+        table = _BLOCK if in_block else _TOP
+        method = table.get(kw)
+        if method is None:
+            if kw == "from":
+                self.err("a 'from' block cannot be given a code", tok)
+            if in_block and kw in _TOP:
+                self.err(f"'{tok.raw}' is not allowed inside a 'from' block; "
+                         "allowed there: citation, mention, evidence, conclude, "
+                         "from", tok)
+            if not in_block and kw in _BLOCK:
+                self.err(f"'{tok.raw}' is only allowed inside a 'from' block", tok)
+            allowed = ", ".join(sorted(set(_BLOCK) | {"from"} if in_block
+                                       else set(_TOP) | {"from"}))
+            self.err(f"unknown statement '{tok.raw}'; expected one of: {allowed}", tok)
+        if code is not None and kw not in _ASSIGNABLE:
+            self.err(f"'{tok.raw}' cannot be given a code", tok)
+        cur.next()
+        return getattr(self, method)(cur, tok, code, in_block)
+
+    # ---- clause machinery --------------------------------------------------
+
+    def _clauses(self, cur: _Cursor, handlers: dict, expected: str,
+                 fallback=None) -> None:
+        """Reads clauses until the end of the statement. Commas between
+        clauses are optional."""
+        while not cur.at_end():
+            if cur.peek().kind == ",":
+                cur.next()
+                if cur.at_end():
+                    cur.fail_end("a clause after ','")
+            tok = cur.peek()
+            handler = handlers.get(tok.value.lower() if tok.kind == "WORD" else None)
+            if handler is not None:
+                cur.next()
+                handler(tok)
+            elif fallback is None or not fallback(tok):
+                cur.unexpected(expected, tok)
+
+    def _once(self, got: dict, key: str, tok: _Token, label: Optional[str] = None):
+        if key in got:
+            self.err(f"duplicate {label or repr(tok.raw.lower())} clause", tok)
+
+    def _string_clause(self, cur: _Cursor, got: dict, key: str, what: str):
+        def handler(tok):
+            self._once(got, key, tok)
+            got[key] = cur.string(what)
+        return handler
+
+    def _code_list(self, cur: _Cursor, what: str) -> tuple:
+        """CODE { "," CODE }. A comma followed by `CODE as ...` or by a
+        keyword ends the list: it separates two clauses."""
+        codes = [cur.code(what)]
+        while True:
+            comma, nxt, after = cur.peek(), cur.peek(1), cur.peek(2)
+            if (comma is not None and comma.kind == "," and nxt is not None
+                    and nxt.kind == "WORD" and nxt.value.lower() not in KEYWORDS
+                    and not cur.is_word(after, "as")):
+                cur.next()
+                codes.append(cur.code(what))
+            else:
+                return tuple(codes)
+
+    def _common_handlers(self, cur: _Cursor, got: dict, allow_written: bool) -> dict:
+        """Clauses shared by evidence and conclusions."""
+        def on(tok):
+            self._once(got, "start", tok)
+            got["start"] = self._date(cur, allow_written)
+
+        def until(tok):
+            self._once(got, "end", tok)
+            got["end"] = self._date(cur, allow_written)
+
+        def attr(tok):
+            value = cur.string(f"a string after '{tok.raw}'")
+            got["attributes"].append(Attribute(tok.value.lower(), value))
+
+        def custom_attr(tok):
+            type_name = cur.name("an attribute type")
+            value = cur.string(f"a string after the attribute type '{type_name}'")
+            got["attributes"].append(Attribute("custom", value, type_name))
+
+        return {
+            "on": on, "until": until,
+            "given": attr, "family": attr, "nickname": attr, "occupation": attr,
+            "attribute": custom_attr,
+            "note": self._string_clause(cur, got, "note", "a string after 'note'"),
+        }
+
+    def _role_clause(self, cur: _Cursor, bucket: list):
+        """Fallback clause `CODE as ROLE`."""
+        def fallback(tok):
+            if (tok.kind == "WORD" and tok.value.lower() not in KEYWORDS
+                    and cur.is_word(cur.peek(1), "as")):
+                cur.next()
+                cur.next()
+                bucket.append(RoleRef(tok.value, cur.name("a role")))
+                return True
+            return False
+        return fallback
+
+    # ---- dates ----------------------------------------------------------------
+
+    def _iso(self, cur: _Cursor) -> IsoDate:
+        what = "an ISO date (YYYY, YYYY-MM or YYYY-MM-DD)"
+        tok = cur.peek()
+        if tok is None:
+            cur.fail_end(what)
+        if tok.kind != "NUM":
+            cur.unexpected(what, tok)
+        m = _ISO_RE.fullmatch(tok.raw)
+        if m is None:
+            self.err(f"invalid date '{tok.raw}'; expected ISO format YYYY, "
+                     "YYYY-MM or YYYY-MM-DD", tok)
+        cur.next()
+        year, month, day = m.groups()
+        return IsoDate(int(year), int(month) if month else None,
+                       int(day) if day else None)
+
+    def _date(self, cur: _Cursor, allow_written: bool) -> DateSpec:
+        qualifier = cur.accept(*QUALIFIERS)
+        if qualifier is None and cur.accept("between"):
+            qualifier = "between"
+        first = self._iso(cur)
+        second = None
+        if qualifier == "between":
+            cur.expect("and")
+            second = self._iso(cur)
+        calendar = None
+        tok = cur.peek()
+        if tok is not None and tok.kind == "(":
+            cur.next()
+            calendar = cur.one_of(CALENDARS,
+                                  "a calendar (gregorian, julian, republican)")
+            cur.expect_sym(")")
+        written = None
+        tok = cur.peek()
+        if cur.is_word(tok, "written"):
+            if not allow_written:
+                self.err("'written' is only allowed on evidence dates", tok)
+            cur.next()
+            written = cur.string("a string after 'written'")
+        return DateSpec(first, qualifier, second, calendar, written)
+
+    # ---- source layer ---------------------------------------------------------
+
+    def _source(self, cur, kw, code, in_block):
+        title = cur.string("a title (string)")
+        got: dict = {}
+
+        def origin(tok):
+            self._once(got, "origin", tok)
+            got["origin"] = cur.one_of(ORIGINS, "'original', 'derivative' or 'authored'")
+
+        handlers = {
+            "type": self._string_clause(cur, got, "source_type", "a string after 'type'"),
+            "origin": origin,
+            "reference": self._string_clause(cur, got, "reference", "a string after 'reference'"),
+            "url": self._string_clause(cur, got, "url", "a string after 'url'"),
+        }
+        self._clauses(cur, handlers, "a clause: type, origin, reference, url")
+        return Source(kw.line, code, title, **got)
+
+    def _citation(self, cur, kw, code, in_block):
+        source = None if in_block else None
+        if not in_block:
+            cur.expect("of")
+            source = cur.code("a source code")
+        got: dict = {}
+        handlers = {
+            "locator": self._string_clause(cur, got, "locator", "a string after 'locator'"),
+            "text": self._string_clause(cur, got, "text", "a string after 'text'"),
+        }
+        self._clauses(cur, handlers, "a clause: locator, text")
+        return Citation(kw.line, code, source, **got)
+
+    def _place(self, cur, kw, code, in_block):
+        label = cur.string("a label (string)")
+        got: dict = {}
+
+        def parent(tok):
+            self._once(got, "parent", tok)
+            got["parent"] = cur.code("a place code")
+
+        def coords(tok):
+            self._once(got, "coords", tok)
+            lat = cur.number("a latitude")
+            lon = cur.number("a longitude")
+            got["coords"] = (lat, lon)
+
+        def place_type(tok):
+            self._once(got, "place_type", tok)
+            got["place_type"] = cur.name("a place type")
+
+        handlers = {
+            "type": place_type,
+            "in": parent,
+            "coords": coords,
+        }
+        self._clauses(cur, handlers, "a clause: type, in, coords")
+        return Place(kw.line, code, label, **got)
+
+    # ---- evidence layer ----------------------------------------------------------
+
+    def _mention(self, cur, kw, code, in_block):
+        return Mention(kw.line, code)
+
+    def _evidence(self, cur, kw, code, in_block):
+        fact_type = cur.name("a fact type")
+        got: dict = {"involvements": [], "attributes": []}
+        handlers = self._common_handlers(cur, got, allow_written=True)
+
+        def quality(tok):
+            self._once(got, "quality", tok, "quality (primary/secondary)")
+            got["quality"] = tok.value.lower()
+
+        def kind(tok):
+            self._once(got, "kind", tok, "kind (direct/indirect)")
+            got["kind"] = tok.value.lower()
+
+        handlers.update({
+            "primary": quality, "secondary": quality,
+            "direct": kind, "indirect": kind,
+            "at": self._string_clause(cur, got, "place_text",
+                                      "a string (place as written)"),
+        })
+        self._clauses(cur, handlers, _EVIDENCE_EXPECTED,
+                      fallback=self._role_clause(cur, got["involvements"]))
+        if not got["involvements"]:
+            self.err("evidence needs at least one 'CODE as ROLE' clause", kw)
+        got["involvements"] = tuple(got["involvements"])
+        got["attributes"] = tuple(got["attributes"])
+        return Evidence(kw.line, code, fact_type, **got)
+
+    # ---- conclusion layer ----------------------------------------------------------
+
+    def _person(self, cur, kw, code, in_block):
+        mention = confidence = justification = None
+        if cur.accept("from"):
+            mention = cur.code("a mention code")
+            confidence = cur.one_of(CONFIDENCES, "a confidence level "
+                                    "(proved, probable, possible, improbable)")
+            tok = cur.peek()
+            if tok is not None and tok.kind == "STRING":
+                justification = cur.string()
+        return Person(kw.line, code, mention, confidence, justification)
+
+    def _identify(self, cur, kw, code, in_block):
+        mention = cur.code("a mention code")
+        cur.expect("as")
+        person = cur.code("a person code")
+        status = cur.accept(*STATUSES)
+        confidence = cur.one_of(CONFIDENCES, "a confidence level "
+                                "(proved, probable, possible, improbable)")
+        justification = None
+        tok = cur.peek()
+        if tok is not None and tok.kind == "STRING":
+            justification = cur.string()
+        return Identify(kw.line, mention, person, confidence, status, justification)
+
+    def _question(self, cur, kw, code, in_block):
+        fact_type = cur.name("a fact type")
+        label = cur.string("a label (string)")
+        about: tuple = ()
+        if cur.accept("about"):
+            about = self._code_list(cur, "a person code")
+        return Question(kw.line, code, fact_type, label, about)
+
+    def _conclude(self, cur, kw, code, in_block):
+        tok = cur.peek()
+        question = None
+        starts_with_level = (cur.is_word(tok, *STATUSES) or cur.is_word(tok, *CONFIDENCES))
+        if in_block:
+            if tok is not None and tok.kind == "WORD" and not starts_with_level:
+                self.err("inside a 'from' block, conclude takes no question "
+                         "code: write 'conclude [status] confidence ...'", tok)
+        else:
+            if starts_with_level:
+                self.err("outside a 'from' block, conclude needs a question "
+                         "code: write 'conclude QUESTION [status] confidence ...'", tok)
+            question = cur.code("a question code")
+        status = cur.accept(*STATUSES)
+        confidence = cur.one_of(CONFIDENCES, "a confidence level "
+                                "(proved, probable, possible, improbable)")
+        got: dict = {"attributes": []}
+        participations: list = []
+        handlers = self._common_handlers(cur, got, allow_written=False)
+
+        def at(tok_):
+            self._once(got, "place", tok_)
+            got["place"] = cur.code("a place code")
+
+        def supported(tok_):
+            self._once(got, "supported_by", tok_, "'supported by'")
+            cur.expect("by")
+            got["supported_by"] = self._code_list(cur, "an evidence code")
+
+        def refuted(tok_):
+            self._once(got, "refuted_by", tok_, "'refuted by'")
+            cur.expect("by")
+            got["refuted_by"] = self._code_list(cur, "an evidence code")
+
+        handlers.update({
+            "at": at, "supported": supported, "refuted": refuted,
+            "because": self._string_clause(cur, got, "because",
+                                           "a string after 'because'"),
+        })
+        self._clauses(cur, handlers, _CONCLUDE_EXPECTED,
+                      fallback=self._role_clause(cur, participations))
+        if "supported_by" not in got:
+            self.err("conclude needs a 'supported by' clause", kw)
+        got["attributes"] = tuple(got["attributes"])
+        return Conclude(kw.line, code, question, confidence, status,
+                        participations=tuple(participations), **got)
+
+    # ---- revision -------------------------------------------------------------------
+
+    def _status_change(self, cur, kw, code, in_block):
+        target = cur.code("a conclusion or mention code")
+        person = None
+        if cur.accept("as"):
+            person = cur.code("a person code")
+        return StatusChange(kw.line, kw.value.lower(), target, person)
+
+    def _link(self, cur, kw, code, in_block):
+        source = cur.code("a conclusion code")
+        verb = cur.one_of(("replaces", "derives"), "'replaces' or 'derives from'")
+        if verb == "derives":
+            cur.expect("from")
+        kind = "derives_from" if verb == "derives" else "replaces"
+        target = cur.code("a conclusion code")
+        because = cur.string("a string after 'because'") if cur.accept("because") else None
+        return Link(kw.line, source, kind, target, because)
+
+    # ---- queries ---------------------------------------------------------------------
+
+    def _list(self, cur, kw, code, in_block):
+        what = cur.one_of(("sources", "places", "citations"),
+                          "'sources', 'places' or 'citations'")
+        of = None
+        if what == "citations" and cur.accept("of"):
+            of = cur.code("a source code")
+        return ListQuery(kw.line, what, of)
+
+    def _show(self, cur, kw, code, in_block):
+        return Show(kw.line, cur.code("a person code"))
+
+
+# --------------------------------------------------------------------------
+# Public API
+# --------------------------------------------------------------------------
+
+def parse(text: str) -> Script:
+    """Parse a DSL script. Raises DslSyntaxError on the first syntax error."""
+    return _Parser(text).parse_script()
+
+
+def _main(argv: list) -> int:
+    if len(argv) > 1:
+        with open(argv[1], encoding="utf-8") as fh:
+            text = fh.read()
+    else:
+        text = sys.stdin.read()
+    try:
+        script = parse(text)
+    except DslSyntaxError as exc:
+        print(exc.pretty(), file=sys.stderr)
+        return 1
+    print(f"OK: {len(script.statements)} top-level statement(s)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_main(sys.argv))

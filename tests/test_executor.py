@@ -1,0 +1,142 @@
+"""Semantic layer: running the grammar examples against SQLite, and rule errors."""
+
+from pathlib import Path
+
+import pytest
+
+from genealocli.database import connect
+from genealocli.executor import DslError, Executor
+from genealocli.render import plain, render
+from genealocli.results import Created, Dossier, Table
+
+EXAMPLES = Path(__file__).parent.parent / "examples"
+
+
+def run(ex, text):
+    return list(ex.run(text))
+
+
+@pytest.fixture
+def ex():
+    return Executor(connect(":memory:"))
+
+
+@pytest.fixture
+def loaded(ex):
+    for name in ("a_frederic_specht", "b_third_source"):
+        run(ex, (EXAMPLES / f"{name}.gen").read_text(encoding="utf-8"))
+    return ex
+
+
+def test_example_a_creates_codes(ex):
+    results = run(ex, (EXAMPLES / "a_frederic_specht.gen").read_text(encoding="utf-8"))
+    codes = [r.code for r in results if isinstance(r, Created)]
+    assert codes[:5] == ["L1", "L2", "S1", "C1", "M1"]
+    assert "K3" in codes
+    n = ex.conn.execute("SELECT COUNT(*) FROM conclusion_evidence").fetchone()[0]
+    assert n == 5
+
+
+def test_list_queries(loaded):
+    sources, places, cits, all_cits = run(
+        loaded, "list sources\nlist places\nlist citations of S1\nlist citations")
+    assert [r[0] for r in sources.rows] == ["S1", "S2", "S3"]
+    assert sources.rows[0][3] == "original"
+    assert places.rows[0][:3] == ("L1", "Strasbourg", "municipality")
+    assert [r[0] for r in cits.rows] == ["C1"]
+    assert [r[0] for r in all_cits.rows] == ["C1", "C2", "C3"]
+    assert isinstance(sources, Table)
+
+
+def test_show_person(loaded):
+    run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
+    (d,) = run(loaded, "show P1")
+    assert isinstance(d, Dossier)
+    assert d.names[0]["name"] == "Frédéric Specht"
+    assert [i["mention"] for i in d.identifications] == ["M1", "M2", "M3"]
+    q1 = d.questions[0]
+    assert q1["code"] == "Q1"
+    k1, k4 = q1["conclusions"]
+    assert k1["status"] == "rejected" and k4["status"] == "retained"
+    assert k4["links"][0]["type"] == "replaces" and k4["links"][0]["target"] == "K1"
+    assert [e["code"] for e in k1["evidence"]] == ["E1", "E3"]
+    assert k1["place"]["label"] == "Strasbourg"
+    text = plain(render(d))
+    assert "Person P1" in text and "replaces K1" in text
+    assert d.to_data()["result"] == "person"
+
+
+def test_generated_codes_continue_numbering(loaded):
+    (r,) = run(loaded, 'source "Census 1851"')
+    assert r.code == "S4" and r.generated
+    (r,) = run(loaded, 'place "Paris"')
+    assert r.code == "L3"
+
+
+@pytest.mark.parametrize("text, fragment", [
+    ('S1 = source "dup"', "already used by a source"),
+    ('X1 = place "x" in S1', "S1 is a source, expected a place"),
+    ("list citations of C1", "C1 is a citation, expected a source"),
+    ("show S1", "not yet supported"),
+    ("show P9", "unknown code P9"),
+    ("from P1:\n    mention", "needs a source, citation or question"),
+    ("from C1:\n    citation", "not allowed in 'from C1:'"),
+    ("from S1:\n    from C2:\n        mention", "does not belong to source S1"),
+    ("from C1:\n    evidence Birth M2 as Child", "belongs to citation C2, not C1"),
+    ("from C1:\n    evidence Birthday M1 as Child", "unknown fact type 'Birthday'"),
+    ("from C1:\n    evidence Birth M1 as Cousin", "unknown role 'Cousin'"),
+    ("from C1:\n    evidence Birth M1 as Child on 1986-02-30", "day 30 out of range"),
+    ("from Q1:\n    conclude retained possible supported by E6", "already has a retained conclusion (K1)"),
+    ("retain K4", "first write: reject K1"),
+    ("link K4 replaces K2", "different questions"),
+    ("retain M2", "as PERSON"),
+    ("identify M1 as P1 retained possible", None),
+    ("person from M1 proved", "already identified as P1"),
+    ("from Q1:\n    conclude possible supported by E1 refuted by E1", "both support and refute"),
+])
+def test_semantic_errors(loaded, text, fragment):
+    if fragment is None:
+        run(loaded, text)   # updating an existing identification is allowed
+        return
+    with pytest.raises(DslError) as info:
+        run(loaded, text)
+    assert fragment in info.value.message
+
+
+def test_statement_is_atomic_and_script_stops(loaded):
+    before = loaded.conn.execute("SELECT COUNT(*) FROM evidence").fetchone()[0]
+    script = ('S9 = source "kept"\n'
+              "from C1:\n"
+              "    E99 = evidence Birth M1 as Child on 1986-13-01\n"
+              'S10 = source "never run"\n')
+    with pytest.raises(DslError) as info:
+        run(loaded, script)
+    assert info.value.line == 3
+    conn = loaded.conn
+    assert conn.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == before
+    assert conn.execute("SELECT 1 FROM source WHERE code = 'S9'").fetchone()
+    assert not conn.execute("SELECT 1 FROM source WHERE code = 'S10'").fetchone()
+
+
+def test_dates_are_stored(loaded):
+    run(loaded, 'from C3:\n    E20 = evidence Birth M3 as Child on 0002-01-12 (republican) '
+                'written "12 vendémiaire an II"')
+    row = loaded.conn.execute(
+        "SELECT d.year, d.month, d.day, d.julian_day_min, d.original_text, c.label"
+        " FROM genealogical_date d JOIN calendar c USING (id_calendar)"
+        " JOIN evidence e USING (id_evidence) WHERE e.code = 'E20'").fetchone()
+    assert tuple(row)[:3] == (2, 1, 12)
+    assert row[4] == "12 vendémiaire an II" and row[5] == "French Republican"
+    from genealocli.dates import jdn_gregorian
+    assert row[3] == jdn_gregorian(1793, 10, 3)
+
+
+def test_retain_flow_and_identification_status(loaded):
+    run(loaded, "reject K1\nretain K4\nlink K4 replaces K1")
+    status = dict(loaded.conn.execute("SELECT code, status FROM conclusion").fetchall())
+    assert status["K1"] == "rejected" and status["K4"] == "retained"
+    run(loaded, "retain M3 as P1")
+    st = loaded.conn.execute(
+        "SELECT status FROM identification i JOIN mention m USING (id_mention)"
+        " WHERE m.code = 'M3'").fetchone()[0]
+    assert st == "retained"

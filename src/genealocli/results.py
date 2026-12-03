@@ -1,0 +1,76 @@
+"""Structured results of the statements, rendered as text by the CLI.
+
+Every result can be turned into plain data (`to_data`) so that a future
+graphical interface can receive it as JSON (grammar rule 13).
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Optional
+
+
+@dataclass
+class Created:
+    """An object was created; its code is shown immediately (grammar rule 1)."""
+    kind: str
+    code: str
+    line: int
+    generated: bool = False
+
+    def to_data(self) -> dict:
+        return {"result": "created", **asdict(self)}
+
+
+@dataclass
+class Changed:
+    """A status change, an identification or a link."""
+    message: str
+    line: int
+
+    def to_data(self) -> dict:
+        return {"result": "changed", **asdict(self)}
+
+
+@dataclass
+class Table:
+    """Rows of a `list` query, in creation order."""
+    title: str
+    columns: list
+    rows: list
+    line: int = 0
+
+    def to_data(self) -> dict:
+        return {"result": "table", "title": self.title,
+                "rows": [dict(zip(self.columns, r)) for r in self.rows]}
+
+
+@dataclass
+class Dossier:
+    """Tree returned by `show P1`."""
+    code: str
+    names: list = field(default_factory=list)
+    identifications: list = field(default_factory=list)
+    questions: list = field(default_factory=list)
+    line: int = 0
+
+    def to_data(self) -> dict:
+        data = asdict(self)
+        data.pop("line")
+        return {"result": "person", **data}
+
+
+class DslError(Exception):
+    """Semantic error (unknown code, rule of the model...) with its line."""
+
+    def __init__(self, message: str, line: int, source_line: Optional[str] = None):
+        super().__init__(f"line {line}: {message}")
+        self.message = message
+        self.line = line
+        self.source_line = source_line
+
+    def pretty(self) -> str:
+        head = f"Error, line {self.line}: {self.message}"
+        if self.source_line:
+            return f"{head}\n  {self.source_line.strip()}"
+        return head
