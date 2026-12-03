@@ -131,7 +131,7 @@ Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`
 15. **`show`.** Fiche d'un objet. `show` accepte le code d'une personne, d'une source ou d'une citation ; les autres types répondent par une erreur « not yet supported ». La fiche est en français, avec les correspondances suivantes pour les valeurs saisies en anglais : statuts `retained`/`proposed`/`rejected` → retenue, proposée, écartée ; confiance `proved`/`probable`/`possible`/`improbable` → prouvée, probable, possible, improbable ; qualité `primary`/`secondary`/`undetermined` → primaire, secondaire, indéterminée ; type de preuve `direct`/`indirect` → directe, indirecte ; origine `original`/`derivative`/`authored` → originale, dérivée, rédigée ; liens `replaces`/`derives from` → remplace, découle de ; types de fait et rôles de base traduits (Birth → Naissance, Child → enfant…). Les dates sont affichées jour en premier, avec les qualificatifs en français (vers, avant, après, entre … et …).
 
     **`show P1`** : dossier complet d'une personne. Le dossier a pour titre le code de la personne suivi de son nom retenu (à défaut, le premier nom conclu). Il n'a pas de section propre aux noms : les noms apparaissent avec les autres questions, sous les questions de type `Name`. Il contient, dans cet ordre :
-    - les identifications : les mentions rattachées à la personne, avec leur citation, leur source, le statut, la confiance et la justification ;
+    - les identifications : les mentions rattachées à la personne, avec la référence (`locator`) de leur citation, ou son code si elle n'en a pas, le titre de leur source, le statut, la confiance et la justification ; dans la console web, la référence et le titre ouvrent la fiche de la citation et de la source ;
     - les questions qui concernent la personne ou dont une conclusion la fait participer, chacune avec toutes ses conclusions (statut, confiance, dates, lieu, justification, liens `replaces` et `derives from`) ;
     - pour chaque conclusion, les preuves qui la soutiennent ou la réfutent (type, qualité, type de preuve, date et lieu tels qu'écrits), avec leur citation et leur source.
 
@@ -285,9 +285,9 @@ Aperçu de ce que `show P1` affiche dans la CLI (exemple A) :
 ```
 Personne P1  Frédéric Specht
   Identifications
-    M1  birth record (example) (C1, S1)  [retenue, prouvée]
+    M1  birth record (example), Civil birth record (example)  [retenue, prouvée]
         Person created from this mention.
-    M2  baptism record (example) (C2, S2)  [retenue, probable]
+    M2  baptism record (example), Baptism record (example)  [retenue, probable]
         Same name, birth date and place as the birth record; no document links the two records; a homonym is not excluded.
   Questions
     Q1  Naissance
