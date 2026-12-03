@@ -33,8 +33,9 @@ def _cell(value) -> str:
 def render(result) -> list:
     if isinstance(result, Created):
         name = f" ({result.name})" if result.name else ""
+        label = f"  {result.label}" if result.label else ""
         return [("class:ok", "created "), ("class:kind", result.kind + " "),
-                ("class:code", result.code), ("class:dim", name), ("", "\n")]
+                ("class:code", result.code), ("class:dim", name), ("", label + "\n")]
     if isinstance(result, Changed):
         return [("class:ok", "ok "), ("", result.message + "\n")]
     if isinstance(result, Table):

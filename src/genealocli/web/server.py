@@ -32,7 +32,8 @@ from pygments.token import Comment, Error, Keyword, Literal, Name, Number, Opera
 from .. import __version__
 from ..fr import LABELS
 from ..assist import complete, hint_topic, signature
-from ..database import CODED_TABLES
+from ..database import CODED_TABLES, resolve
+from ..queries import question_offer
 from ..dsl.syntax import KEYWORDS
 from ..executor import DslError, DslSyntaxError, Executor
 from ..help import help_for, is_help_command
@@ -168,7 +169,7 @@ class Console:
                 script = path.read_text(encoding="utf-8")
             except OSError as exc:
                 return {"results": [], "error": {"message": f"cannot read {path}: {exc.strerror or exc}"}}
-            out = self.execute(script)
+            out = self.execute(script, offer=False)
             out["loaded"] = {"path": str(path), "tokens": highlight_tokens(script)}
             return out
         if name in (".quit", ".exit", ".q"):
@@ -176,13 +177,21 @@ class Console:
                                                         "stop the server with Ctrl-C"}}
         return {"results": [], "error": {"message": f"unknown command {name}; type help"}}
 
-    def execute(self, text: str) -> dict:
+    def execute(self, text: str, offer: bool = True) -> dict:
+        """Runs DSL text. With `offer`, a person created without `with
+        questions` comes with the list of questions the console offers to
+        create (fact types, defaults, generated labels)."""
         results: list = []
         error = None
         with self.lock:
             try:
                 for result in self.executor.run(text):
-                    results.append(result.to_data())
+                    data = result.to_data()
+                    if offer and data.get("offer_questions"):
+                        found = resolve(self.conn, result.code)
+                        if found:
+                            data["offer"] = question_offer(self.conn, found[1], result.code)
+                    results.append(data)
             except DslSyntaxError as exc:
                 error = {"kind": "syntax", "message": exc.message, "line": exc.line,
                          "column": exc.column, "source": exc.source_line,

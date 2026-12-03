@@ -9,6 +9,7 @@ first error; statements already run stay in the base.
 from __future__ import annotations
 
 import dataclasses
+import re
 import sqlite3
 from contextlib import contextmanager
 from typing import Iterator, Optional
@@ -18,7 +19,8 @@ from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, to_stored
 from .dsl.syntax import (
     Citation, Conclude, DslSyntaxError, Evidence, FromBlock, Identify, Link,
-    ListQuery, Mention, Mentions, Person, Place, Question, RoleRef, Show, Source, StatusChange,
+    ListQuery, Mention, Mentions, Person, Place, Question, RoleRef, SetDefaultQuestions, Show,
+    Source, StatusChange,
     parse,
 )
 from .results import Changed, Created, DslError
@@ -179,8 +181,10 @@ class Executor:
     def _top(self, node) -> Iterator:
         if isinstance(node, FromBlock):
             yield from self._from_block(node, parent=None)
-        else:
-            yield self._statement(node, owner=None)
+            return
+        result = self._statement(node, owner=None)
+        # `person ... with questions` creates the person and its questions.
+        yield from (result if isinstance(result, list) else [result])
 
     def _from_block(self, node: FromBlock, parent: Optional[tuple]) -> Iterator:
         if node.head is not None:
@@ -253,9 +257,13 @@ class Executor:
             exc.statement = statement_keyword(node)
             raise
         name = getattr(node, "code", None)
-        if isinstance(result, Created) and name and name.startswith("@"):
-            self.names[name] = result.code
-            result.name = name
+        results = result if isinstance(result, list) else [result]
+        if isinstance(results[0], Created) and name and name.startswith("@"):
+            self.names[name] = results[0].code
+            results[0].name = name
+        for extra in results[1:]:          # questions named after the person
+            if extra.name:
+                self.names[extra.name] = extra.code
         return result
 
     def _run_statement(self, node, owner: Optional[tuple]):
@@ -357,7 +365,9 @@ class Executor:
             if other:
                 self._error(f"mention {n.mention} is already identified as {other[0]} "
                             f"(retained); reject that identification first", n.line)
+        types = self._question_types(n)
         code, gen = self._new_code("person", n.code, n.line)
+        created = [Created("person", code, n.line, gen, offer_questions=n.with_questions is None)]
         with self._tx(n.line):
             pid = self.conn.execute("INSERT INTO person (code) VALUES (?)", (code,)).lastrowid
             if mention_id is not None:
@@ -365,7 +375,47 @@ class Executor:
                     "INSERT INTO identification (id_mention, id_person, status, confidence,"
                     " justification) VALUES (?,?,'retained',?,?)",
                     (mention_id, pid, n.confidence, n.justification))
-        return Created("person", code, n.line, gen)
+            # One question per fact type, about the new person, in the same
+            # statement: the person never exists without them.
+            who = queries.mention_name_of(self.conn, pid) or code
+            prefix = n.code if n.code and n.code.startswith("@") else None
+            for fact_id, fact in types:
+                qcode = next_code(self.conn, "question")
+                label = queries.question_label(fact, who)
+                qid = self.conn.execute(
+                    "INSERT INTO question (code, id_fact_type, label) VALUES (?,?,?)",
+                    (qcode, fact_id, label)).lastrowid
+                self.conn.execute("INSERT INTO question_person VALUES (?,?)", (qid, pid))
+                qname = f"{prefix}_{re.sub(r'[^A-Za-z0-9]+', '_', fact).strip('_').lower()}" \
+                    if prefix else None
+                created.append(Created("question", qcode, n.line, True, qname, label=label))
+        return created if len(created) > 1 else created[0]
+
+    def _question_types(self, n: Person) -> list:
+        """[(id, label)] of the fact types of `with questions`, in the order of
+        the questions of a person."""
+        if n.with_questions == "default":
+            rows = self.conn.execute(
+                "SELECT id_fact_type, label FROM fact_type WHERE default_question = 1").fetchall()
+        elif n.with_questions == "list":
+            rows = [(self._label_id("fact_type", t, n.line), t) for t in n.questions]
+            # the label as stored, whatever the case typed
+            rows = [(i, self._one("SELECT label FROM fact_type WHERE id_fact_type = ?", (i,))[0])
+                    for i, _ in rows]
+        else:
+            return []
+        order = [t for t, _ in queries.question_fact_types(self.conn)]
+        return sorted(rows, key=lambda r: order.index(r[1]))
+
+    def _setdefaultquestions(self, n: SetDefaultQuestions, owner):
+        ids = [self._label_id("fact_type", t, n.line) for t in n.fact_types]
+        with self._tx(n.line):
+            self.conn.execute("UPDATE fact_type SET default_question = 0")
+            for i in ids:
+                self.conn.execute(
+                    "UPDATE fact_type SET default_question = 1 WHERE id_fact_type = ?", (i,))
+        chosen = [t for t, d in queries.question_fact_types(self.conn) if d]
+        return Changed("default questions: " + (", ".join(chosen) or "none"), n.line)
 
     def _identify(self, n: Identify, owner):
         mid = self._ref(n.mention, "mention", n.line)
@@ -549,4 +599,6 @@ def statement_keyword(node) -> str:
         return node.verb
     if isinstance(node, ListQuery):
         return "list"
+    if isinstance(node, SetDefaultQuestions):
+        return "set"
     return type(node).__name__.lower()

@@ -327,3 +327,48 @@ def source_sheet(conn: sqlite3.Connection, source_id: int, code: str,
                              "status": i["status"], "confidence": i["confidence"]})
     sheet.persons = list(persons.values())
     return sheet
+
+
+# ---------------------------------------------------------------------------
+# Questions created with a person (`person ... with questions`, web card)
+# ---------------------------------------------------------------------------
+
+def question_fact_types(conn: sqlite3.Connection) -> list:
+    """[(label, is_default)] of every fact type, in the order of the questions
+    of a person: Name, Birth, Baptism, Marriage, Death, Burial, then the others."""
+    rows = conn.execute(
+        "SELECT label, default_question FROM fact_type ft"
+        " ORDER BY CASE ft.label "
+        + " ".join(f"WHEN '{t}' THEN {i}" for i, t in enumerate(QUESTION_PRIORITY, 1))
+        + f" ELSE {len(QUESTION_PRIORITY) + 1} END, ft.id_fact_type").fetchall()
+    return [(r[0], bool(r[1])) for r in rows]
+
+
+def mention_name_of(conn: sqlite3.Connection, person_id: int) -> Optional[str]:
+    """Name as written in the mentions identified to the person (retained
+    first), or None."""
+    r = conn.execute(
+        "SELECT n.given_name, n.family_name FROM identification i"
+        " JOIN v_mention_name n USING (id_mention)"
+        " WHERE i.id_person = ? AND i.status <> 'rejected'"
+        " ORDER BY i.status = 'retained' DESC, n.id_evidence LIMIT 1",
+        (person_id,)).fetchone()
+    if not r:
+        return None
+    return " ".join(x for x in (r[0], r[1]) if x) or None
+
+
+def question_label(fact_type: str, who: str) -> str:
+    """Generated label: « Naissance de Jean Muller », « Nom d'Anne Roth »."""
+    elided = who[:1].lower() in "aeiouyhàâéèêëîïôöûü" and not who[:1].isdigit()
+    return f"{fr(fact_type)} {'d' + chr(39) if elided else 'de '}{who}"
+
+
+def question_offer(conn: sqlite3.Connection, person_id: int, code: str) -> dict:
+    """What the web console offers under a new person: the fact types, those
+    checked by default, and the generated labels."""
+    who = mention_name_of(conn, person_id) or code
+    return {"person": code, "name": mention_name_of(conn, person_id),
+            "types": [{"type": t, "label": fr(t), "default": d,
+                       "question": question_label(t, who)}
+                      for t, d in question_fact_types(conn)]}

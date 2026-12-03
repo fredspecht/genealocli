@@ -41,7 +41,19 @@ def connect(path: str = ":memory:", *, check_same_thread: bool = True) -> sqlite
     if not exists:
         conn.executescript(schema_sql())
         conn.execute("PRAGMA foreign_keys = ON")
+    else:
+        _upgrade(conn)
     return conn
+
+
+def _upgrade(conn: sqlite3.Connection) -> None:
+    """Brings a base created by an earlier version up to the current schema."""
+    columns = [r[1] for r in conn.execute("PRAGMA table_info(fact_type)")]
+    if "default_question" not in columns:
+        conn.execute("ALTER TABLE fact_type ADD COLUMN default_question INTEGER NOT NULL"
+                     " DEFAULT 0 CHECK (default_question IN (0, 1))")
+        conn.execute("UPDATE fact_type SET default_question = 1"
+                     " WHERE label IN ('Name', 'Birth', 'Death')")
 
 
 def resolve(conn: sqlite3.Connection, code: str) -> Optional[tuple]:
