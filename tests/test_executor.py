@@ -7,6 +7,7 @@ import pytest
 
 from genealocli.database import connect
 from genealocli.executor import DslError, Executor
+from genealocli.fr import fr
 from genealocli.render import plain, render
 from genealocli.results import CitationSheet, Created, Dossier, SourceSheet, Table
 
@@ -91,10 +92,11 @@ from Q1:
     assert all_q.rows[0] == ("Q1", "Naissance", "Birth of Frédéric Specht", 3, "K1")
     assert all_q.rows[3] == ("Q4", "Naissance", "Birth of the father", 0, None)
     assert of_p1.title == "Questions de P1"
-    assert [r[0] for r in of_p1.rows] == ["Q1", "Q2", "Q3"]
+    # by priority of the fact type: Name (Q2), Birth (Q1), Baptism (Q3)
+    assert [r[0] for r in of_p1.rows] == ["Q2", "Q1", "Q3"]
     # Q4 is about the father; Q1 makes him a participant (as Father).
     assert of_dad.title == "Questions de P2"
-    assert [r[0] for r in of_dad.rows] == ["Q1", "Q4"]
+    assert [r[0] for r in of_dad.rows] == ["Q1", "Q4"]   # same type: creation order
     # Same definition as the Questions section of show.
     dossier = run(loaded, "show P2")[0]
     assert [q["code"] for q in dossier.questions] == ["Q1", "Q4"]
@@ -106,7 +108,8 @@ def test_show_person(loaded):
     assert isinstance(d, Dossier)
     assert d.name == "Frédéric Specht"
     assert [i["mention"] for i in d.identifications] == ["M1", "M2", "M3"]
-    q1 = d.questions[0]
+    assert [q["code"] for q in d.questions][:3] == ["Q2", "Q1", "Q3"]
+    q1 = d.questions[1]
     assert q1["code"] == "Q1"
     k1, k4 = q1["conclusions"]
     assert k1["status"] == "rejected" and k4["status"] == "retained"
@@ -133,6 +136,22 @@ def test_show_identifications_give_locator_and_source_title(loaded):
                 'identify @m as P1 proposed possible "test"')
     text = plain(render(run(loaded, "show P1")[0]))
     assert re.search(r"\n    M\d+  C\d+, Civil birth record \(example\)  \[proposée, possible\]\n", text)
+
+
+def test_questions_of_a_person_are_sorted_by_fact_type(loaded):
+    run(loaded, 'question Occupation "Occupation" about P1\n'
+                'question Burial "Burial" about P1\n'
+                'question Death "Death" about P1\n'
+                'question Marriage "Marriage" about P1\n'
+                'question Residence "Residence" about P1')
+    expected = ["Nom", "Naissance", "Baptême", "Mariage", "Décès", "Inhumation",
+                "Profession", "Résidence"]   # other types last, in creation order
+    (d,) = run(loaded, "show P1")
+    assert [fr(q["fact_type"]) for q in d.questions] == expected
+    (t,) = run(loaded, "list questions of P1")
+    assert [r[1] for r in t.rows] == expected
+    (t,) = run(loaded, "list questions")   # without a person: creation order
+    assert [r[0] for r in t.rows] == sorted((r[0] for r in t.rows), key=lambda c: int(c[1:]))
 
 
 def test_show_citation(loaded):
