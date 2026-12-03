@@ -9,8 +9,40 @@ from .dates import format_stored, jdn_to_gregorian
 from .results import Dossier, Table
 
 
-def list_query(conn: sqlite3.Connection, what: str, source_id: Optional[int],
-               source_code: Optional[str], line: int = 0) -> Table:
+# Questions linked to a person (shared by `list questions of P` and `show P`):
+# the questions about the person, and those of which a conclusion makes the
+# person a participant. Takes the person id twice.
+_PERSON_QUESTIONS = (
+    "q.id_question IN (SELECT id_question FROM question_person WHERE id_person = ?)"
+    " OR q.id_question IN (SELECT k.id_question FROM conclusion k"
+    "                      JOIN participation p USING (id_conclusion)"
+    "                      WHERE p.id_person = ?)")
+
+
+def _list_questions(conn, person_id: Optional[int], person_code: Optional[str],
+                    line: int) -> Table:
+    sql = ("SELECT q.code, ft.label, q.label,"
+           " (SELECT COUNT(*) FROM conclusion k WHERE k.id_question = q.id_question),"
+           " (SELECT k.code FROM conclusion k WHERE k.id_question = q.id_question"
+           "  AND k.status = 'retained')"
+           " FROM question q JOIN fact_type ft USING (id_fact_type)")
+    args: tuple = ()
+    title = "Questions"
+    if person_id is not None:
+        sql += " WHERE " + _PERSON_QUESTIONS
+        args = (person_id, person_id)
+        title = f"Questions of {person_code}"
+    rows = conn.execute(sql + " ORDER BY q.id_question", args).fetchall()
+    return Table(title, ["code", "type", "label", "conclusions", "retained"],
+                 [tuple(r) for r in rows], line)
+
+
+def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[int],
+               of_code: Optional[str], line: int = 0) -> Table:
+    """`of_id`/`of_code`: the source of `list citations of`, or the person of
+    `list questions of`."""
+    if what == "questions":
+        return _list_questions(conn, of_id, of_code, line)
     if what == "sources":
         rows = conn.execute(
             "SELECT code, title, source_type, origin FROM source ORDER BY id_source").fetchall()
@@ -25,10 +57,10 @@ def list_query(conn: sqlite3.Connection, what: str, source_id: Optional[int],
            " JOIN source s USING (id_source)")
     args: tuple = ()
     title = "Citations"
-    if source_id is not None:
+    if of_id is not None:
         sql += " WHERE c.id_source = ?"
-        args = (source_id,)
-        title = f"Citations of {source_code}"
+        args = (of_id,)
+        title = f"Citations of {of_code}"
     rows = conn.execute(sql + " ORDER BY c.id_citation", args).fetchall()
     return Table(title, ["code", "source", "locator", "text"], [tuple(r) for r in rows], line)
 
@@ -141,10 +173,7 @@ def person_dossier(conn: sqlite3.Connection, person_id: int, code: str, line: in
     for r in conn.execute(
             "SELECT q.id_question, q.code, q.label, ft.label AS fact_type"
             " FROM question q JOIN fact_type ft USING (id_fact_type)"
-            " WHERE q.id_question IN (SELECT id_question FROM question_person WHERE id_person = ?)"
-            "    OR q.id_question IN (SELECT k.id_question FROM conclusion k"
-            "                         JOIN participation p USING (id_conclusion)"
-            "                         WHERE p.id_person = ?)"
+            " WHERE " + _PERSON_QUESTIONS +
             " ORDER BY q.id_question", (person_id, person_id)):
         dossier.questions.append({
             "code": r["code"], "label": r["label"], "fact_type": r["fact_type"],

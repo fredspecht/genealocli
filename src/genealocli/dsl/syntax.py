@@ -218,8 +218,8 @@ class Link:
 @dataclass(frozen=True)
 class ListQuery:
     line: int
-    what: str                           # sources | places | citations
-    of: Optional[str] = None            # source code, only for citations
+    what: str                           # sources | places | citations | questions
+    of: Optional[str] = None            # source code (citations) or person code (questions)
 
 
 @dataclass(frozen=True)
@@ -268,7 +268,7 @@ KEYWORDS = frozenset("""
     supported refuted by because replaces derives
     retained proposed rejected proved probable possible improbable
     original derivative authored gregorian julian republican
-    sources places citations
+    sources places citations questions
 """.split())
 
 _TOP = {
@@ -964,11 +964,13 @@ class _Parser:
     # ---- queries ---------------------------------------------------------------------
 
     def _list(self, cur, kw, code, in_block):
-        what = cur.one_of(("sources", "places", "citations"),
-                          "'sources', 'places' or 'citations'")
+        what = cur.one_of(("sources", "places", "citations", "questions"),
+                          "'sources', 'places', 'citations' or 'questions'")
         of = None
         if what == "citations" and cur.accept("of"):
             of = cur.code("a source code")
+        elif what == "questions" and cur.accept("of"):
+            of = cur.code("a person code")
         return ListQuery(kw.line, what, of)
 
     def _show(self, cur, kw, code, in_block):
