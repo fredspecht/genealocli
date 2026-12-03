@@ -691,8 +691,7 @@ function renderPerson(d) {
   if (!d.questions.length) card.append(el("div", { class: "empty" }, "(none)"));
   for (const q of d.questions) {
     card.append(el("div", { class: "question" },
-      el("div", { class: "row" }, codeLink(q.code), el("span", { class: "label" }, q.label),
-        el("span", { class: "tag" }, q.fact_type)),
+      el("div", { class: "row" }, codeLink(q.code), el("span", { class: "label" }, q.fact_type)),
       q.conclusions.map(renderConclusion)));
   }
   return card;
@@ -707,7 +706,7 @@ function renderConclusion(k) {
   facts.forEach((f, i) => { if (i) factNode.append(", "); factNode.append(f); });
 
   const box = el("div", { class: `conclusion ${k.status}` },
-    el("div", { class: "row" }, codeLink(k.code), badges(k.status, k.confidence), factNode));
+    el("div", { class: "row" }, codeLink(k.code), factNode, badges(k.status, k.confidence)));
   if (k.participants.length) {
     const p = el("div", { class: "sub" }, "participants: ");
     k.participants.forEach((x, i) => {
@@ -718,7 +717,7 @@ function renderConclusion(k) {
   }
   if (k.evidence.length) {
     box.append(el("table", { class: "evidence" }, el("tbody", {}, k.evidence.map((e) => el("tr", {},
-      el("td", { class: `stance-${e.stance}`, title: e.stance }, e.stance === "supports" ? "+ supports" : "− refutes"),
+      el("td", { class: `stance-${e.stance}`, title: e.stance }, e.stance === "supports" ? "+ supported by" : "− refuted by"),
       el("td", {}, codeLink(e.code)),
       el("td", {}, e.fact_type),
       el("td", { class: "dim" }, `${e.quality}, ${e.kind}`),

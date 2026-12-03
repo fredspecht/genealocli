@@ -272,14 +272,14 @@ Person P1  Frédéric Specht
     M1  civil record (C1, S1)    retained, proved
     M2  baptism record (C2, S2)  retained, probable
   Questions
-    Q1  Birth of Frédéric Specht
-      K1  [retained, proved]  1986-05-31, Strasbourg (L1)
+    Q1  Birth
+      K1  1986-05-31, Strasbourg (L1)  [retained, proved]
           supported by E1 (primary, C1/S1), E3 (secondary, C2/S2)
-    Q2  Name of Frédéric Specht
-      K2  [retained, proved]
+    Q2  Name
+      K2  Frédéric Specht  [retained, proved]
           supported by E2 (primary, C1/S1), E4 (primary, C2/S2)
-    Q3  Baptism of Frédéric Specht
-      K3  [retained, probable]  1986-10-20, Ittenheim (L2)
+    Q3  Baptism
+      K3  1986-10-20, Ittenheim (L2)  [retained, probable]
           supported by E5 (primary, C2/S2)
 ```
 

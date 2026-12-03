@@ -144,11 +144,9 @@ def _dossier(d: Dossier) -> list:
     if not d.questions:
         out.append(("class:dim", "    (none)\n"))
     for q in d.questions:
-        out += [("", "    "), ("class:code", q["code"]), ("", f"  {q['label']}"),
-                ("class:dim", f"  ({q['fact_type']})\n")]
+        out += [("", "    "), ("class:code", q["code"]), ("", f"  {q['fact_type']}\n")]
         for k in q["conclusions"]:
-            out += [("", "      "), ("class:code", k["code"]), ("", "  ")]
-            out += _level(k["status"], k["confidence"])
+            out += [("", "      "), ("class:code", k["code"])]
             facts = []
             if k["start"]:
                 facts.append(k["start"] + (f" until {k['end']}" if k["end"] else ""))
@@ -158,7 +156,7 @@ def _dossier(d: Dossier) -> list:
                 facts.append(" ".join(a["value"] for a in k["attributes"]))
             if facts:
                 out.append(("", "  " + ", ".join(facts)))
-            out.append(("", "\n"))
+            out += [("", "  ")] + _level(k["status"], k["confidence"]) + [("", "\n")]
             if k["participants"]:
                 parts = ", ".join(f"{p['person']} as {p['role']}" for p in k["participants"])
                 out.append(("class:dim", f"          participants: {parts}\n"))
