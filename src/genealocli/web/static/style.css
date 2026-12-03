@@ -205,6 +205,11 @@ pre.json { color: var(--dim); font-size: 14px; }
 }
 .code-link:hover { background: var(--link-bg); text-decoration: underline; }
 .code-link:focus-visible { outline: 1px solid var(--accent); }
+/* a link shown with a label (title, locator) instead of the code */
+.code-link.text-link {
+  color: inherit; font-weight: inherit;
+  text-decoration: underline dotted var(--dim); text-underline-offset: 3px;
+}
 
 /* tables */
 .title { font-weight: 600; }

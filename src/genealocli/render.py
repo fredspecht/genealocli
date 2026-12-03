@@ -149,9 +149,10 @@ def _dossier(d: Dossier) -> list:
     if not d.identifications:
         out.append(("class:dim", f"    {NONE_FR}\n"))
     for i in d.identifications:
-        label = i["locator"] or i["title"]
-        out += [("", "    "), ("class:code", i["mention"]),
-                ("", f"  {label} ({i['citation']}, {i['source']})  ")]
+        # the citation by its locator (its code when it has none), the source by its title
+        out += [("", "    "), ("class:code", i["mention"]), ("", "  ")]
+        out += [("", i["locator"])] if i["locator"] else [("class:code", i["citation"])]
+        out += [("", f", {i['title']}  ")]
         out += _level(i["status"], i["confidence"]) + [("", "\n")]
         if i["justification"]:
             out.append(("class:dim", f"        {i['justification']}\n"))

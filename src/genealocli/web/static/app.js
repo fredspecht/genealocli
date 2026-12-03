@@ -70,17 +70,17 @@ function scrollDown() {
 
 /** A code that can be clicked: show a person, a source or a citation, or
  *  insert any other code at the cursor. */
-function codeLink(code) {
+function codeLink(code, text) {
   if (!code) return "";
   const kind = state.codes[code];
-  if (!kind) return el("span", { class: "t-code" }, code);
+  if (!kind) return el("span", { class: text ? null : "t-code" }, text ?? code);
   const action = clickCommand(code, kind);
   return el("span", {
-    class: "code-link", tabindex: "0", role: "button",
-    title: action ? `${kind} · click: ${action}` : `${kind} · click to insert`,
+    class: text ? "code-link text-link" : "code-link", tabindex: "0", role: "button",
+    title: action ? `${code} · ${kind} · click: ${action}` : `${kind} · click to insert`,
     onclick: () => onCode(code),
     onkeydown: (e) => { if (e.key === "Enter") onCode(code); },
-  }, code);
+  }, text ?? code);
 }
 
 function clickCommand(code, kind) {
@@ -696,8 +696,7 @@ function renderPerson(d) {
   card.append(el("h4", {}, "Identifications"));
   card.append(d.identifications.length ? el("ul", {}, d.identifications.map((i) => el("li", {},
     el("div", { class: "row" }, codeLink(i.mention),
-      el("span", {}, i.locator || i.title),
-      el("span", { class: "dim" }, "(", codeLink(i.citation), ", ", codeLink(i.source), ")"),
+      el("span", {}, codeLink(i.citation, i.locator || i.citation), ", ", codeLink(i.source, i.title)),
       badges(i.status, i.confidence)),
     i.justification ? el("div", { class: "because" }, i.justification) : null)))
     : el("div", { class: "empty" }, NONE));

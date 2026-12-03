@@ -1,5 +1,6 @@
 """Semantic layer: running the grammar examples against SQLite, and rule errors."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -121,6 +122,17 @@ def test_show_person(loaded):
     assert "soutenue par E1 (Naissance, primaire, directe" in text
     assert "participants : P1 comme enfant" in text
     assert d.to_data()["result"] == "person"
+
+
+def test_show_identifications_give_locator_and_source_title(loaded):
+    text = plain(render(run(loaded, "show P1")[0]))
+    assert "M1  birth record (example), Civil birth record (example)  [retenue, prouvée]" in text
+    # a citation without locator is shown by its code
+    run(loaded, 'from S1:\n    citation:\n        mentions @m\n'
+                '        evidence Birth primary direct @m as Child\n'
+                'identify @m as P1 proposed possible "test"')
+    text = plain(render(run(loaded, "show P1")[0]))
+    assert re.search(r"\n    M\d+  C\d+, Civil birth record \(example\)  \[proposée, possible\]\n", text)
 
 
 def test_show_citation(loaded):
