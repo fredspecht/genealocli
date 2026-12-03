@@ -8,6 +8,7 @@ Ajout à la version 0.7 : `list questions [of PERSONNE]` liste les questions, to
 
 - Mots-clés en anglais, valeurs libres dans n'importe quelle langue.
 - Dates saisies uniquement au format ISO.
+- Dates affichées par `show` jour en premier (JJ/MM/AAAA, MM/AAAA ou AAAA), qualificatif devant (`about 1850`, `between 05/1850 and 08/1850`), `(julian)` après une date julienne, année républicaine en chiffres romains (`12/01/an II`). Une preuve garde sa date telle qu'écrite (`written`) quand elle en a une.
 - Pas de gestion de transaction : chaque instruction validée est écrite immédiatement dans la base. Une instruction est atomique (écrite en entier ou pas du tout), et un script s'arrête à la première erreur : les instructions précédentes restent appliquées.
 - Pas de commentaires dans le DSL.
 - Le mode interactif est prévu mais reporté.
@@ -273,13 +274,13 @@ Person P1  Frédéric Specht
     M2  baptism record (C2, S2)  retained, probable
   Questions
     Q1  Birth
-      K1  1986-05-31, Strasbourg (L1)  [retained, proved]
+      K1  31/05/1986, Strasbourg (L1)  [retained, proved]
           supported by E1 (primary, C1/S1), E3 (secondary, C2/S2)
     Q2  Name
       K2  Frédéric Specht  [retained, proved]
           supported by E2 (primary, C1/S1), E4 (primary, C2/S2)
     Q3  Baptism
-      K3  1986-10-20, Ittenheim (L2)  [retained, probable]
+      K3  20/10/1986, Ittenheim (L2)  [retained, probable]
           supported by E5 (primary, C2/S2)
 ```
 

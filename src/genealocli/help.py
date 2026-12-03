@@ -372,7 +372,9 @@ TOPICS = (
             "entre parenthèses (grégorien par défaut) ; en républicain, 0002-01-12 "
             "est le 12 vendémiaire an II et le mois 13 désigne les jours "
             "complémentaires. written garde la date telle qu'écrite, dans une preuve "
-            "seulement.",
+            "seulement. show affiche les dates jour en premier : 31/05/1986, 05/1850, "
+            "about 1850, between 05/1850 and 08/1850, 11/02/1700 (julian), "
+            "12/01/an II en républicain.",
        examples=(
            'on 1986-05-31',
            'on 1850-03',
