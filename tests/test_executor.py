@@ -90,6 +90,10 @@ def test_show_person(loaded):
     text = plain(render(d))
     assert text.startswith("Person P1  Frédéric Specht\n") and "replaces K1" in text
     assert "Names" not in text
+    # question titles give the fact type only; status and confidence end the conclusion title
+    assert "\n    Q1  Birth\n" in text and "Birth of" not in text
+    assert "\n      K1  1986-05-31, Strasbourg (L1)  [rejected, " in text
+    assert "supported by E1" in text
     assert d.to_data()["result"] == "person"
 
 
