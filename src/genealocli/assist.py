@@ -19,8 +19,13 @@ from .dsl.syntax import KEYWORDS, DslSyntaxError, parse
 from .help import KEYWORD_DOC, KIND_LABEL, STATEMENT_TOPIC, TOPIC_BY_NAME
 from .results import DslError
 
-_WORD_BEFORE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*$")
-_STMT_LINE = re.compile(r"\s*(?:[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?([A-Za-z]+)")
+_WORD_BEFORE = re.compile(r"@?[A-Za-z][A-Za-z0-9_-]*$|@$")
+_STMT_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?([A-Za-z]+)")
+# `@fred = mention`: a local name defined in the text being typed.
+_NAME_DEF = re.compile(r"(@[A-Za-z][A-Za-z0-9_-]*)\s*=\s*([A-Za-z]+)")
+_KIND_OF_KEYWORD = {"source": "source", "citation": "citation", "place": "place",
+                    "mention": "mention", "evidence": "evidence", "person": "person",
+                    "question": "question", "conclude": "conclusion"}
 _PROBE = "Zq9probe"
 
 # Errors raised at the statement keyword once the statement is over: they do
@@ -48,7 +53,10 @@ _LIST_TAIL = re.compile(r"\b(by|about)\s+[A-Za-z0-9_\-]+(?:\s*,\s*[A-Za-z0-9_\-]
                         re.I)
 _BLOCK_ITEMS = {"source": {"citation", "from"}, "citation": {"mention", "evidence"},
                 "question": {"conclude"}}
-_FROM_LINE = re.compile(r"\s*from\s+([A-Za-z][A-Za-z0-9_-]*)\s*:\s*$", re.I)
+_FROM_LINE = re.compile(r"\s*from\s+(@?[A-Za-z][A-Za-z0-9_-]*)\s*:\s*$", re.I)
+# A creation that opens its own block: `source "Acte":`, `@q = question ...:`.
+_HEAD_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?(source|citation|question)\b.*:\s*$",
+                        re.I)
 
 _MULTI = {"supported": "supported by", "refuted": "refuted by", "derives": "derives from"}
 
@@ -144,8 +152,18 @@ def _codes(conn: Optional[sqlite3.Connection]) -> dict:
     return out
 
 
+def _names(text: str, names: Optional[dict], codes: dict) -> dict:
+    """{name: kind} for the local names of the session and of the text typed."""
+    out = {n: codes.get(c) for n, c in (names or {}).items() if codes.get(c)}
+    for m in _NAME_DEF.finditer(text):
+        kind = _KIND_OF_KEYWORD.get(m.group(2).lower())
+        if kind:
+            out[m.group(1)] = kind
+    return out
+
+
 def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
-             codes: Optional[dict] = None) -> dict:
+             codes: Optional[dict] = None, names: Optional[dict] = None) -> dict:
     """Completions at `pos`: {'start', 'word', 'items': [{'text', 'kind', 'meta'}]}.
 
     Only what the grammar accepts at the cursor is offered: keywords, codes
@@ -162,6 +180,7 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     if _in_string(prefix) or (start > 0 and prefix[-1:].isalnum()):
         return out
     codes = _codes(conn) if codes is None else codes
+    codes = {**codes, **_names(prefix, names, codes)}
     if not _valid_before(prefix):
         return _fallback(out, word, codes)
     low = word.lower()
@@ -207,7 +226,8 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
 
     owner = _block_owner(prefix)
     if owner is not None:
-        allowed = _BLOCK_ITEMS.get(codes.get(owner))
+        kind = owner[2:] if owner.startswith("@:") else codes.get(owner)
+        allowed = _BLOCK_ITEMS.get(kind)
         if allowed is not None:
             keywords = [k for k in keywords if k in allowed]
 
@@ -233,7 +253,10 @@ def _block_owner(prefix: str) -> Optional[str]:
     for line in reversed(lines[:-1]):
         if line.strip() and len(line) - len(line.lstrip()) < indent:
             m = _FROM_LINE.match(line)
-            return m.group(1) if m else None
+            if m:
+                return m.group(1)
+            m = _HEAD_LINE.match(line)
+            return "@:" + m.group(1).lower() if m else None
     return None
 
 

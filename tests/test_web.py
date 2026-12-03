@@ -54,7 +54,7 @@ def test_run_person(console):
 def test_errors_keep_results_before(console):
     res = console.run('S9 = source "A"\nshow S9')
     assert res["results"][0] == {"result": "created", "kind": "source", "code": "S9",
-                                 "line": 1, "generated": False}
+                                 "line": 1, "generated": False, "name": None}
     assert res["error"]["kind"] == "semantic" and res["error"]["line"] == 2
     syntax = console.run("list place")["error"]
     assert syntax["kind"] == "syntax" and syntax["column"] == 6
@@ -82,7 +82,7 @@ def test_complete(console):
     assert res["start"] == 5
     # only what the grammar accepts after `show`: a person code, no keyword
     assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne"}]
-    assert [i["text"] for i in console.complete("show ", 5)["items"]] == ["P1"]
+    assert [i["text"] for i in console.complete("show ", 5)["items"]] == ["P1", "@fred"]
     assert console.complete("help ci", 7)["items"] == []
 
 

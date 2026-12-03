@@ -120,7 +120,7 @@ class Console:
         if text.strip().startswith(".") or is_help_command(text):
             return {"start": pos, "word": "", "items": []}
         with self.lock:
-            return complete(text, pos, self.conn)
+            return complete(text, pos, self.conn, names=self.executor.names)
 
     # ------------------------------------------------------------ history
 

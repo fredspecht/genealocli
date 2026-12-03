@@ -230,9 +230,15 @@ class Show:
 
 @dataclass(frozen=True)
 class FromBlock:
+    """`from CODE:` block, or a creation ending with ':' (`source "T":`).
+
+    In the second form `owner` is None and `head` is the statement that
+    creates the owner of the block (a source, citation or question).
+    """
     line: int
-    owner: str
+    owner: Optional[str]
     items: tuple = ()
+    head: Optional[object] = None
 
 
 @dataclass(frozen=True)
@@ -280,6 +286,9 @@ _ASSIGNABLE = frozenset(
     {"source", "citation", "place", "person", "question", "conclude",
      "mention", "evidence"})
 
+# Statements that may end with ':' to open the block of the object they create.
+_BLOCK_OWNERS = (Source, Citation, Question)
+
 _EVIDENCE_EXPECTED = ("a clause: 'CODE as ROLE', primary, secondary, direct, "
                       "indirect, on, until, at, given, family, nickname, "
                       "occupation, attribute, note")
@@ -297,7 +306,7 @@ _SPLIT_LINES = re.compile(r"\r\n|\r|\n")
 _TOKEN_RE = re.compile(
     r"""
     (?P<WS>[ \t]+)
-  | (?P<WORD>[A-Za-z][A-Za-z0-9_-]*)
+  | (?P<WORD>@?[A-Za-z][A-Za-z0-9_-]*)
   | (?P<NUM>-?[0-9][0-9.\-]*)
   | (?P<STRING>"(?:[^"\\]|\\.)*")
   | (?P<SYM>[=:,()])
@@ -397,7 +406,8 @@ class _Cursor:
         if tok is None:
             return
         if tok.kind == ":":
-            self.p.err("unexpected ':'; only 'from CODE:' opens a block", tok)
+            self.p.err("unexpected ':'; only 'from CODE:' or the creation of a source, "
+                       "citation or question can open a block", tok)
         self.p.err(f"unexpected {_describe(tok)}; expected end of statement", tok)
 
     def one_of(self, options: tuple, what: str) -> str:
@@ -422,7 +432,7 @@ class _Cursor:
         tok = self.peek()
         if tok is None:
             self.fail_end(what)
-        if tok.kind not in ("WORD", "STRING"):
+        if tok.kind not in ("WORD", "STRING") or tok.raw.startswith("@"):
             self.unexpected(what, tok)
         self.i += 1
         return tok.value
@@ -557,8 +567,25 @@ class _Parser:
         if cur.is_word(cur.peek(), "from"):
             self.statement = "from"
             return self._from_block(ln, cur)
+        # A creation that ends with ':' opens the block of the new object.
+        colon = None
+        if len(ln.tokens) > 1 and ln.tokens[-1].kind == ":":
+            colon = ln.tokens[-1]
+            cur.t = ln.tokens[:-1]
         node = self._statement(cur, in_block)
         cur.expect_end()
+        if colon is not None:
+            if not isinstance(node, _BLOCK_OWNERS):
+                self.err("unexpected ':'; only 'from CODE:' or the creation of a source, "
+                         "citation or question can open a block", colon)
+            tok = colon
+            nxt = self.lines[self.pos] if self.pos < len(self.lines) else None
+            if nxt is None or nxt.indent <= ln.indent:
+                self.err(f"expected an indented block after '{self.statement} …:'", tok)
+            head_kw = self.statement
+            items = tuple(self._block())
+            self.statement = head_kw
+            return FromBlock(node.line, None, items, head=node)
         return node
 
     def _from_block(self, ln: _Line, cur: _Cursor) -> FromBlock:

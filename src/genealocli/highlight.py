@@ -44,6 +44,7 @@ class GenealogyDslLexer(RegexLexer):
             (r"\s+", Whitespace),
             (r'"(?:[^"\\\n]|\\.)*"', String),
             (r'"[^\n]*', Error),                               # unterminated string
+            (r"@[A-Za-z][A-Za-z0-9_-]*", Code),                # local names (@fred)
             (_ISO, Date),
             (r"-?\d+(?:\.\d+)?", Number),
             (r"(\()(\s*)((?i:gregorian|julian|republican))(\s*)(\))",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from typing import Optional
 from pathlib import Path
 
 from prompt_toolkit import PromptSession
@@ -29,14 +30,15 @@ class DslCompleter(Completer):
     """Completes what the grammar accepts at the cursor: keywords, codes of
     the expected kind, fact types, roles (see assist.complete)."""
 
-    def __init__(self, conn: sqlite3.Connection) -> None:
+    def __init__(self, conn: sqlite3.Connection, names: Optional[dict] = None) -> None:
         self.conn = conn
+        self.names = names if names is not None else {}
 
     def get_completions(self, document, complete_event):
         text = document.text
         if text.strip().startswith(".") or is_help_command(text):
             return
-        res = complete(text, document.cursor_position, self.conn)
+        res = complete(text, document.cursor_position, self.conn, names=self.names)
         for item in res["items"]:
             yield Completion(item["text"], -len(res["word"]), display=item["text"],
                              display_meta=item["meta"])
@@ -106,7 +108,7 @@ class Repl:
             lexer=PygmentsLexer(GenealogyDslLexer),
             style=self.style,
             history=history,
-            completer=DslCompleter(conn),
+            completer=DslCompleter(conn, self.executor.names),
             complete_while_typing=False,
             bottom_toolbar=self._toolbar,
             multiline=True,

@@ -582,9 +582,8 @@ function renderCreated(list) {
   list.forEach((r, i) => {
     if (i) div.append(", ");
     div.append(el("span", { class: "kind" }, r.kind + " "), codeLink(r.code));
-    if (r.generated) div.append(el("span", { class: "note", title: "code generated" }, "*"));
+    if (r.name) div.append(el("span", { class: "note" }, ` (${r.name})`));
   });
-  if (list.some((r) => r.generated)) div.append(el("span", { class: "note" }, "   * generated code"));
   return div;
 }
 

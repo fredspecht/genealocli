@@ -1,51 +1,44 @@
-L1 = place "Strasbourg" type municipality
-L2 = place "Ittenheim" type municipality
+@strasbourg = place "Strasbourg" type municipality
+@ittenheim = place "Ittenheim" type municipality
 
-S1 = source "Civil birth record (example)" type "civil registration" origin original
-from S1:
-    C1 = citation locator "birth record (example)"
-        text "Frédéric Specht, born 31 May 1986 in Strasbourg"
-    from C1:
-        M1 = mention
-        E1 = evidence Birth primary direct
-            M1 as Child, on 1986-05-31 written "31 May 1986", at "Strasbourg"
-        E2 = evidence Name primary direct
-            M1 as Holder, given "Frédéric", family "Specht"
+source "Civil birth record (example)" type "civil registration" origin original:
+    citation locator "birth record (example)"
+            text "Frédéric Specht, born 31 May 1986 in Strasbourg":
+        @m_birth = mention
+        @e_birth = evidence Birth primary direct
+            @m_birth as Child, on 1986-05-31 written "31 May 1986", at "Strasbourg"
+        @e_name = evidence Name primary direct
+            @m_birth as Holder, given "Frédéric", family "Specht"
 
-S2 = source "Baptism record (example)" type "parish register" origin original
-from S2:
-    C2 = citation locator "baptism record (example)"
-        text "Frédéric Specht, born 31 May 1986 in Strasbourg, baptized 20 October 1986 in Ittenheim"
-    from C2:
-        M2 = mention
-        E3 = evidence Birth secondary direct
-            M2 as Child, on 1986-05-31, at "Strasbourg"
-        E4 = evidence Name primary direct
-            M2 as Holder, given "Frédéric", family "Specht"
-        E5 = evidence Baptism primary direct
-            M2 as "Baptized person", on 1986-10-20, at "Ittenheim"
+source "Baptism record (example)" type "parish register" origin original:
+    citation locator "baptism record (example)"
+            text "Frédéric Specht, born 31 May 1986 in Strasbourg, baptized 20 October 1986 in Ittenheim":
+        @m_baptism = mention
+        @e_birth2 = evidence Birth secondary direct
+            @m_baptism as Child, on 1986-05-31, at "Strasbourg"
+        @e_name2 = evidence Name primary direct
+            @m_baptism as Holder, given "Frédéric", family "Specht"
+        @e_baptism = evidence Baptism primary direct
+            @m_baptism as "Baptized person", on 1986-10-20, at "Ittenheim"
 
-P1 = person from M1 proved "Person created from this mention."
-identify M2 as P1 retained probable
-    "Same name, birth date and place as M1; no document links the two records; a homonym is not excluded."
+@fred = person from @m_birth proved "Person created from this mention."
+identify @m_baptism as @fred retained probable
+    "Same name, birth date and place as the birth record; no document links the two records; a homonym is not excluded."
 
-Q1 = question Birth "Birth of Frédéric Specht" about P1
-from Q1:
-    K1 = conclude retained proved
-        P1 as Child, on 1986-05-31, at L1
-        supported by E1, E3
+question Birth "Birth of Frédéric Specht" about @fred:
+    conclude retained proved
+        @fred as Child, on 1986-05-31, at @strasbourg
+        supported by @e_birth, @e_birth2
         because "The civil record states the birth explicitly; the baptism record confirms it."
 
-Q2 = question Name "Name of Frédéric Specht" about P1
-from Q2:
-    K2 = conclude retained proved
-        P1 as Holder, given "Frédéric", family "Specht"
-        supported by E2, E4
+question Name "Name of Frédéric Specht" about @fred:
+    conclude retained proved
+        @fred as Holder, given "Frédéric", family "Specht"
+        supported by @e_name, @e_name2
         because "Both records give the same name."
 
-Q3 = question Baptism "Baptism of Frédéric Specht" about P1
-from Q3:
-    K3 = conclude retained probable
-        P1 as "Baptized person", on 1986-10-20, at L2
-        supported by E5
-        because "Single record; relies on the probable identification of M2."
+question Baptism "Baptism of Frédéric Specht" about @fred:
+    conclude retained probable
+        @fred as "Baptized person", on 1986-10-20, at @ittenheim
+        supported by @e_baptism
+        because "Single record; relies on the probable identification of the baptism mention."

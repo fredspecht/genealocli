@@ -162,3 +162,29 @@ def test_web_help_and_error_hint(base):
     assert data["kind"] == "topic" and data["example_tokens"] and data["syntax_tokens"]
     err = console.run("citaton of S1", remember=False)["error"]
     assert err["topic"] == "citation" and "Vouliez-vous dire" in err["hint"]
+
+
+def test_completion_of_local_names_and_creation_blocks(base):
+    assert _texts('source "x":\n    ', base) == ["citation", "from"]
+    assert _texts('source "x":\n    citation:\n        ', base) == ["evidence", "mention"]
+    assert _texts('question Birth "x" about P1:\n    ', base) == ["conclude"]
+    # a name defined earlier in the text being typed
+    assert "@z" in _texts("from C1:\n    @z = mention\n    evidence Birth @", base)
+    # names of the session, offered where their kind is expected
+    names = {"@fred": "P1", "@m": "M1"}
+    texts = [i["text"] for i in complete("show @", 6, base, names=names)["items"]]
+    assert texts == ["@fred"]
+
+
+def test_signature_with_a_local_name():
+    sig = signature('@acte = source "a"', 18)
+    assert sig["topic"] == "source" and sig["signature"].startswith("[@nom =]")
+
+
+def test_web_shows_the_given_code_and_name():
+    console = Console(connect(":memory:"), ":memory:")
+    res = console.run('@acte = source "A":\n    citation locator "p. 1"\n')
+    assert [(r["kind"], r["code"], r["name"]) for r in res["results"]] == [
+        ("source", "S1", "@acte"), ("citation", "C1", None)]
+    items = console.complete("from @", 6)["items"]
+    assert [i["text"] for i in items] == ["@acte"]
