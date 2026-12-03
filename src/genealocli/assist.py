@@ -37,6 +37,7 @@ _END_RULES = ("evidence needs at least one", "conclude needs a 'supported by'",
 _EXPECTED_KINDS = (
     ("source, citation or question", ("source", "citation", "question")),
     ("conclusion or mention", ("conclusion", "mention")),
+    ("citation, source or person", ("citation", "source", "person")),
     ("person code", ("person",)), ("source code", ("source",)),
     ("mention code", ("mention",)), ("evidence code", ("evidence",)),
     ("question code", ("question",)), ("place code", ("place",)),
