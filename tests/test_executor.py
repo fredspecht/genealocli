@@ -7,7 +7,7 @@ import pytest
 from genealocli.database import connect
 from genealocli.executor import DslError, Executor
 from genealocli.render import plain, render
-from genealocli.results import Created, Dossier, Table
+from genealocli.results import CitationSheet, Created, Dossier, Table
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -120,6 +120,25 @@ def test_show_person(loaded):
     assert "\n      K1  31/05/1986, Strasbourg (L1)  [rejected, " in text
     assert "supported by E1" in text
     assert d.to_data()["result"] == "person"
+
+
+def test_show_citation(loaded):
+    run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
+    (c,) = run(loaded, "show C1")
+    assert isinstance(c, CitationSheet) and c.source["code"] == "S1"
+    assert [m["code"] for m in c.mentions] == ["M1"]
+    assert c.mentions[0]["name"] == "Frédéric Specht"
+    assert c.mentions[0]["identifications"][0]["person"] == "P1"
+    e1 = c.evidences[0]
+    assert e1["code"] == "E1" and e1["date"] == "31/05/1986" and e1["written"] == "31 May 1986"
+    assert e1["roles"] == [{"mention": "M1", "role": "Child"}]
+    assert [k["code"] for k in e1["conclusions"]][:1] == ["K1"]
+    text = plain(render(c))
+    assert text.startswith("Citation C1  ")
+    assert "M1  Frédéric Specht  identified as P1 [retained, proved]" in text
+    assert '31/05/1986 ("31 May 1986"), Strasbourg  (primary, direct)' in text
+    assert "supports K1 (Q1 Birth)" in text
+    assert c.to_data()["result"] == "citation"
 
 
 def test_generated_codes_continue_numbering(loaded):

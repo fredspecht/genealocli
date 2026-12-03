@@ -6,7 +6,7 @@ import sqlite3
 from typing import Optional
 
 from .dates import format_stored
-from .results import Dossier, Table
+from .results import CitationSheet, Dossier, Table
 
 
 # Questions linked to a person (shared by `list questions of P` and `show P`):
@@ -219,3 +219,58 @@ def person_dossier(conn: sqlite3.Connection, person_id: int, code: str, line: in
             "conclusions": _conclusions_for(conn, r["id_question"]),
         })
     return dossier
+
+
+# ---------------------------------------------------------------------------
+# show CITATION
+# ---------------------------------------------------------------------------
+
+def citation_sheet(conn: sqlite3.Connection, citation_id: int, code: str,
+                   line: int = 0) -> CitationSheet:
+    r = conn.execute(
+        "SELECT c.locator, c.transcription, s.code, s.title FROM citation c"
+        " JOIN source s USING (id_source) WHERE c.id_citation = ?", (citation_id,)).fetchone()
+    sheet = CitationSheet(code, {"code": r[2], "title": r[3]}, r[0], r[1], line=line)
+
+    for m in conn.execute("SELECT id_mention, code FROM mention WHERE id_citation = ?"
+                          " ORDER BY id_mention", (citation_id,)).fetchall():
+        name = conn.execute(
+            "SELECT given_name, family_name FROM v_mention_name WHERE id_mention = ?"
+            " ORDER BY id_evidence LIMIT 1", (m[0],)).fetchone()
+        sheet.mentions.append({
+            "code": m[1],
+            "name": " ".join(x for x in (name or ()) if x) or None,
+            "identifications": [dict(i) for i in conn.execute(
+                "SELECT p.code AS person, i.status, i.confidence FROM identification i"
+                " JOIN person p USING (id_person) WHERE i.id_mention = ?"
+                " ORDER BY i.status = 'retained' DESC, p.id_person", (m[0],))],
+        })
+
+    for e in conn.execute(
+            "SELECT e.id_evidence, e.code, ft.label AS fact_type, e.information_quality,"
+            " e.evidence_kind, e.place_text, e.description FROM evidence e"
+            " JOIN fact_type ft USING (id_fact_type) WHERE e.id_citation = ?"
+            " ORDER BY e.id_evidence", (citation_id,)).fetchall():
+        eid = e["id_evidence"]
+        dates = _dates(conn, "id_evidence", eid)
+        start, end = dates.get("start", {}), dates.get("end", {})
+        sheet.evidences.append({
+            "code": e["code"], "fact_type": e["fact_type"],
+            "quality": e["information_quality"], "kind": e["evidence_kind"],
+            "date": start.get("text"), "written": start.get("written"),
+            "end": end.get("text"),
+            "place": e["place_text"], "note": e["description"],
+            "attributes": _attributes(conn, "evidence", eid),
+            "roles": [{"mention": x[0], "role": x[1]} for x in conn.execute(
+                "SELECT m.code, ro.label FROM involvement i JOIN mention m USING (id_mention)"
+                " JOIN role ro USING (id_role) WHERE i.id_evidence = ? ORDER BY m.id_mention",
+                (eid,))],
+            "conclusions": [dict(k) for k in conn.execute(
+                "SELECT k.code, ce.stance, q.code AS question, ft.label AS fact_type,"
+                " k.status, k.confidence FROM conclusion_evidence ce"
+                " JOIN conclusion k USING (id_conclusion)"
+                " JOIN question q ON q.id_question = k.id_question"
+                " JOIN fact_type ft ON ft.id_fact_type = q.id_fact_type"
+                " WHERE ce.id_evidence = ? ORDER BY ce.stance DESC, k.id_conclusion", (eid,))],
+        })
+    return sheet

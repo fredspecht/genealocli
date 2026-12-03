@@ -515,9 +515,11 @@ class Executor:
         found = resolve(self.conn, n.code)
         if found is None:
             self._error(f"unknown code {n.code}", n.line)
+        if found[0] == "citation":
+            return queries.citation_sheet(self.conn, found[1], n.code, n.line)
         if found[0] != "person":
             self._error(f"show is not yet supported for a {CODED_TABLES[found[0]][1]} "
-                        "(only persons for now)", n.line)
+                        "(only persons and citations for now)", n.line)
         return queries.person_dossier(self.conn, found[1], n.code, n.line)
 
 

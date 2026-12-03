@@ -127,10 +127,17 @@ Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`
 12. **Exécution et erreurs.** Il n'y a ni transaction visible, ni retour en arrière à la demande. Chaque instruction est validée (syntaxe, codes, règles de gestion) puis écrite immédiatement dans la base. Une instruction est atomique : en interne, elle s'exécute dans une transaction courte, ce qui permet de vérifier la règle « au moins une preuve soutient chaque conclusion », puisque `conclude` écrit la conclusion et ses liens `supported by` ensemble. Un bloc `from` n'écrit rien en lui-même : chacun de ses éléments est une instruction. À la première erreur, signalée avec son numéro de ligne, le script s'arrête : les instructions déjà appliquées restent en place et l'instruction fautive n'écrit rien.
 13. **Requêtes.** Elles sont en lecture seule et peuvent figurer dans un script : elles voient l'état courant de la base, donc toutes les instructions déjà exécutées. Le résultat est structuré (lignes, ou arbre pour `show`) : la CLI l'affiche en texte, et l'IHM pourra le recevoir en JSON. Les lignes sont dans l'ordre de création.
 14. **`list`.** `list sources` et `list places` donnent tous les objets du type. `list citations` donne toutes les citations, et `list citations of S1` celles d'une source : le code doit être celui d'une source. Colonnes : sources : `code`, `title`, `type`, `origin` ; lieux : `code`, `label`, `type`, lieu parent ; citations : `code`, source, `locator`, `text`. `list questions` donne toutes les questions, et `list questions of P1` celles liées à une personne (le code doit être celui d'une personne) : les questions qui la concernent (`about`) et celles dont une conclusion la fait participer, soit la même définition que la section Questions de `show`. Colonnes des questions : `code`, `type` (type de fait), `label`, `conclusions` (nombre), `retained` (conclusion retenue, vide sinon). `list evidences` donne toutes les preuves ; `list evidences of C1`, `of S1` ou `of P1` les limite à une citation, à une source ou à une personne (le code doit être l'un de ces trois). Les preuves d'une personne sont celles où figure une mention identifiée à cette personne, sauf identification écartée (`rejected`) ; une colonne `as` donne alors son rôle. Colonnes des preuves : `code`, `type` (type de fait), `quality`, `kind`, `date` (JJ/MM/AAAA, `until` pour la date de fin), `place` (tel qu'écrit), `citation`.
-15. **`show P1`.** Dossier complet d'une personne. Dans cette première version, `show` n'accepte que le code d'une personne ; les autres types répondent par une erreur « not yet supported ». Le dossier a pour titre le code de la personne suivi de son nom retenu (à défaut, le premier nom conclu). Il n'a pas de section propre aux noms : les noms apparaissent avec les autres questions, sous les questions de type `Name`. Il contient, dans cet ordre :
+15. **`show`.** Fiche d'un objet. `show` accepte le code d'une personne ou d'une citation ; les autres types répondent par une erreur « not yet supported ». Les dates sont affichées jour en premier.
+
+    **`show P1`** : dossier complet d'une personne. Le dossier a pour titre le code de la personne suivi de son nom retenu (à défaut, le premier nom conclu). Il n'a pas de section propre aux noms : les noms apparaissent avec les autres questions, sous les questions de type `Name`. Il contient, dans cet ordre :
     - les identifications : les mentions rattachées à la personne, avec leur citation, leur source, le statut, la confiance et la justification ;
     - les questions qui concernent la personne ou dont une conclusion la fait participer, chacune avec toutes ses conclusions (statut, confiance, dates, lieu, justification, liens `replaces` et `derives from`) ;
     - pour chaque conclusion, les preuves qui la soutiennent ou la réfutent (type, qualité, type de preuve, date et lieu tels qu'écrits), avec leur citation et leur source.
+
+    **`show C1`** : fiche d'une citation. Elle a pour titre le code de la citation suivi de sa référence (`locator`), et contient, dans cet ordre :
+    - la source (code et titre) et le texte de la citation ;
+    - les mentions de la citation, avec le nom tel qu'écrit (preuve `Name` dont la mention est `Holder`) et les personnes auxquelles elles sont identifiées (statut, confiance), ou « not identified » ;
+    - les preuves extraites de la citation : type, date (jour en premier, suivie de la forme `written` entre guillemets), lieu tel qu'écrit, attributs, qualité et type de preuve, rôles des mentions, note, puis les conclusions qu'elles soutiennent (`supports`) ou réfutent (`refutes`), avec leur question, leur statut et leur confiance.
 
 ## Analyseur syntaxique (Python)
 
@@ -264,6 +271,7 @@ list citations of S1
 list questions of P1
 list evidences of P1
 show P1
+show C1
 ```
 
 Aperçu de ce que `show P1` afficherait dans la CLI (format indicatif) :
@@ -285,7 +293,24 @@ Person P1  Frédéric Specht
           supported by E5 (primary, C2/S2)
 ```
 
+Aperçu de ce que `show C1` afficherait dans la CLI (format indicatif) :
+
+```
+Citation C1  birth record (example)
+  Source S1  Civil birth record (example)
+  Text  “Frédéric Specht, born 31 May 1986 in Strasbourg”
+  Mentions
+    M1  Frédéric Specht  identified as P1 [retained, proved]
+  Evidences
+    E1  Birth  31/05/1986 ("31 May 1986"), Strasbourg  (primary, direct)
+        roles: M1 as Child
+        supports K1 (Q1 Birth)  [retained, proved]
+    E2  Name  Frédéric Specht  (primary, direct)
+        roles: M1 as Holder
+        supports K2 (Q2 Name)  [retained, proved]
+```
+
 ## Points ouverts
 
 - **Mise à jour et suppression.** Requises par le projet, pas encore conçues. Pistes : `update CODE` avec les mêmes clauses qu'à la création ; `delete CODE` refusé tant que d'autres objets en dépendent, avec la liste de ces objets.
-- **Autres requêtes.** Par exemple les preuves d'une citation, les conclusions d'une question, `show` pour les autres types d'objets, des filtres `where`.
+- **Autres requêtes.** Par exemple les preuves d'une citation, les conclusions d'une question, `show` pour les autres types d'objets (sources, lieux, questions), des filtres `where`.

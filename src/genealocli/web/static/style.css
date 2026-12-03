@@ -245,6 +245,10 @@ tr:hover td { background: var(--bg-soft); }
 .because::after { content: "”"; }
 
 .question { margin: .35rem 0 .6rem; }
+.transcription { margin: .4rem 0 0; font-style: italic; }
+.transcription::before { content: "“"; }
+.transcription::after { content: "”"; }
+.evidence-item .label { font-weight: 600; }
 .question > .row .label { font-weight: 600; }
 .tag { color: var(--t-label); }
 .conclusion {

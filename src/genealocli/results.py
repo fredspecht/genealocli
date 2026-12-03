@@ -61,6 +61,23 @@ class Dossier:
         return {"result": "person", **data}
 
 
+@dataclass
+class CitationSheet:
+    """Tree returned by `show C1`: a citation, its mentions and its evidences."""
+    code: str
+    source: dict = field(default_factory=dict)      # code, title
+    locator: Optional[str] = None
+    text: Optional[str] = None
+    mentions: list = field(default_factory=list)
+    evidences: list = field(default_factory=list)
+    line: int = 0
+
+    def to_data(self) -> dict:
+        data = asdict(self)
+        data.pop("line")
+        return {"result": "citation", **data}
+
+
 class DslError(Exception):
     """Semantic error (unknown code, rule of the model...) with its line."""
 
