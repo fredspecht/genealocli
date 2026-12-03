@@ -9,6 +9,7 @@ from __future__ import annotations
 import unicodedata
 
 from .help import HelpResult
+from .fr import fr
 from .results import Changed, CitationSheet, Created, Dossier, SourceSheet, Table
 
 MAX_CELL = 60
@@ -125,17 +126,28 @@ def _table(t: Table) -> list:
 
 
 def _level(status, confidence) -> list:
-    return [("class:dim", "["), ("class:status", status), ("class:dim", ", "),
-            ("class:confidence", confidence), ("class:dim", "]")]
+    return [("class:dim", "["), ("class:status", fr(status)), ("class:dim", ", "),
+            ("class:confidence", fr(confidence)), ("class:dim", "]")]
+
+
+# The output of `show` is in French; the DSL keywords stay in English.
+NONE_FR = "(aucune)"
+_STANCE_FR = {"supports": "soutenue par", "refutes": "réfutée par"}
+_STANCE_FROM_EVIDENCE_FR = {"supports": "soutient", "refutes": "réfute"}
+_LINK_FR = {"replaces": "remplace", "derives_from": "découle de"}
+
+
+def _period(start, end) -> str:
+    return f"{start} jusqu'à {end}" if start and end else (start or "")
 
 
 def _dossier(d: Dossier) -> list:
-    out = [("class:title", "Person "), ("class:code", d.code)]
-    out += [("", f"  {d.name}\n")] if d.name else [("class:dim", "  (no concluded name)\n")]
+    out = [("class:title", "Personne "), ("class:code", d.code)]
+    out += [("", f"  {d.name}\n")] if d.name else [("class:dim", "  (aucun nom conclu)\n")]
 
     out.append(("class:header", "  Identifications\n"))
     if not d.identifications:
-        out.append(("class:dim", "    (none)\n"))
+        out.append(("class:dim", f"    {NONE_FR}\n"))
     for i in d.identifications:
         label = i["locator"] or i["title"]
         out += [("", "    "), ("class:code", i["mention"]),
@@ -146,14 +158,14 @@ def _dossier(d: Dossier) -> list:
 
     out.append(("class:header", "  Questions\n"))
     if not d.questions:
-        out.append(("class:dim", "    (none)\n"))
+        out.append(("class:dim", f"    {NONE_FR}\n"))
     for q in d.questions:
-        out += [("", "    "), ("class:code", q["code"]), ("", f"  {q['fact_type']}\n")]
+        out += [("", "    "), ("class:code", q["code"]), ("", f"  {fr(q['fact_type'])}\n")]
         for k in q["conclusions"]:
             out += [("", "      "), ("class:code", k["code"])]
             facts = []
             if k["start"]:
-                facts.append(k["start"] + (f" until {k['end']}" if k["end"] else ""))
+                facts.append(_period(k["start"], k["end"]))
             if k["place"]:
                 facts.append(f"{k['place']['label']} ({k['place']['code']})")
             if k["attributes"]:
@@ -162,19 +174,19 @@ def _dossier(d: Dossier) -> list:
                 out.append(("", "  " + ", ".join(facts)))
             out += [("", "  ")] + _level(k["status"], k["confidence"]) + [("", "\n")]
             if k["participants"]:
-                parts = ", ".join(f"{p['person']} as {p['role']}" for p in k["participants"])
-                out.append(("class:dim", f"          participants: {parts}\n"))
+                parts = ", ".join(f"{p['person']} comme {fr(p['role'])}"
+                                  for p in k["participants"])
+                out.append(("class:dim", f"          participants : {parts}\n"))
             for stance in ("supports", "refutes"):
                 evs = [e for e in k["evidence"] if e["stance"] == stance]
                 if not evs:
                     continue
-                label = "supported by" if stance == "supports" else "refuted by"
-                out.append(("", f"          {label} "))
+                out.append(("", f"          {_STANCE_FR[stance]} "))
                 for j, e in enumerate(evs):
                     if j:
                         out.append(("", ", "))
                     out += [("class:code", e["code"]),
-                            ("", f" ({e['fact_type']}, {e['quality']}, {e['kind']}, "
+                            ("", f" ({fr(e['fact_type'])}, {fr(e['quality'])}, {fr(e['kind'])}, "
                                  f"{e['citation']}/{e['source']}")]
                     if e["date"]:
                         out.append(("", f", {e['date']}"))
@@ -183,21 +195,21 @@ def _dossier(d: Dossier) -> list:
                     out.append(("", ")"))
                 out.append(("", "\n"))
             for link in k["links"]:
-                verb = "replaces" if link["type"] == "replaces" else "derives from"
-                reason = f": {link['reason']}" if link["reason"] else ""
+                verb = _LINK_FR.get(link["type"], link["type"])
+                reason = f" : {link['reason']}" if link["reason"] else ""
                 out.append(("class:dim", f"          {verb} {link['target']}{reason}\n"))
+            if k["note"]:
+                out.append(("class:dim", f"          note : {k['note']}\n"))
             if k["because"]:
-                out.append(("class:dim", f"          because: {k['because']}\n"))
+                out.append(("class:dim", f"          justification : {k['because']}\n"))
     return out
 
 
 def _evidence_date(e: dict) -> str:
     """Date of an evidence in a citation sheet: day first, then as written."""
-    text = e["date"] or ""
-    if e["end"]:
-        text = f"{text} until {e['end']}".strip()
+    text = _period(e["date"], e["end"])
     if e["written"]:
-        text = f'{text} ("{e["written"]}")' if text else f'"{e["written"]}"'
+        text = f'{text} (\u00ab {e["written"]} \u00bb)' if text else f'\u00ab {e["written"]} \u00bb'
     return text
 
 
@@ -207,45 +219,45 @@ def _citation(c: CitationSheet) -> list:
     out += [("class:header", "  Source "), ("class:code", c.source["code"]),
             ("", f"  {c.source['title']}\n")]
     if c.text:
-        out += [("class:header", "  Text "), ("", f" \u201c{c.text}\u201d\n")]
+        out += [("class:header", "  Texte "), ("", f" \u00ab {c.text} \u00bb\n")]
 
     out.append(("class:header", "  Mentions\n"))
     if not c.mentions:
-        out.append(("class:dim", "    (none)\n"))
+        out.append(("class:dim", f"    {NONE_FR}\n"))
     for m in c.mentions:
         out += [("", "    "), ("class:code", m["code"])]
-        out += [("", f"  {m['name']}")] if m["name"] else [("class:dim", "  (no name)")]
+        out += [("", f"  {m['name']}")] if m["name"] else [("class:dim", "  (sans nom)")]
         if not m["identifications"]:
-            out.append(("class:dim", "  not identified"))
+            out.append(("class:dim", "  non identifiée"))
         for j, i in enumerate(m["identifications"]):
-            out.append(("", ", " if j else "  identified as "))
+            out.append(("", ", " if j else "  identifiée à "))
             out += [("class:code", i["person"]), ("", " ")] + _level(i["status"], i["confidence"])
         out.append(("", "\n"))
 
-    out.append(("class:header", "  Evidences\n"))
+    out.append(("class:header", "  Preuves\n"))
     if not c.evidences:
-        out.append(("class:dim", "    (none)\n"))
+        out.append(("class:dim", f"    {NONE_FR}\n"))
     for e in c.evidences:
         facts = [x for x in (_evidence_date(e), e["place"]) if x]
         if e["attributes"]:
             facts.append(" ".join(a["value"] for a in e["attributes"]))
-        out += [("", "    "), ("class:code", e["code"]), ("", f"  {e['fact_type']}")]
+        out += [("", "    "), ("class:code", e["code"]), ("", f"  {fr(e['fact_type'])}")]
         if facts:
             out.append(("", "  " + ", ".join(facts)))
-        out.append(("class:dim", f"  ({e['quality']}, {e['kind']})\n"))
+        out.append(("class:dim", f"  ({fr(e['quality'])}, {fr(e['kind'])})\n"))
         if e["roles"]:
-            out.append(("class:dim", "        roles: "))
+            out.append(("class:dim", "        rôles : "))
             for j, r in enumerate(e["roles"]):
                 if j:
                     out.append(("class:dim", ", "))
-                out += [("class:code", r["mention"]), ("class:dim", f" as {r['role']}")]
+                out += [("class:code", r["mention"]), ("class:dim", f" comme {fr(r['role'])}")]
             out.append(("", "\n"))
         for k in e["conclusions"]:
-            out += [("", f"        {k['stance']} "), ("class:code", k["code"]),
-                    ("", " ("), ("class:code", k["question"]), ("", f" {k['fact_type']})  ")]
+            out += [("", f"        {_STANCE_FROM_EVIDENCE_FR[k['stance']]} "), ("class:code", k["code"]),
+                    ("", " ("), ("class:code", k["question"]), ("", f" {fr(k['fact_type'])})  ")]
             out += _level(k["status"], k["confidence"]) + [("", "\n")]
         if e["note"]:
-            out.append(("class:dim", f"        note: {e['note']}\n"))
+            out.append(("class:dim", f"        note : {e['note']}\n"))
     return out
 
 
@@ -257,35 +269,35 @@ def _excerpt(text: str) -> str:
 
 
 def _count(n: int, word: str) -> str:
-    return f"{n} {word}" + ("s" if n != 1 else "")
+    return f"{n} {word}" + ("s" if n > 1 else "")
 
 
 def _source(s: SourceSheet) -> list:
     out = [("class:title", "Source "), ("class:code", s.code), ("", f"  {s.title}\n")]
-    details = [f"{k} {v}" for k, v in (("type", s.source_type), ("origin", s.origin),
-                                       ("reference", s.reference), ("url", s.url)) if v]
+    details = [f"{k} {v}" for k, v in (("type", s.source_type), ("origine", fr(s.origin)),
+                                       ("référence", s.reference), ("url", s.url)) if v]
     if details:
         out.append(("class:dim", "  " + " \u00b7 ".join(details) + "\n"))
 
     out.append(("class:header", "  Citations\n"))
     if not s.citations:
-        out.append(("class:dim", "    (none)\n"))
+        out.append(("class:dim", f"    {NONE_FR}\n"))
     for c in s.citations:
         out += [("", "    "), ("class:code", c["code"])]
         if c["locator"]:
             out.append(("", f"  {c['locator']}"))
         out.append(("class:dim", f"  ({_count(c['mentions'], 'mention')}, "
-                                 f"{_count(c['evidences'], 'evidence')})\n"))
+                                 f"{_count(c['evidences'], 'preuve')})\n"))
         if c["text"]:
-            out.append(("class:dim", f"        \u201c{_excerpt(c['text'])}\u201d\n"))
+            out.append(("class:dim", f"        \u00ab {_excerpt(c['text'])} \u00bb\n"))
 
-    out.append(("class:header", "  Persons\n"))
+    out.append(("class:header", "  Personnes\n"))
     if not s.persons:
-        out.append(("class:dim", "    (none)\n"))
+        out.append(("class:dim", f"    {NONE_FR}\n"))
     for p in s.persons:
         out += [("", "    "), ("class:code", p["code"])]
-        out += [("", f"  {p['name']}")] if p["name"] else [("class:dim", "  (no concluded name)")]
-        out.append(("class:dim", "  via "))
+        out += [("", f"  {p['name']}")] if p["name"] else [("class:dim", "  (aucun nom conclu)")]
+        out.append(("class:dim", "  par "))
         for j, v in enumerate(p["via"]):
             if j:
                 out.append(("class:dim", ", "))

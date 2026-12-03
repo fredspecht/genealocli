@@ -214,9 +214,15 @@ def _dmy(year, month, day, calendar: str) -> str:
     return text
 
 
-def format_stored(year, month, day, qualifier, calendar_label, jd_max=None) -> str:
+_QUALIFIERS_FR = {"about": "vers", "before": "avant", "after": "après"}
+
+
+def format_stored(year, month, day, qualifier, calendar_label, jd_max=None,
+                  lang: str = "en") -> str:
     """Readable form of a stored date, day first: '31/05/1986', 'about 1850',
     'between 05/1850 and 08/1850', '11/02/1700 (julian)', '12/01/an II'.
+    With lang="fr" (used by `show`): 'vers 1850', 'entre 05/1850 et 08/1850',
+    '11/02/1700 (julien)'.
 
     For 'between', the end date comes from jd_max, given with the same
     precision as the start date."""
@@ -227,9 +233,10 @@ def format_stored(year, month, day, qualifier, calendar_label, jd_max=None) -> s
         y2, m2, d2 = jdn_to_calendar(jd_max, calendar)
         end = _dmy(y2, m2 if month is not None else None,
                    d2 if day is not None else None, calendar)
-        text = f"between {text} and {end}"
+        text = f"entre {text} et {end}" if lang == "fr" else f"between {text} and {end}"
     elif qualifier and qualifier != "exact":
-        text = f"{qualifier} {text}"
+        word = _QUALIFIERS_FR.get(qualifier, qualifier) if lang == "fr" else qualifier
+        text = f"{word} {text}"
     if calendar == "julian":
-        text += " (julian)"
+        text += " (julien)" if lang == "fr" else " (julian)"
     return text

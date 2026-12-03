@@ -30,6 +30,7 @@ from typing import Optional
 from pygments.token import Comment, Error, Keyword, Literal, Name, Number, Operator, Punctuation, String
 
 from .. import __version__
+from ..fr import LABELS
 from ..assist import complete, hint_topic, signature
 from ..database import CODED_TABLES
 from ..dsl.syntax import KEYWORDS
@@ -114,7 +115,7 @@ class Console:
     def meta(self) -> dict:
         with self.lock:
             return {"version": __version__, "db": self.db_label, "codes": self.codes(),
-                    "keywords": sorted(KEYWORDS)}
+                    "keywords": sorted(KEYWORDS), "labels": LABELS}
 
     def complete(self, text: str, pos: int) -> dict:
         if text.strip().startswith(".") or is_help_command(text):

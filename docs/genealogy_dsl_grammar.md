@@ -8,7 +8,7 @@ Ajouts à la version 0.7 : `list questions [of PERSONNE]` liste les questions, t
 
 - Mots-clés en anglais, valeurs libres dans n'importe quelle langue.
 - Dates saisies uniquement au format ISO.
-- Dates affichées par `show` jour en premier (JJ/MM/AAAA, MM/AAAA ou AAAA), qualificatif devant (`about 1850`, `between 05/1850 and 08/1850`), `(julian)` après une date julienne, année républicaine en chiffres romains (`12/01/an II`). Une preuve garde sa date telle qu'écrite (`written`) quand elle en a une.
+- Sortie de `show` en français (titres, libellés, statuts, confiance, qualité, types de fait et rôles de base ; un type de fait ou un rôle ajouté par l'utilisateur reste tel que saisi). Dates jour en premier (JJ/MM/AAAA, MM/AAAA ou AAAA), qualificatif en français devant (`vers 1850`, `avant 03/1900`, `entre 05/1850 et 08/1850`), `(julien)` après une date julienne, année républicaine en chiffres romains (`12/01/an II`). Une preuve garde sa date telle qu'écrite (`written`) quand elle en a une. Les commandes `list` gardent les valeurs telles que saisies.
 - Pas de gestion de transaction : chaque instruction validée est écrite immédiatement dans la base. Une instruction est atomique (écrite en entier ou pas du tout), et un script s'arrête à la première erreur : les instructions précédentes restent appliquées.
 - Pas de commentaires dans le DSL.
 - Le mode interactif est prévu mais reporté.
@@ -127,7 +127,7 @@ Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`
 12. **Exécution et erreurs.** Il n'y a ni transaction visible, ni retour en arrière à la demande. Chaque instruction est validée (syntaxe, codes, règles de gestion) puis écrite immédiatement dans la base. Une instruction est atomique : en interne, elle s'exécute dans une transaction courte, ce qui permet de vérifier la règle « au moins une preuve soutient chaque conclusion », puisque `conclude` écrit la conclusion et ses liens `supported by` ensemble. Un bloc `from` n'écrit rien en lui-même : chacun de ses éléments est une instruction. À la première erreur, signalée avec son numéro de ligne, le script s'arrête : les instructions déjà appliquées restent en place et l'instruction fautive n'écrit rien.
 13. **Requêtes.** Elles sont en lecture seule et peuvent figurer dans un script : elles voient l'état courant de la base, donc toutes les instructions déjà exécutées. Le résultat est structuré (lignes, ou arbre pour `show`) : la CLI l'affiche en texte, et l'IHM pourra le recevoir en JSON. Les lignes sont dans l'ordre de création.
 14. **`list`.** `list sources` et `list places` donnent tous les objets du type. `list citations` donne toutes les citations, et `list citations of S1` celles d'une source : le code doit être celui d'une source. Colonnes : sources : `code`, `title`, `type`, `origin` ; lieux : `code`, `label`, `type`, lieu parent ; citations : `code`, source, `locator`, `text`. `list questions` donne toutes les questions, et `list questions of P1` celles liées à une personne (le code doit être celui d'une personne) : les questions qui la concernent (`about`) et celles dont une conclusion la fait participer, soit la même définition que la section Questions de `show`. Colonnes des questions : `code`, `type` (type de fait), `label`, `conclusions` (nombre), `retained` (conclusion retenue, vide sinon). `list evidences` donne toutes les preuves ; `list evidences of C1`, `of S1` ou `of P1` les limite à une citation, à une source ou à une personne (le code doit être l'un de ces trois). Les preuves d'une personne sont celles où figure une mention identifiée à cette personne, sauf identification écartée (`rejected`) ; une colonne `as` donne alors son rôle. Colonnes des preuves : `code`, `type` (type de fait), `quality`, `kind`, `date` (JJ/MM/AAAA, `until` pour la date de fin), `place` (tel qu'écrit), `citation`.
-15. **`show`.** Fiche d'un objet. `show` accepte le code d'une personne, d'une source ou d'une citation ; les autres types répondent par une erreur « not yet supported ». Les dates sont affichées jour en premier.
+15. **`show`.** Fiche d'un objet. `show` accepte le code d'une personne, d'une source ou d'une citation ; les autres types répondent par une erreur « not yet supported ». La fiche est en français, avec les correspondances suivantes pour les valeurs saisies en anglais : statuts `retained`/`proposed`/`rejected` → retenue, proposée, écartée ; confiance `proved`/`probable`/`possible`/`improbable` → prouvée, probable, possible, improbable ; qualité `primary`/`secondary`/`undetermined` → primaire, secondaire, indéterminée ; type de preuve `direct`/`indirect` → directe, indirecte ; origine `original`/`derivative`/`authored` → originale, dérivée, rédigée ; liens `replaces`/`derives from` → remplace, découle de ; types de fait et rôles de base traduits (Birth → Naissance, Child → enfant…). Les dates sont affichées jour en premier, avec les qualificatifs en français (vers, avant, après, entre … et …).
 
     **`show P1`** : dossier complet d'une personne. Le dossier a pour titre le code de la personne suivi de son nom retenu (à défaut, le premier nom conclu). Il n'a pas de section propre aux noms : les noms apparaissent avec les autres questions, sous les questions de type `Name`. Il contient, dans cet ordre :
     - les identifications : les mentions rattachées à la personne, avec leur citation, leur source, le statut, la confiance et la justification ;
@@ -279,52 +279,60 @@ show S1
 show C1
 ```
 
-Aperçu de ce que `show P1` afficherait dans la CLI (format indicatif) :
+Aperçu de ce que `show P1` affiche dans la CLI (exemple A) :
 
 ```
-Person P1  Frédéric Specht
+Personne P1  Frédéric Specht
   Identifications
-    M1  civil record (C1, S1)    retained, proved
-    M2  baptism record (C2, S2)  retained, probable
+    M1  birth record (example) (C1, S1)  [retenue, prouvée]
+        Person created from this mention.
+    M2  baptism record (example) (C2, S2)  [retenue, probable]
+        Same name, birth date and place as the birth record; no document links the two records; a homonym is not excluded.
   Questions
-    Q1  Birth
-      K1  31/05/1986, Strasbourg (L1)  [retained, proved]
-          supported by E1 (primary, C1/S1), E3 (secondary, C2/S2)
-    Q2  Name
-      K2  Frédéric Specht  [retained, proved]
-          supported by E2 (primary, C1/S1), E4 (primary, C2/S2)
-    Q3  Baptism
-      K3  20/10/1986, Ittenheim (L2)  [retained, probable]
-          supported by E5 (primary, C2/S2)
+    Q1  Naissance
+      K1  31/05/1986, Strasbourg (L1)  [retenue, prouvée]
+          participants : P1 comme enfant
+          soutenue par E1 (Naissance, primaire, directe, C1/S1, 31 May 1986, Strasbourg), E3 (Naissance, secondaire, directe, C2/S2, 31/05/1986, Strasbourg)
+          justification : The civil record states the birth explicitly; the baptism record confirms it.
+    Q2  Nom
+      K2  Frédéric Specht  [retenue, prouvée]
+          participants : P1 comme titulaire
+          soutenue par E2 (Nom, primaire, directe, C1/S1), E4 (Nom, primaire, directe, C2/S2)
+          justification : Both records give the same name.
+    Q3  Baptême
+      K3  20/10/1986, Ittenheim (L2)  [retenue, probable]
+          participants : P1 comme baptisé
+          soutenue par E5 (Baptême, primaire, directe, C2/S2, 20/10/1986, Ittenheim)
+          justification : Single record; relies on the probable identification of the baptism mention.
 ```
 
-Aperçu de ce que `show S1` afficherait dans la CLI (format indicatif) :
+Aperçu de ce que `show S1` affiche dans la CLI (exemple A) :
 
 ```
 Source S1  Civil birth record (example)
-  type civil registration · origin original
+  type civil registration · origine originale
   Citations
-    C1  birth record (example)  (1 mention, 2 evidences)
-        “Frédéric Specht, born 31 May 1986 in Strasbourg”
-  Persons
-    P1  Frédéric Specht  via M1 (C1) [retained, proved]
+    C1  birth record (example)  (1 mention, 2 preuves)
+        « Frédéric Specht, born 31 May 1986 in Strasbourg »
+  Personnes
+    P1  Frédéric Specht  par M1 (C1) [retenue, prouvée]
 ```
 
-Aperçu de ce que `show C1` afficherait dans la CLI (format indicatif) :
+Aperçu de ce que `show C1` affiche dans la CLI (exemple A) :
 
 ```
 Citation C1  birth record (example)
   Source S1  Civil birth record (example)
-  Text  “Frédéric Specht, born 31 May 1986 in Strasbourg”
+  Texte  « Frédéric Specht, born 31 May 1986 in Strasbourg »
   Mentions
-    M1  Frédéric Specht  identified as P1 [retained, proved]
-  Evidences
-    E1  Birth  31/05/1986 ("31 May 1986"), Strasbourg  (primary, direct)
-        roles: M1 as Child
-        supports K1 (Q1 Birth)  [retained, proved]
-    E2  Name  Frédéric Specht  (primary, direct)
-        roles: M1 as Holder
-        supports K2 (Q2 Name)  [retained, proved]
+    M1  Frédéric Specht  identifiée à P1 [retenue, prouvée]
+  Preuves
+    E1  Naissance  31/05/1986 (« 31 May 1986 »), Strasbourg  (primaire, directe)
+        rôles : M1 comme enfant
+        soutient K1 (Q1 Naissance)  [retenue, prouvée]
+    E2  Nom  Frédéric Specht  (primaire, directe)
+        rôles : M1 comme titulaire
+        soutient K2 (Q2 Nom)  [retenue, prouvée]
 ```
 
 ## Points ouverts

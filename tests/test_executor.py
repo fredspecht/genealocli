@@ -113,12 +113,13 @@ def test_show_person(loaded):
     assert [e["code"] for e in k1["evidence"]] == ["E1", "E3"]
     assert k1["place"]["label"] == "Strasbourg"
     text = plain(render(d))
-    assert text.startswith("Person P1  Frédéric Specht\n") and "replaces K1" in text
+    assert text.startswith("Personne P1  Frédéric Specht\n") and "remplace K1" in text
     assert "Names" not in text
     # question titles give the fact type only; status and confidence end the conclusion title
-    assert "\n    Q1  Birth\n" in text and "Birth of" not in text
-    assert "\n      K1  31/05/1986, Strasbourg (L1)  [rejected, " in text
-    assert "supported by E1" in text
+    assert "\n    Q1  Naissance\n" in text and "Birth of" not in text
+    assert "\n      K1  31/05/1986, Strasbourg (L1)  [écartée, " in text
+    assert "soutenue par E1 (Naissance, primaire, directe" in text
+    assert "participants : P1 comme enfant" in text
     assert d.to_data()["result"] == "person"
 
 
@@ -135,9 +136,9 @@ def test_show_citation(loaded):
     assert [k["code"] for k in e1["conclusions"]][:1] == ["K1"]
     text = plain(render(c))
     assert text.startswith("Citation C1  ")
-    assert "M1  Frédéric Specht  identified as P1 [retained, proved]" in text
-    assert '31/05/1986 ("31 May 1986"), Strasbourg  (primary, direct)' in text
-    assert "supports K1 (Q1 Birth)" in text
+    assert "M1  Frédéric Specht  identifiée à P1 [retenue, prouvée]" in text
+    assert 'E1  Naissance  31/05/1986 (« 31 May 1986 »), Strasbourg  (primaire, directe)' in text
+    assert "soutient K1 (Q1 Naissance)" in text and "rôles : M1 comme enfant" in text
     assert c.to_data()["result"] == "citation"
 
 
@@ -152,9 +153,9 @@ def test_show_source(loaded):
         {"mention": "M1", "citation": "C1", "status": "retained", "confidence": "proved"}]}]
     text = plain(render(s))
     assert text.startswith("Source S1  Civil birth record (example)\n")
-    assert "type civil registration · origin original" in text
-    assert "C1  birth record (example)  (1 mention, 2 evidences)" in text
-    assert "P1  Frédéric Specht  via M1 (C1) [retained, proved]" in text
+    assert "type civil registration · origine originale" in text
+    assert "C1  birth record (example)  (1 mention, 2 preuves)" in text
+    assert "P1  Frédéric Specht  par M1 (C1) [retenue, prouvée]" in text
     assert s.to_data()["result"] == "source"
 
 

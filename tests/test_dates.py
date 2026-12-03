@@ -73,3 +73,13 @@ def test_show_format_is_day_first():
     assert format_stored(2, 1, 12, "between", "French Republican", rep.jd_max) \
         == "between 12/01/an II and 05/13/an III"
     assert jdn_to_calendar(jdn_julian(1700, 2, 11), "julian") == (1700, 2, 11)
+
+
+def test_show_format_in_french():
+    from genealocli.dates import format_stored
+    assert format_stored(1850, None, None, "about", "Gregorian", lang="fr") == "vers 1850"
+    assert format_stored(1900, 3, None, "before", "Gregorian", lang="fr") == "avant 03/1900"
+    assert format_stored(1700, 2, 11, "after", "Julian", lang="fr") == "après 11/02/1700 (julien)"
+    between = to_stored(DateSpec(IsoDate(1850, 5), "between", IsoDate(1850, 8)))
+    assert format_stored(1850, 5, None, "between", "Gregorian", between.jd_max, "fr") \
+        == "entre 05/1850 et 08/1850"
