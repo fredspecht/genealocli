@@ -1,4 +1,4 @@
-/* genealocli web console. Sober, monospace, light and dark. */
+/* genealocli web console. Sober, Calibri, light and dark; laid out as a conversation. */
 
 :root {
   --bg: #faf9f5;
@@ -22,7 +22,9 @@
   --t-punct: #8f8c84;
   --t-meta: #7357c4;
 
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --bubble: #ebe9e4;          /* light grey of the command bubbles */
+  /* Carlito has the metrics of Calibri, for systems without it */
+  --font: Calibri, Carlito, "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
 }
 
@@ -38,6 +40,7 @@
     --err: #f08a80;
     --err-bg: #3a2220;
     --link-bg: rgba(217, 119, 87, .14);
+    --bubble: #353431;
 
     --t-keyword: #79a6f2;
     --t-status: #e07fd8;
@@ -62,6 +65,7 @@
   --err: #f08a80;
   --err-bg: #3a2220;
   --link-bg: rgba(217, 119, 87, .14);
+  --bubble: #353431;
 
   --t-keyword: #79a6f2;
   --t-status: #e07fd8;
@@ -80,7 +84,7 @@ html, body { height: 100%; margin: 0; }
 body {
   background: var(--bg);
   color: var(--fg);
-  font: 14px/1.55 var(--mono);
+  font: 16px/1.5 var(--font);
   display: flex;
   flex-direction: column;
 }
@@ -125,22 +129,18 @@ main {
 .welcome b { font-weight: 600; }
 .welcome .dim { margin-top: .4rem; }
 
-/* one command and its results */
-.entry { margin-bottom: 1.1rem; }
+/* one command (bubble on the right) and its result (on the left) */
+.entry { margin-bottom: 1.4rem; display: flex; flex-direction: column; }
 .cmd {
-  display: flex; gap: .6rem;
+  align-self: flex-end;
+  max-width: min(80%, 720px);
+  background: var(--bubble);
+  border-radius: 16px;
+  padding: .45rem .95rem;
   white-space: pre-wrap; word-break: break-word;
 }
-.cmd .sign { color: var(--dim); user-select: none; }
-.cmd.loaded .sign { color: var(--accent); }
-.out {
-  margin: .25rem 0 0 0;
-  padding-left: 1.6rem;
-  position: relative;
-}
-.out::before {               /* the ⎿ of a console reply */
-  content: "⎿"; position: absolute; left: .35rem; top: 0; color: var(--dim);
-}
+.cmd.loaded { color: var(--dim); }
+.out { margin-top: .6rem; max-width: 100%; }
 .out > * + * { margin-top: .35rem; }
 .pending { color: var(--dim); }
 .pending::after { content: "…"; animation: blink 1s steps(2) infinite; }
@@ -158,11 +158,16 @@ main {
   white-space: pre-wrap;
 }
 .error .src { color: var(--fg); display: block; margin-top: .2rem; }
+mark.err-at {
+  background: none; color: inherit;
+  text-decoration: wavy underline var(--err);
+  text-underline-offset: 3px;
+}
 
 pre.help, pre.json {
-  margin: 0; white-space: pre-wrap; color: var(--fg);
+  margin: 0; white-space: pre-wrap; color: var(--fg); font-family: var(--font);
 }
-pre.json { color: var(--dim); font-size: 12.5px; }
+pre.json { color: var(--dim); font-size: 14px; }
 
 /* clickable codes */
 .code-link {
@@ -177,7 +182,7 @@ pre.json { color: var(--dim); font-size: 12.5px; }
 .title { font-weight: 600; }
 .title .count { color: var(--dim); font-weight: 400; }
 .table-wrap { overflow-x: auto; }
-table { border-collapse: collapse; font-size: 13.5px; }
+table { border-collapse: collapse; font-size: 15px; }
 th {
   text-align: left; font-weight: 600; color: var(--dim);
   border-bottom: 1px solid var(--faint);
@@ -195,12 +200,12 @@ tr:hover td { background: var(--bg-soft); }
   max-width: 900px;
 }
 .person h3 {
-  margin: 0 0 .5rem; font-size: 15px; font-weight: 600;
+  margin: 0 0 .5rem; font-size: 17px; font-weight: 600;
   display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap;
 }
-.person h3 .name { font-size: 16px; }
+.person h3 .name { font-size: 18px; }
 .person h4 {
-  margin: .8rem 0 .25rem; font-size: 12px; font-weight: 600;
+  margin: .8rem 0 .25rem; font-size: 13px; font-weight: 600;
   color: var(--dim); text-transform: uppercase; letter-spacing: .06em;
 }
 .person ul { list-style: none; margin: 0; padding: 0; }
@@ -224,14 +229,14 @@ tr:hover td { background: var(--bg-soft); }
 .conclusion.rejected .facts { text-decoration: line-through; text-decoration-color: var(--dim); }
 
 .badge {
-  font-size: 12px; border-radius: 3px; padding: 0 .35rem;
+  font-size: 13px; border-radius: 3px; padding: 0 .35rem;
   border: 1px solid currentColor;
 }
 .badge.status { color: var(--t-status); }
 .badge.confidence { color: var(--t-confidence); }
 .facts { color: var(--fg); }
 
-.evidence { margin: .2rem 0 0 2ch; font-size: 13px; }
+.evidence { margin: .2rem 0 0 2ch; font-size: 14.5px; }
 .evidence td { padding-right: .9rem; }
 .stance-supports { color: var(--ok); }
 .stance-refutes { color: var(--err); }
@@ -245,16 +250,16 @@ tr:hover td { background: var(--bg-soft); }
 .input-box {
   display: flex; gap: .6rem;
   border: 1px solid var(--faint);
-  border-radius: 6px;
-  padding: .5rem .8rem;
+  border-radius: 16px;
+  padding: .55rem .95rem;
 }
 .input-box:focus-within { border-color: var(--dim); }
-.caret-sign { color: var(--accent); font-weight: 600; line-height: 1.55; }
+.caret-sign { color: var(--accent); font-weight: 600; line-height: 1.5; }
 
 .editor { position: relative; flex: 1; min-width: 0; }
 #hl, #input {
   margin: 0; padding: 0; border: 0;
-  font: inherit; line-height: 1.55;
+  font: inherit; line-height: 1.5;
   white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
   tab-size: 4;
 }
@@ -269,7 +274,7 @@ tr:hover td { background: var(--bg-soft); }
   background: transparent;
   color: transparent;
   caret-color: var(--fg);
-  min-height: 1.55em;
+  min-height: 1.5em;
 }
 #input::placeholder { color: var(--dim); }
 #input::selection { background: var(--link-bg); color: transparent; }
@@ -316,7 +321,7 @@ kbd {
 #hl span { font-weight: inherit !important; }
 
 details.script summary { cursor: pointer; color: var(--dim); }
-details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font-size: 13px; }
+details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: 14.5px/1.5 var(--font); }
 
 /* drag and drop */
 #drop {
@@ -334,6 +339,5 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font-size: 13px; 
   main { padding: .8rem 16px 0; }
   .bar { padding: .45rem 16px; }
   .hints span:nth-child(n+4) { display: none; }
-  .out { padding-left: 1.2rem; }
-  .out::before { left: .1rem; }
+  .cmd { max-width: 92%; }
 }

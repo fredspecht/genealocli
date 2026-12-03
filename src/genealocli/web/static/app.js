@@ -366,8 +366,8 @@ function submit() {
 
 async function run(text, tokens, opts = {}) {
   const entry = el("div", { class: "entry" });
-  const cmd = el("div", { class: "cmd" + (opts.loaded ? " loaded" : "") },
-    el("span", { class: "sign" }, opts.loaded ? "↳" : ">"));
+  // The command is a bubble on the right, its result below on the left.
+  const cmd = el("div", { class: "cmd" + (opts.loaded ? " loaded" : "") });
   const body = el("span", { class: "body" });
   if (opts.loaded) body.append(el("span", { class: "dim" }, opts.loaded));
   else if (tokens) renderTokens(body, trimTokens(tokens, text.length));
@@ -484,19 +484,40 @@ function renderError(err) {
   }
   div.append(err.message);
   if (err.source) {
+    // The text is proportional: the faulty word is underlined instead of
+    // being pointed at by a caret on the next line.
     const src = el("span", { class: "src" });
-    renderTokensSync(src, err.source);
+    const text = err.source.replace(/^\s+/, "");
+    const shift = err.source.length - text.length;
+    const at = err.column ? err.column - 1 - shift : -1;
+    const m = at >= 0 ? /^\S*/.exec(text.slice(at)) : null;
+    const span = at >= 0 ? [at, at + Math.max(1, m[0].length)] : null;
+    renderMarked(src, [["", text]], span);
+    api("/api/highlight", { text })
+      .then(({ tokens }) => renderMarked(src, tokens, span)).catch(() => {});
     div.append(src);
-    if (err.column) {
-      div.append(el("span", { class: "src" }, " ".repeat(err.column - 1) + "^"));
-    }
   }
   return div;
 }
 
-function renderTokensSync(target, text) {
-  target.textContent = text;
-  api("/api/highlight", { text }).then(({ tokens }) => renderTokens(target, tokens)).catch(() => {});
+/** Tokens with the characters [from, to) wrapped in a <mark>. */
+function renderMarked(target, tokens, span) {
+  if (!span) { renderTokens(target, tokens); return; }
+  const [from, to] = span;
+  const before = [], inside = [], after = [];
+  let pos = 0;
+  for (const [cls, t] of tokens) {
+    const a = t.slice(0, Math.max(0, from - pos));
+    const b = t.slice(Math.max(0, from - pos), Math.max(0, to - pos));
+    const c = t.slice(Math.max(0, to - pos));
+    if (a) before.push([cls, a]);
+    if (b) inside.push([cls, b]);
+    if (c) after.push([cls, c]);
+    pos += t.length;
+  }
+  const part = (toks) => { const s = el("span"); renderTokens(s, toks); return s; };
+  const mark = el("mark", { class: "err-at" }, inside.length ? part(inside) : "\u00a0");
+  target.replaceChildren(part(before), mark, part(after));
 }
 
 const CODE_COLUMNS = new Set(["code", "source", "in"]);
