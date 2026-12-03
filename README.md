@@ -38,7 +38,7 @@ genealocli --db test.db web --load examples/a_frederic_specht.gen
 genealocli --db test.db web --port 9000 --no-browser
 ```
 
-Même principe que la console du terminal (on tape des instructions du DSL, le résultat s'affiche sous la commande), mais dans le navigateur :
+Même principe que la console du terminal (on tape des instructions du DSL en bas de page), mais dans le navigateur et présenté comme une conversation : chaque commande s'affiche à droite dans une bulle grise, son résultat dessous à gauche. Police Calibri (Carlito, de mêmes dimensions, si Calibri est absente).
 
 - coloration syntaxique pendant la saisie (le même lexer que le terminal, couleurs adaptées au thème clair ou sombre) ;
 - complétion par Tab des mots-clés et des codes existants (menu quand il y a plusieurs choix, avec le type de chaque code) ;
