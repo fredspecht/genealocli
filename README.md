@@ -49,6 +49,21 @@ Même principe que la console du terminal (on tape des instructions du DSL en ba
 
 Le serveur n'utilise que la bibliothèque standard de Python. Il écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes venant d'autres sites.
 
+### Aide (en français)
+
+| Saisie | Effet |
+|---|---|
+| `help` (ou `aide`, `?`, `.help`) | sommaire de l'aide, par couche du modèle |
+| `help citation`, `help person`, `aide créer une personne` | syntaxe, explication et exemples prêts à copier |
+| `help example` | scénario complet : sources, citations, preuves, personne, conclusions |
+| `help dates`, `help values`, `help console` | formes de dates, listes de valeurs, touches |
+
+- **Syntaxe de l'instruction en cours** : la barre du bas (terminal) ou la ligne sous la saisie (web) rappelle la forme de l'instruction que l'on tape, avec un lien vers son aide.
+- **Complétion selon la position** : Tab ne propose que ce que la grammaire accepte à cet endroit (après `conclude Q1 retained`, les niveaux de confiance ; après `supported by`, les codes de preuves ; après `evidence`, les types de faits ; après `as`, les rôles), avec le sens de chaque mot-clé.
+- **Erreurs avec suggestion** : « Vouliez-vous dire « citation » ? », la syntaxe attendue et le sujet d'aide à consulter. Fonctionne pour les mots-clés mal orthographiés, les codes inconnus (`show P9`) et les valeurs de la base (`evidence Brith`).
+- **Console web** : sujets et liens « voir aussi » cliquables, exemples cliquables pour les insérer dans la saisie (ou les copier).
+- `genealocli help [SUJET]` affiche la même aide hors de la console.
+
 ### Dans la console
 
 | Touche | Effet |
@@ -56,10 +71,10 @@ Le serveur n'utilise que la bibliothèque standard de Python. Il écoute sur 127
 | Entrée | exécute une instruction d'une ligne |
 | `from S1:` puis Entrée | ouvre un bloc, indenté automatiquement ; une ligne vide l'exécute |
 | Alt+Entrée (ou Échap puis Entrée) | nouvelle ligne dans une instruction (ligne de continuation) |
-| Tab | complète les mots-clés et les codes existants |
+| Tab | complète selon la position : mots-clés valides, codes du bon type, types de faits, rôles |
 | Haut / Bas | historique (`~/.genealocli_history`) |
 
-Commandes : `.help`, `.load FICHIER`, `.json` (bascule la sortie JSON), `.quit` (ou Ctrl-D).
+Commandes : `help [SUJET]`, `.load FICHIER`, `.json` (bascule la sortie JSON), `.quit` (ou Ctrl-D).
 
 Exemple de session :
 

@@ -1,0 +1,327 @@
+"""Help while typing: signature of the current statement, contextual
+completion, and suggestions attached to errors. Shared by the terminal and
+the web console.
+
+Contextual completion asks the parser itself: a candidate word is valid at the
+cursor if parsing the text up to the cursor followed by that word fails later
+than the word (or not at all). The grammar is thus written only once.
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+import sqlite3
+from typing import Optional
+
+from .database import CODED_TABLES
+from .dsl.syntax import KEYWORDS, DslSyntaxError, parse
+from .help import KEYWORD_DOC, KIND_LABEL, STATEMENT_TOPIC, TOPIC_BY_NAME
+from .results import DslError
+
+_WORD_BEFORE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*$")
+_STMT_LINE = re.compile(r"\s*(?:[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?([A-Za-z]+)")
+_PROBE = "Zq9probe"
+
+# Errors raised at the statement keyword once the statement is over: they do
+# not mean that the last word is wrong.
+_END_RULES = ("evidence needs at least one", "conclude needs a 'supported by'",
+              "expected an indented block")
+
+# Words of the "expected ..." messages of the parser -> kinds of codes.
+_EXPECTED_KINDS = (
+    ("source, citation or question", ("source", "citation", "question")),
+    ("conclusion or mention", ("conclusion", "mention")),
+    ("person code", ("person",)), ("source code", ("source",)),
+    ("mention code", ("mention",)), ("evidence code", ("evidence",)),
+    ("question code", ("question",)), ("place code", ("place",)),
+    ("conclusion code", ("conclusion",)),
+)
+
+# Reference lists of the base offered for a NAME, by the word before it.
+_NAME_TABLES = {"evidence": "fact_type", "question": "fact_type", "as": "role",
+                "attribute": "attribute_type"}
+_NAME_LABEL = {"fact_type": "type de fait", "role": "rôle",
+               "attribute_type": "type d'attribut"}
+
+_LIST_TAIL = re.compile(r"\b(by|about)\s+[A-Za-z0-9_\-]+(?:\s*,\s*[A-Za-z0-9_\-]+)*\s*,\s*$",
+                        re.I)
+_BLOCK_ITEMS = {"source": {"citation", "from"}, "citation": {"mention", "evidence"},
+                "question": {"conclude"}}
+_FROM_LINE = re.compile(r"\s*from\s+([A-Za-z][A-Za-z0-9_-]*)\s*:\s*$", re.I)
+
+_MULTI = {"supported": "supported by", "refuted": "refuted by", "derives": "derives from"}
+
+
+# ---------------------------------------------------------------------------
+# Signature of the statement being typed
+# ---------------------------------------------------------------------------
+
+def current_statement(text: str, pos: Optional[int] = None) -> Optional[str]:
+    """Keyword of the statement under the cursor, looking up through its
+    continuation lines. On a fresh line inside a block it is 'from' (the
+    block tells what may come next); None outside any statement."""
+    before = text if pos is None else text[:pos]
+    lines = before.split("\n")
+    current = lines[-1]
+    if not current.strip():
+        if not current or len(lines) == 1:
+            return None
+        indent = len(current)
+        for line in reversed(lines[:-1]):
+            if line.strip() and len(line) - len(line.lstrip()) < indent:
+                m = _STMT_LINE.match(line)
+                return "from" if m and m.group(1).lower() == "from" else None
+        return None
+    for line in reversed(lines):
+        if not line.strip():
+            return None
+        m = _STMT_LINE.match(line)
+        if m and m.group(1).lower() in STATEMENT_TOPIC:
+            return m.group(1).lower()
+        if not line[:1].isspace():
+            return None
+    return None
+
+
+def signature(text: str, pos: Optional[int] = None) -> Optional[dict]:
+    """{'keyword', 'topic', 'signature', 'summary'} for the statement under the
+    cursor, or None."""
+    kw = current_statement(text, pos)
+    if kw is None:
+        return None
+    topic = TOPIC_BY_NAME[STATEMENT_TOPIC[kw]]
+    return {"keyword": kw, "topic": topic.name, "signature": topic.signature,
+            "summary": topic.summary}
+
+
+# ---------------------------------------------------------------------------
+# Completion
+# ---------------------------------------------------------------------------
+
+def _position(prefix: str) -> tuple:
+    line = prefix.count("\n") + 1
+    return line, len(prefix) - (prefix.rfind("\n") + 1) + 1
+
+
+def _valid(prefix: str, word: str) -> bool:
+    """Does `word`, typed after `prefix`, keep the text valid up to itself?"""
+    try:
+        parse(prefix + word)
+    except DslSyntaxError as exc:
+        if exc.message.startswith(_END_RULES):
+            return True
+        return (exc.line, exc.column) > _position(prefix)
+    return True
+
+
+def _expected(prefix: str) -> str:
+    try:
+        parse(prefix + "\n" if prefix.rstrip().endswith(":") else prefix)
+    except DslSyntaxError as exc:
+        return exc.message
+    return ""
+
+
+def _in_string(prefix: str) -> bool:
+    line = prefix[prefix.rfind("\n") + 1:]
+    return len(re.findall(r'(?<!\\)"', line)) % 2 == 1
+
+
+def _labels(conn: Optional[sqlite3.Connection], table: str) -> list:
+    if conn is None:
+        return []
+    return [r[0] for r in conn.execute(f"SELECT label FROM {table} ORDER BY 1")]
+
+
+def _codes(conn: Optional[sqlite3.Connection]) -> dict:
+    out: dict = {}
+    if conn is None:
+        return out
+    for table, (_, kind) in CODED_TABLES.items():
+        for (code,) in conn.execute(f"SELECT code FROM {table} ORDER BY id_{table}"):
+            out[code] = kind
+    return out
+
+
+def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
+             codes: Optional[dict] = None) -> dict:
+    """Completions at `pos`: {'start', 'word', 'items': [{'text', 'kind', 'meta'}]}.
+
+    Only what the grammar accepts at the cursor is offered: keywords, codes
+    of the expected kind, or the fact types, roles and attribute types of
+    the base. Falls back to every keyword and code when the text before the
+    cursor has an error of its own.
+    """
+    before = text[:pos]
+    m = _WORD_BEFORE.search(before)
+    word = m.group(0) if m else ""
+    start = pos - len(word)
+    prefix = before[:start]
+    out = {"start": start, "word": word, "items": []}
+    if _in_string(prefix) or (start > 0 and prefix[-1:].isalnum()):
+        return out
+    codes = _codes(conn) if codes is None else codes
+    if not _valid_before(prefix):
+        return _fallback(out, word, codes)
+    low = word.lower()
+    items: list = []
+
+    keywords = [k for k in sorted(KEYWORDS) if k.startswith(low) and _valid(prefix, k)]
+    any_word = _valid(prefix, _PROBE)
+    name_pos = any_word and _valid(prefix, "sources")
+    role_pos = not name_pos and _valid(prefix + _PROBE + " as ", "Child")
+
+    if name_pos:
+        prev = re.findall(r"[A-Za-z]+", prefix)
+        table = _NAME_TABLES.get(prev[-1].lower()) if prev else None
+        if table:
+            for label in _labels(conn, table):
+                shown = label if re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", label) \
+                    else f'"{label}"'
+                if label.lower().startswith(low) or shown.startswith(word):
+                    items.append({"text": shown, "kind": _NAME_LABEL[table],
+                                  "meta": _NAME_LABEL[table]})
+        keywords = []
+    elif any_word or role_pos:
+        kinds = None
+        expected = _expected(prefix)
+        for needle, ks in _EXPECTED_KINDS:
+            if needle in expected:
+                kinds = ks
+                break
+        if kinds is None:
+            lst = _LIST_TAIL.search(prefix)
+            if lst and any_word:
+                kinds = ("evidence",) if lst.group(1).lower() == "by" else ("person",)
+        base_kinds = kinds or ()
+        if role_pos:
+            stmt = current_statement(before)
+            kinds = (kinds or ()) + (("mention",) if stmt == "evidence" else ("person",))
+        role_kinds = set(kinds[len(base_kinds):]) if role_pos and kinds else set()
+        for code, kind in codes.items():
+            if code.startswith(word) and code != word and (kinds is None or kind in kinds):
+                meta = KIND_LABEL.get(kind, kind)
+                items.append({"text": code, "kind": kind,
+                              "meta": meta + (" (puis as ROLE)" if kind in role_kinds else "")})
+
+    owner = _block_owner(prefix)
+    if owner is not None:
+        allowed = _BLOCK_ITEMS.get(codes.get(owner))
+        if allowed is not None:
+            keywords = [k for k in keywords if k in allowed]
+
+    for k in keywords:
+        if k == low:
+            continue
+        kind = ("status" if k in ("retained", "proposed", "rejected") else
+                "confidence" if k in ("proved", "probable", "possible", "improbable")
+                else "keyword")
+        items.append({"text": _MULTI.get(k, k), "kind": kind,
+                      "meta": KEYWORD_DOC.get(k, "")})
+    out["items"] = items
+    return out
+
+
+def _block_owner(prefix: str) -> Optional[str]:
+    """Code of the block when the cursor starts a new item in it."""
+    lines = prefix.split("\n")
+    current = lines[-1]
+    if len(lines) == 1 or current.strip():
+        return None
+    indent = len(current)
+    for line in reversed(lines[:-1]):
+        if line.strip() and len(line) - len(line.lstrip()) < indent:
+            m = _FROM_LINE.match(line)
+            return m.group(1) if m else None
+    return None
+
+
+def _valid_before(prefix: str) -> bool:
+    """False when the text before the cursor already has an error."""
+    try:
+        parse(prefix)
+    except DslSyntaxError as exc:
+        if exc.message.startswith(_END_RULES) or "unexpected end" in exc.message:
+            return True
+        stripped = prefix.rstrip()
+        if stripped.endswith(",") and (exc.line, exc.column) == _position(stripped[:-1]):
+            return True   # a list of codes waiting for its next code
+        return (exc.line, exc.column) >= _position(prefix)
+    return True
+
+
+def _fallback(out: dict, word: str, codes: dict) -> dict:
+    if not word:
+        return out
+    low = word.lower()
+    items = [{"text": c, "kind": k, "meta": KIND_LABEL.get(k, k)}
+             for c, k in codes.items() if c.startswith(word) and c != word]
+    items += [{"text": k, "kind": "keyword", "meta": KEYWORD_DOC.get(k, "")}
+              for k in sorted(KEYWORDS) if k.startswith(low) and k != low]
+    out["items"] = items
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Error hints
+# ---------------------------------------------------------------------------
+
+def _word_at(line: Optional[str], column: int) -> str:
+    if not line or column < 1:
+        return ""
+    m = re.match(r"[A-Za-z][A-Za-z0-9_-]*", line[column - 1:])
+    return m.group(0) if m else ""
+
+
+def _close(word: str, choices, cutoff: float = 0.6) -> Optional[str]:
+    found = difflib.get_close_matches(word, list(choices), n=1, cutoff=cutoff)
+    return found[0] if found else None
+
+
+def hint_for(exc, conn: Optional[sqlite3.Connection] = None) -> Optional[str]:
+    """A French suggestion for a syntax or semantic error, or None."""
+    parts: list = []
+    stmt = getattr(exc, "statement", None)
+    msg = exc.message
+
+    if isinstance(exc, DslSyntaxError):
+        word = _word_at(exc.source_line, exc.column)
+        if word and msg.startswith("unknown statement"):
+            guess = _close(word.lower(), STATEMENT_TOPIC)
+            if guess:
+                parts.append(f"Vouliez-vous dire « {guess} » ?")
+                stmt = guess
+        elif word and word.lower() not in KEYWORDS and msg.startswith("unexpected"):
+            guess = _close(word.lower(), KEYWORDS, 0.75)
+            if guess:
+                parts.append(f"Vouliez-vous dire « {guess} » ?")
+    else:
+        m = re.match(r"unknown code (\S+)", msg)
+        if m and conn is not None:
+            guess = _close(m.group(1), _codes(conn), 0.5)
+            if guess:
+                parts.append(f"Vouliez-vous dire « {guess} » ?")
+        m = re.match(r"unknown [a-z ]+ '([^']*)'; known values: (.*)$", msg)
+        if m:
+            guess = _close(m.group(1).lower(), {v.lower(): v for v in m.group(2).split(", ")})
+            if guess:
+                values = {v.lower(): v for v in m.group(2).split(", ")}
+                parts.append(f"Vouliez-vous dire « {values[guess]} » ?")
+
+    if stmt in STATEMENT_TOPIC:
+        topic = TOPIC_BY_NAME[STATEMENT_TOPIC[stmt]]
+        parts.append(f"Syntaxe : {topic.signature}")
+        parts.append(f"Aide : help {topic.name}")
+    elif msg.startswith("unknown statement"):
+        parts.append("Aide : help")
+    return "\n".join(parts) if parts else None
+
+
+def hint_topic(exc) -> Optional[str]:
+    """Topic of the help to open for an error."""
+    hint = getattr(exc, "hint", None) or ""
+    m = re.search(r"Aide : help(?: (\S+))?", hint)
+    if not m:
+        return None
+    return m.group(1) or ""

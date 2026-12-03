@@ -41,10 +41,23 @@ def _cmd_check(args) -> int:
     try:
         script = parse(_read(args.file))
     except DslSyntaxError as exc:
+        from .assist import hint_for
+        exc.hint = hint_for(exc)
         print(exc.pretty(), file=sys.stderr)
         return 1
     print(f"OK: {len(script.statements)} top-level statement(s)")
     return 0
+
+
+def _cmd_help(args) -> int:
+    from .help import help_for
+
+    result = help_for("help " + " ".join(args.subject))
+    if args.json:
+        print(json.dumps(result.to_data(), ensure_ascii=False, indent=2))
+    else:
+        print(plain(render(result)), end="")
+    return 0 if result.kind != "notfound" else 1
 
 
 def _cmd_highlight(args) -> int:
@@ -125,6 +138,11 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--load", action="append", metavar="FILE",
                    help="run a script before starting (repeatable)")
     w.set_defaults(func=_cmd_web)
+
+    a = sub.add_parser("help", help="aide sur le DSL, en français (help SUJET)")
+    a.add_argument("subject", nargs="*", help="sujet : source, citation, evidence, person, "
+                                              "conclude, dates, example…")
+    a.set_defaults(func=_cmd_help)
 
     h = sub.add_parser("highlight", help="print a script with syntax highlighting")
     h.add_argument("file")

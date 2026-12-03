@@ -5,8 +5,9 @@ only adds a JSON API in front of them:
 
   GET  /api/meta                 base name, codes in the base with their kind
   GET  /api/history              history shared with the terminal console
-  POST /api/highlight {text}     tokens of the text, with their colour class
-  POST /api/complete {text,pos}  completions of the word before the cursor
+  POST /api/highlight {text,pos} tokens of the text, with their colour class,
+                                 and the syntax of the statement at the cursor
+  POST /api/complete {text,pos}  what the grammar accepts at the cursor
   POST /api/run {text}           runs statements or a console command
 
 Standard library only (http.server). The server listens on 127.0.0.1 by
@@ -17,7 +18,6 @@ page cannot reach it through DNS rebinding.
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
 import threading
 import webbrowser
@@ -30,12 +30,12 @@ from typing import Optional
 from pygments.token import Comment, Error, Keyword, Literal, Name, Number, Operator, Punctuation, String
 
 from .. import __version__
+from ..assist import complete, hint_topic, signature
 from ..database import CODED_TABLES
 from ..dsl.syntax import KEYWORDS
 from ..executor import DslError, DslSyntaxError, Executor
+from ..help import help_for, is_help_command
 from ..highlight import Code, Confidence, Date, GenealogyDslLexer, Label, MetaCommand, Status
-
-_WORD = re.compile(r"[A-Za-z0-9_-]+$")
 
 # Most specific token types first: Status is a sub-type of Keyword, etc.
 _TOKEN_CLASSES = [
@@ -45,26 +45,6 @@ _TOKEN_CLASSES = [
     (Operator, "punct"), (Punctuation, "punct"), (Comment, "meta"),
     (Name, "label"), (Literal, "date"),
 ]
-
-HELP = """\
-Type DSL statements: they are written to the base as soon as they are valid.
-
-  Enter              runs the statement
-  a line ending with ':' (from S1:) opens a block, finish it with an empty line
-  Shift+Enter        new line inside a statement
-  Tab                completes keywords and existing codes
-  Up / Down          history (shared with the terminal console)
-  Ctrl+L             clears the screen
-  click on a code    show P1, list citations of S1, or inserts the code
-
-Queries:  list sources | list places | list citations [of S1] | show P1
-
-Commands:
-  .help              this help
-  .load FILE         runs a script file (path on this computer)
-  .clear             clears the screen
-  .json              toggles the raw JSON view of the results
-  drop a .gen file on the page to run it"""
 
 
 def token_class(ttype) -> str:
@@ -94,6 +74,22 @@ def is_complete(text: str) -> bool:
     return len(lines) > 1 and lines[-1].strip() == ""
 
 
+def help_data(line: str) -> dict:
+    """Help result, with the DSL parts already coloured for the browser."""
+    data = help_for(line).to_data()
+    if data["kind"] == "topic":
+        data["syntax_tokens"] = highlight_tokens(data["syntax"])
+        data["example_tokens"] = [highlight_tokens(e) for e in data["examples"]]
+    return data
+
+
+def signature_data(text: str, pos: int) -> Optional[dict]:
+    sig = signature(text, pos)
+    if sig is not None:
+        sig["tokens"] = highlight_tokens(sig["signature"])
+    return sig
+
+
 class Console:
     """The state of one web console: a base, its executor and its history."""
 
@@ -121,19 +117,10 @@ class Console:
                     "keywords": sorted(KEYWORDS)}
 
     def complete(self, text: str, pos: int) -> dict:
-        before = text[:pos]
-        m = _WORD.search(before)
-        word = m.group(0) if m else ""
-        if not word:
+        if text.strip().startswith(".") or is_help_command(text):
             return {"start": pos, "word": "", "items": []}
-        low = word.lower()
         with self.lock:
-            codes = self.codes()
-        items = [{"text": c, "kind": k} for c, k in codes.items()
-                 if c.startswith(word) and c != word]
-        items += [{"text": kw, "kind": "keyword"} for kw in sorted(KEYWORDS)
-                  if kw.startswith(low) and kw != low]
-        return {"start": pos - len(word), "word": word, "items": items}
+            return complete(text, pos, self.conn)
 
     # ------------------------------------------------------------ history
 
@@ -161,6 +148,8 @@ class Console:
             return {"results": []}
         if remember:
             self.remember(text.rstrip("\n"))
+        if is_help_command(stripped):
+            return {"results": [help_data(stripped)]}
         if stripped.startswith("."):
             return self.command(stripped)
         return self.execute(text)
@@ -168,8 +157,6 @@ class Console:
     def command(self, line: str) -> dict:
         name, _, arg = line.partition(" ")
         name = name.lower()
-        if name == ".help":
-            return {"results": [{"result": "help", "text": HELP}]}
         if name in (".clear", ".json"):
             return {"results": [], "client": name[1:]}
         if name == ".load":
@@ -186,7 +173,7 @@ class Console:
         if name in (".quit", ".exit", ".q"):
             return {"results": [], "error": {"message": "close the browser tab to leave; "
                                                         "stop the server with Ctrl-C"}}
-        return {"results": [], "error": {"message": f"unknown command {name}; type .help"}}
+        return {"results": [], "error": {"message": f"unknown command {name}; type help"}}
 
     def execute(self, text: str) -> dict:
         results: list = []
@@ -197,10 +184,11 @@ class Console:
                     results.append(result.to_data())
             except DslSyntaxError as exc:
                 error = {"kind": "syntax", "message": exc.message, "line": exc.line,
-                         "column": exc.column, "source": exc.source_line}
+                         "column": exc.column, "source": exc.source_line,
+                         "hint": exc.hint, "topic": hint_topic(exc)}
             except DslError as exc:
                 error = {"kind": "semantic", "message": exc.message, "line": exc.line,
-                         "source": exc.source_line}
+                         "source": exc.source_line, "hint": exc.hint, "topic": hint_topic(exc)}
             codes = self.codes()
         out = {"results": results, "codes": codes}
         if error:
@@ -285,7 +273,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/run":
             return self._json(self.console.run(text, remember=bool(data.get("remember", True))))
         if path == "/api/highlight":
-            return self._json({"tokens": highlight_tokens(text), "complete": is_complete(text)})
+            pos = int(data.get("pos", len(text)))
+            return self._json({"tokens": highlight_tokens(text), "complete": is_complete(text),
+                               "signature": signature_data(text, max(0, min(pos, len(text))))})
         if path == "/api/complete":
             pos = int(data.get("pos", len(text)))
             return self._json(self.console.complete(text, max(0, min(pos, len(text)))))

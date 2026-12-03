@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import unicodedata
 
+from .help import HelpResult
 from .results import Changed, Created, Dossier, Table
 
 MAX_CELL = 60
@@ -39,7 +40,65 @@ def render(result) -> list:
         return _table(result)
     if isinstance(result, Dossier):
         return _dossier(result)
+    if isinstance(result, HelpResult):
+        return render_help(result)
     return [("", repr(result) + "\n")]
+
+
+def dsl_fragments(text: str, indent: str = "") -> list:
+    """DSL text coloured with the lexer, as fragments (one indent per line)."""
+    from .highlight import GenealogyDslLexer
+    out: list = [("", indent)]
+    for ttype, value in GenealogyDslLexer(stripnl=False, ensurenl=False).get_tokens(text):
+        style = "class:pygments." + ".".join(ttype).lower() if ttype else ""
+        parts = value.split("\n")
+        for i, part in enumerate(parts):
+            if i:
+                out.append(("", "\n" + indent))
+            if part:
+                out.append((style, part))
+    return out
+
+
+def _wrap(text: str, width: int = 78, indent: str = "  ") -> str:
+    import textwrap
+    return "\n".join(textwrap.wrap(text, width, initial_indent=indent,
+                                    subsequent_indent=indent)) + "\n"
+
+
+def render_help(h: HelpResult) -> list:
+    data = h.to_data()
+    if h.kind == "index":
+        out = [("class:title", data["title"] + "\n"), ("", _wrap(data["intro"]))]
+        for group in data["groups"]:
+            out.append(("class:header", f"\n{group['title']}\n"))
+            for t in group["topics"]:
+                out += [("", "  "), ("class:pygments.keyword", t["name"].ljust(11)),
+                        ("", " " + t["summary"] + "\n")]
+        out.append(("", "\n"))
+        for tip in data["tips"]:
+            out += [("class:dim", "  · " + tip + "\n")]
+        return out
+    if h.kind == "notfound":
+        out = [("class:error", data["message"])]
+        if data["suggestions"]:
+            out.append(("", " Vouliez-vous dire : " + ", ".join(
+                f"help {s}" for s in data["suggestions"]) + " ?"))
+        return out + [("class:dim", "\n  help : liste des sujets\n")]
+    out = [("class:title", data["title"] + "\n"), ("class:dim", "  " + data["summary"] + "\n")]
+    if data["syntax"]:
+        out.append(("class:header", "\nSyntaxe\n"))
+        out += dsl_fragments(data["syntax"], "  ") + [("", "\n")]
+    if data["text"]:
+        out.append(("", "\n" + _wrap(data["text"])))
+    if data["examples"]:
+        out.append(("class:header", "\nExemples\n"))
+        for ex in data["examples"]:
+            out += dsl_fragments(ex, "  ") + [("", "\n\n")]
+    if data["see"]:
+        out.append(("class:dim", "Voir aussi : " + ", ".join(
+            f"help {s}" for s in data["see"]) + "\n"))
+    return out
 
 
 def _table(t: Table) -> list:

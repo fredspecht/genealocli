@@ -1,0 +1,164 @@
+"""Help: topics, examples, signatures, contextual completion, error hints."""
+
+import pytest
+
+from genealocli.assist import complete, current_statement, signature
+from genealocli.database import connect
+from genealocli.dsl.syntax import DslSyntaxError, parse
+from genealocli.executor import DslError, Executor
+from genealocli.help import (GROUPS, STATEMENT_TOPIC, TOPIC_BY_NAME, TOPICS, find, help_for,
+                             is_help_command)
+from genealocli.render import plain, render
+from genealocli.web.server import Console
+
+CLAUSE_STARTS = ("on ", "occupation ")
+
+
+def _as_statement(example: str) -> str:
+    """Date and attribute examples are clauses: put them in an evidence."""
+    if example.startswith(CLAUSE_STARTS):
+        return f"from C1:\n    E9 = evidence Birth M1 as Child, {example}\n"
+    return example
+
+
+@pytest.mark.parametrize("topic", TOPICS, ids=lambda t: t.name)
+def test_examples_parse(topic):
+    for example in topic.examples:
+        if not is_help_command(example):
+            parse(_as_statement(example))
+
+
+def test_full_example_runs_on_an_empty_base():
+    conn = connect(":memory:")
+    ex = Executor(conn)
+    for example in TOPIC_BY_NAME["example"].examples:
+        list(ex.run(example + "\n"))
+    out = plain(render(list(ex.run("show P1"))[0]))
+    assert "Frédéric Specht" in out and "K1" in out
+
+
+def test_topics_are_consistent():
+    for t in TOPICS:
+        assert t.group in GROUPS
+        for other in t.see:
+            assert other in TOPIC_BY_NAME, (t.name, other)
+    for kw, name in STATEMENT_TOPIC.items():
+        assert TOPIC_BY_NAME[name].signature, kw
+
+
+@pytest.mark.parametrize("query, name", [
+    ("citation", "citation"), ("personne", "person"), ("créer une personne", "person"),
+    ("comment créer une citation", "citation"), ("Preuve", "evidence"), ("lieu", "place"),
+    ("date", "dates"), ("reject", "retain"), ("prénom", "attributes"), ("exemple", "example"),
+    ("supported", "conclude"), ("confiance", "values"),
+])
+def test_find(query, name):
+    assert find(query).name == name
+
+
+def test_help_command_forms():
+    for line in ("help", "  help citation", ".help", ".help person", "aide personne", "? dates"):
+        assert is_help_command(line), line
+    for line in ('help = source "x"', "list sources", "from S1:\n    help"):
+        assert not is_help_command(line), line
+    assert help_for("help").kind == "index"
+    assert help_for("aide créer une citation").topic.name == "citation"
+    missing = help_for("help sorce")
+    assert missing.kind == "notfound" and missing.suggestions == ["source"]
+
+
+def test_rendered_topic_is_in_french_with_examples():
+    out = plain(render(help_for("help citation")))
+    assert "Syntaxe" in out and "Exemples" in out and "citation of S1" in out
+    index = plain(render(help_for("help")))
+    assert "Couche preuve" in index and "evidence" in index
+
+
+# --------------------------------------------------------------------------- typing
+
+def test_current_statement_and_signature():
+    block = 'from C1:\n    E1 = evidence Birth\n        M1 as Child'
+    assert current_statement(block) == "evidence"
+    assert current_statement("from C1:\n    ") == "from"
+    assert current_statement("") is None
+    assert current_statement('K1 = conclude Q1 proved', 16) == "conclude"
+    sig = signature("list ci")
+    assert sig["topic"] == "list" and "citations" in sig["signature"]
+
+
+@pytest.fixture
+def base():
+    conn = connect(":memory:")
+    list(Executor(conn).run(open("examples/a_frederic_specht.gen", encoding="utf-8").read()))
+    return conn
+
+
+def _texts(text, conn):
+    return [i["text"] for i in complete(text, len(text), conn)["items"]]
+
+
+def test_completion_follows_the_grammar(base):
+    assert _texts("list ", base) == ["citations", "places", "sources"]
+    assert _texts("list citations of ", base) == ["S1", "S2"]
+    assert _texts("show ", base) == ["P1"]
+    assert _texts("K9 = conclude Q1 retained ", base) == [
+        "improbable", "possible", "probable", "proved"]
+    assert "replaces" in _texts("link K1 ", base)
+    assert "derives from" in _texts("link K1 ", base)
+    assert _texts('source "x" ', base) == ["origin", "reference", "type", "url"]
+    assert _texts('source "x', base) == []          # inside a string
+
+
+def test_completion_in_blocks(base):
+    assert _texts("from S1:\n    ", base) == ["citation", "from"]
+    assert _texts("from C1:\n    ", base) == ["evidence", "mention"]
+    assert _texts("from Q1:\n    ", base) == ["conclude"]
+    assert "Birth" in _texts("from C1:\n    E9 = evidence ", base)
+    roles = _texts("from C1:\n    E9 = evidence Birth M1 as ", base)
+    assert "Child" in roles and '"Baptized person"' in roles
+    after = _texts("from C1:\n    E9 = evidence Birth ", base)
+    assert "M1" in after and "primary" in after and "P1" not in after
+
+
+def test_completion_of_code_lists(base):
+    text = "K9 = conclude Q1 proved P1 as Child supported by "
+    assert _texts(text, base) == ["E1", "E2", "E3", "E4", "E5"]
+    assert _texts('Q9 = question Birth "x" about P1, ', base) == ["P1"]
+
+
+def test_completion_falls_back_after_an_error(base):
+    assert "P1" in _texts("foo bar P", base)
+
+
+# --------------------------------------------------------------------------- errors
+
+def _error(conn, text):
+    with pytest.raises((DslSyntaxError, DslError)) as info:
+        list(Executor(conn).run(text))
+    return info.value
+
+
+def test_hint_for_a_misspelled_statement(base):
+    exc = _error(base, 'citaton of S1')
+    assert "Vouliez-vous dire « citation » ?" in exc.hint
+    assert "Aide : help citation" in exc.hint
+    assert "help citation" in exc.pretty()
+
+
+def test_hint_for_a_misspelled_clause_and_value(base):
+    assert "« sources »" in _error(base, "list sourcs").hint
+    exc = _error(base, "from C1:\n    E9 = evidence Brith M1 as Child\n")
+    assert "« Birth »" in exc.hint and "help evidence" in exc.hint
+
+
+def test_hint_for_an_unknown_code(base):
+    exc = _error(base, "show P9")
+    assert "« P1 »" in exc.hint and "help show" in exc.hint
+
+
+def test_web_help_and_error_hint(base):
+    console = Console(base, ":memory:")
+    data = console.run("help evidence", remember=False)["results"][0]
+    assert data["kind"] == "topic" and data["example_tokens"] and data["syntax_tokens"]
+    err = console.run("citaton of S1", remember=False)["error"]
+    assert err["topic"] == "citation" and "Vouliez-vous dire" in err["hint"]

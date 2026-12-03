@@ -153,8 +153,10 @@ function requestHighlight(text) {
   const seq = ++state.hlSeq;
   hlTimer = setTimeout(async () => {
     try {
-      const { tokens } = await api("/api/highlight", { text });
+      const pos = input.selectionStart;
+      const { tokens, signature } = await api("/api/highlight", { text, pos });
       if (seq !== state.hlSeq || input.value !== text) return;
+      showSignature(text, signature);
       state.tokens = tokens;
       state.tokensText = text;
       state.tokensFresh = true;
@@ -162,6 +164,42 @@ function requestHighlight(text) {
       hl.append("​");
     } catch (_) { /* server gone: keep plain text */ }
   }, 25);
+}
+
+// ------------------------------------------------------------------ signature
+
+const sigBar = $("#signature");
+
+/** The syntax of the statement being typed, under the input. */
+function showSignature(text, sig) {
+  if (/^\s*(help|aide|\?|\.help)\b/i.test(text)) {
+    sigBar.replaceChildren(el("span", { class: "dim" },
+      "help SUJET : source, citation, evidence, person, conclude, dates, example…"));
+    return;
+  }
+  if (!sig) {
+    sigBar.replaceChildren(el("span", { class: "dim" }, "Tapez ",
+      helpLink("help"), " pour l'aide, ", helpLink("help example"),
+      " pour un scénario complet."));
+    return;
+  }
+  const code = el("span", { class: "sig" });
+  renderTokens(code, sig.tokens);
+  sigBar.replaceChildren(code, el("span", { class: "dim" }, "  · "), helpLink(`help ${sig.topic}`));
+}
+
+/** A link that runs a help command. */
+function helpLink(cmd, label) {
+  return el("a", {
+    class: "help-link", href: "#", title: `exécuter ${cmd}`,
+    onclick: (e) => { e.preventDefault(); run(cmd); },
+  }, label || cmd);
+}
+
+let caretTimer = null;
+function caretMoved() {
+  clearTimeout(caretTimer);
+  caretTimer = setTimeout(() => requestHighlight(input.value), 60);
 }
 
 function autoGrow() {
@@ -272,7 +310,7 @@ function openMenu(items, start) {
   menu.replaceChildren(...items.map((it, i) => el("li", {
     role: "option",
     onmousedown: (e) => { e.preventDefault(); state.menuSel = i; acceptMenu(); },
-  }, el("span", { class: "t" }, it.text), el("span", { class: "k" }, it.kind))));
+  }, el("span", { class: "t" }, it.text), el("span", { class: "k" }, it.meta || it.kind))));
   menu.hidden = false;
   selectMenu(0);
 }
@@ -344,6 +382,10 @@ input.addEventListener("input", () => {
   paintInput();
 });
 input.addEventListener("blur", () => setTimeout(closeMenu, 100));
+input.addEventListener("click", caretMoved);
+input.addEventListener("keyup", (e) => {
+  if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") caretMoved();
+});
 
 document.addEventListener("keydown", (e) => {
   // Typing anywhere goes to the prompt, as in a terminal.
@@ -459,9 +501,80 @@ function renderOne(r) {
       return el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "), linkify(r.message));
     case "table": return renderTable(r);
     case "person": return renderPerson(r);
-    case "help": return el("pre", { class: "help" }, r.text);
+    case "help": return renderHelp(r);
     default: return el("pre", { class: "json" }, JSON.stringify(r, null, 2));
   }
+}
+
+// ------------------------------------------------------------------ help
+
+function renderHelp(h) {
+  if (h.kind === "index") {
+    return el("div", { class: "help" },
+      el("div", { class: "title" }, h.title),
+      el("p", {}, h.intro),
+      h.groups.map((g) => el("div", { class: "help-group" },
+        el("h4", {}, g.title),
+        el("ul", {}, g.topics.map((t) => el("li", {},
+          helpLink(`help ${t.name}`, t.name), el("span", { class: "dim" }, " " + t.summary)))))),
+      el("ul", { class: "tips" }, h.tips.map((t) => el("li", { class: "dim" }, t))));
+  }
+  if (h.kind === "notfound") {
+    const div = el("div", { class: "help" }, h.message, " ");
+    if (h.suggestions.length) {
+      div.append("Vouliez-vous dire ");
+      h.suggestions.forEach((s, i) => { if (i) div.append(", "); div.append(helpLink(`help ${s}`)); });
+      div.append(" ? ");
+    }
+    div.append(el("span", { class: "dim" }, "Liste des sujets : "), helpLink("help"));
+    return div;
+  }
+  const box = el("div", { class: "help" },
+    el("div", { class: "title" }, h.title),
+    el("div", { class: "dim" }, h.summary));
+  if (h.syntax) {
+    const pre = el("pre", { class: "syntax" });
+    renderTokens(pre, h.syntax_tokens);
+    box.append(el("h4", {}, "Syntaxe"), pre);
+  }
+  if (h.text) box.append(el("p", {}, h.text));
+  if (h.examples.length) {
+    box.append(el("h4", {}, "Exemples ", el("span", { class: "dim" }, "· cliquer pour insérer dans la saisie")));
+    h.examples.forEach((ex, i) => box.append(exampleBlock(ex, h.example_tokens[i])));
+  }
+  if (h.see.length) {
+    const see = el("div", { class: "see dim" }, "Voir aussi : ");
+    h.see.forEach((s, i) => { if (i) see.append(", "); see.append(helpLink(`help ${s}`, s)); });
+    box.append(see);
+  }
+  return box;
+}
+
+/** An example of the help: click to put it in the input, or copy it. */
+function exampleBlock(text, tokens) {
+  const pre = el("pre", {
+    class: "example", tabindex: "0", role: "button", title: "insérer dans la saisie",
+    onclick: () => useExample(text),
+    onkeydown: (e) => { if (e.key === "Enter") useExample(text); },
+  });
+  renderTokens(pre, tokens || [["", text]]);
+  const copy = el("button", {
+    class: "btn copy", type: "button", title: "copier dans le presse-papiers",
+    onclick: async (e) => {
+      e.stopPropagation();
+      try { await navigator.clipboard.writeText(text); copy.textContent = "copié"; }
+      catch (_) { copy.textContent = "impossible"; }
+      setTimeout(() => { copy.textContent = "copier"; }, 1200);
+    },
+  }, "copier");
+  return el("div", { class: "example-wrap" }, pre, copy);
+}
+
+function useExample(text) {
+  // A block must end with an empty line to run, as when typed.
+  setInput(text);
+  input.focus();
+  scrollDown();
 }
 
 function renderCreated(list) {
@@ -497,7 +610,19 @@ function renderError(err) {
       .then(({ tokens }) => renderMarked(src, tokens, span)).catch(() => {});
     div.append(src);
   }
+  if (err.hint) div.append(renderHint(err.hint));
   return div;
+}
+
+/** Suggestion under an error: "Vouliez-vous dire", syntax, help link. */
+function renderHint(hint) {
+  const box = el("div", { class: "hint" });
+  for (const line of hint.split("\n")) {
+    const m = /^Aide : (help(?: \S+)?)$/.exec(line);
+    if (m) box.append(el("div", {}, "Aide : ", helpLink(m[1])));
+    else box.append(el("div", {}, line));
+  }
+  return box;
 }
 
 /** Tokens with the characters [from, to) wrapped in a <mark>. */
@@ -662,8 +787,8 @@ function welcome(meta) {
       el("span", { class: "dim" }, `  v${meta.version}`)),
     el("div", {}, "base: ", meta.db),
     el("div", { class: "dim" },
-      "Type a DSL statement, ", el("span", { class: "t-meta" }, ".help"),
-      " for help. Click a code to open it.")));
+      "Tapez une instruction du DSL. ", helpLink("help"), " : aide, ",
+      helpLink("help example"), " : scénario complet. Cliquez un code pour l'ouvrir.")));
 }
 
 async function init() {
