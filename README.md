@@ -94,6 +94,7 @@ gen> list sources
 gen> list places
 gen> list citations of S1
 gen> list questions of P1
+gen> list evidences of C1
 gen> show P1
 ```
 
@@ -101,7 +102,7 @@ gen> show P1
 
 - **Toute la grammaire 0.7** : sources, citations, lieux, mentions, preuves, personnes, identifications, questions, conclusions, `retain` / `reject` / `propose`, `link`, blocs `from` imbriqués.
 - **Codes attribués automatiquement** : on crée un objet sans code, l'application attribue le suivant (`S`, `C`, `M`, `E`, `P`, `Q`, `K`, `L` + numéro libre) et l'affiche dans le message de création. Une création de source, de citation ou de question terminée par `:` ouvre son bloc ; `@nom = …` donne un nom local, utilisable à la place d'un code pendant le script ou la session.
-- **Requêtes de lecture** : `list sources`, `list places`, `list citations [of S]`, `list questions [of P]`, `show P` (dossier complet d'une personne : noms, identifications, questions, conclusions et preuves avec citation et source).
+- **Requêtes de lecture** : `list sources`, `list places`, `list citations [of S]`, `list questions [of P]`, `list evidences [of C|S|P]`, `show P` (dossier complet d'une personne : noms, identifications, questions, conclusions et preuves avec citation et source).
 - **Règles sémantiques** de la grammaire : code unique dans toute la base, type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.
 - **Exécution** : chaque instruction est atomique et écrite immédiatement ; un script s'arrête à la première erreur, avec son numéro de ligne.
 - **Dates** : grégorien, julien et républicain (mois 13 = jours complémentaires), fourchette en jours juliens. `about` élargit l'intervalle de 5 ans de chaque côté (choix à valider).

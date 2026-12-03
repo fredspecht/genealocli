@@ -53,6 +53,13 @@ def test_run_questions_of_person(console):
     assert table["rows"][0]["code"] == "Q1" and table["rows"][0]["retained"] == "K1"
 
 
+def test_run_evidences_of_citation(console):
+    table = console.run("list evidences of C1")["results"][0]
+    assert table["title"] == "Evidences of C1"
+    assert table["rows"][0]["code"] == "E1" and table["rows"][0]["date"] == "31/05/1986"
+    assert table["rows"][0]["citation"] == "C1"
+
+
 def test_run_person(console):
     person = console.run("show P1")["results"][0]
     assert person["result"] == "person" and person["name"] == "Frédéric Specht"

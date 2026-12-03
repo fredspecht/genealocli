@@ -85,6 +85,7 @@ def test_current_statement_and_signature():
     sig = signature("list ci")
     assert sig["topic"] == "list" and "citations" in sig["signature"]
     assert "list questions [of PERSONNE]" in signature("list q")["signature"]
+    assert "list evidences [of CODE]" in signature("list e")["signature"]
 
 
 @pytest.fixture
@@ -99,7 +100,8 @@ def _texts(text, conn):
 
 
 def test_completion_follows_the_grammar(base):
-    assert _texts("list ", base) == ["citations", "places", "questions", "sources"]
+    assert _texts("list ", base) == ["citations", "evidences", "places", "questions", "sources"]
+    assert sorted(_texts("list evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
     assert _texts("list citations of ", base) == ["S1", "S2"]
     assert _texts("list questions of ", base) == ["P1"]
     assert _texts("show ", base) == ["P1"]

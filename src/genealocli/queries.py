@@ -65,6 +65,48 @@ def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[int],
     return Table(title, ["code", "source", "locator", "text"], [tuple(r) for r in rows], line)
 
 
+# Evidences of a person: those in which a mention identified with the
+# person (identification not rejected) is involved. Takes the person id.
+_PERSON_EVIDENCES = (
+    " JOIN involvement i ON i.id_evidence = e.id_evidence"
+    " JOIN identification idf ON idf.id_mention = i.id_mention"
+    " AND idf.id_person = ? AND idf.status <> 'rejected'"
+    " JOIN role ro ON ro.id_role = i.id_role")
+
+
+def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Optional[int],
+                   of_code: Optional[str], line: int = 0) -> Table:
+    """`list evidences [of CITATION | SOURCE | PERSON]`. For a person, the
+    role of the person in the evidence is added."""
+    columns = ["code", "type", "quality", "kind", "date", "place", "citation"]
+    role = ", group_concat(DISTINCT ro.label)" if of_kind == "person" else ""
+    sql = ("SELECT e.id_evidence, e.code, ft.label, e.information_quality, e.evidence_kind,"
+           f" e.place_text, c.code{role} FROM evidence e"
+           " JOIN fact_type ft USING (id_fact_type)"
+           " JOIN citation c ON c.id_citation = e.id_citation")
+    args: tuple = ()
+    title = "Evidences"
+    if of_kind == "citation":
+        sql += " WHERE e.id_citation = ?"
+    elif of_kind == "source":
+        sql += " WHERE c.id_source = ?"
+    elif of_kind == "person":
+        sql += _PERSON_EVIDENCES
+        columns.append("as")
+    if of_kind is not None:
+        args = (of_id,)
+        title = f"Evidences of {of_code}"
+    sql += " GROUP BY e.id_evidence ORDER BY e.id_evidence"
+    rows = []
+    for r in conn.execute(sql, args).fetchall():
+        dates = _dates(conn, "id_evidence", r[0])
+        date = dates.get("start", {}).get("text")
+        if "end" in dates:
+            date = f"{date or ''} until {dates['end']['text']}".strip()
+        rows.append((r[1], r[2], r[3], r[4], date, r[5], r[6]) + tuple(r[7:]))
+    return Table(title, columns, rows, line)
+
+
 # ---------------------------------------------------------------------------
 # show PERSON
 # ---------------------------------------------------------------------------

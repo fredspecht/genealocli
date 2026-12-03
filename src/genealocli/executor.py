@@ -500,6 +500,13 @@ class Executor:
     # ------------------------------------------------------------------ queries
 
     def _listquery(self, n: ListQuery, owner):
+        if n.what == "evidences":
+            if n.of is None:
+                return queries.list_evidences(self.conn, None, None, None, n.line)
+            tables = ("citation", "source", "person")
+            of_id = self._ref(n.of, tables, n.line)
+            return queries.list_evidences(self.conn, resolve(self.conn, n.of)[0],
+                                          of_id, n.of, n.line)
         table = "person" if n.what == "questions" else "source"
         of_id = self._ref(n.of, table, n.line) if n.of else None
         return queries.list_query(self.conn, n.what, of_id, n.of, n.line)

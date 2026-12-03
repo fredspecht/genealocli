@@ -48,6 +48,31 @@ def test_list_queries(loaded):
     assert isinstance(sources, Table)
 
 
+def test_list_evidences(loaded):
+    all_e, of_c1, of_s2, of_p1 = run(
+        loaded, "list evidences\nlist evidences of C1\nlist evidences of S2\nlist evidences of P1")
+    assert all_e.title == "Evidences"
+    assert all_e.columns == ["code", "type", "quality", "kind", "date", "place", "citation"]
+    assert [r[0] for r in all_e.rows] == ["E1", "E2", "E3", "E4", "E5", "E6"]
+    assert all_e.rows[0] == ("E1", "Birth", "primary", "direct", "31/05/1986", "Strasbourg", "C1")
+    assert [r[0] for r in of_c1.rows] == ["E1", "E2"]
+    assert of_s2.title == "Evidences of S2" and [r[0] for r in of_s2.rows] == ["E3", "E4", "E5"]
+    assert of_p1.columns[-1] == "as"
+    assert of_p1.rows[4][0] == "E5" and of_p1.rows[4][-1] == "Baptized person"
+
+
+def test_list_evidences_of_a_person_skips_rejected_identifications(loaded):
+    run(loaded, """from C1:
+    @m_dad = mention
+    @e_dad = evidence Birth primary direct
+        @m_dad as Father
+@dad = person from @m_dad probable "Father named in the birth record."
+identify M2 as @dad rejected improbable "Not the father."
+""")
+    (of_dad,) = run(loaded, "list evidences of @dad")
+    assert [(r[0], r[-1]) for r in of_dad.rows] == [("E7", "Father")]
+
+
 def test_list_questions_of_a_person(loaded):
     run(loaded, """from C1:
     @m_dad = mention
@@ -110,6 +135,7 @@ def test_generated_codes_continue_numbering(loaded):
     ("list citations of C1", "C1 is a citation, expected a source"),
     ("list questions of S1", "S1 is a source, expected a person"),
     ("list questions of P9", "unknown code P9"),
+    ("list evidences of Q1", "Q1 is a question, expected a citation or source or person"),
     ("show S1", "not yet supported"),
     ("show P9", "unknown code P9"),
     ("from P1:\n    mention", "needs a source, citation or question"),
