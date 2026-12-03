@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Optional
 
-from .dates import format_stored, jdn_to_gregorian
+from .dates import format_stored
 from .results import Dossier, Table
 
 
@@ -75,11 +75,8 @@ def _dates(conn, column: str, ident: int) -> dict:
             "SELECT d.bound, d.year, d.month, d.day, d.qualifier, c.label AS calendar,"
             " d.julian_day_max, d.original_text FROM genealogical_date d"
             f" JOIN calendar c USING (id_calendar) WHERE d.{column} = ?", (ident,)):
-        text = format_stored(r["year"], r["month"], r["day"], r["qualifier"], r["calendar"])
-        if r["qualifier"] == "between" and r["julian_day_max"] is not None:
-            text += f" and {jdn_to_gregorian(r['julian_day_max'])} (gregorian end)"
-            if r["calendar"] == "Gregorian":
-                text = text.replace(" (gregorian end)", "")
+        text = format_stored(r["year"], r["month"], r["day"], r["qualifier"], r["calendar"],
+                             r["julian_day_max"])
         out[r["bound"]] = {"text": text, "written": r["original_text"]}
     return out
 

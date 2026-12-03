@@ -56,3 +56,20 @@ def test_invalid(spec):
 
 def test_republican_complementary_day_in_sextile_year():
     to_stored(DateSpec(IsoDate(3, 13, 6), calendar="republican"))
+
+
+def test_show_format_is_day_first():
+    from genealocli.dates import format_stored, jdn_to_calendar
+    assert format_stored(1986, 5, 31, "exact", "Gregorian") == "31/05/1986"
+    assert format_stored(1850, 5, None, "exact", "Gregorian") == "05/1850"
+    assert format_stored(1850, None, None, "about", "Gregorian") == "about 1850"
+    assert format_stored(1900, 3, None, "before", "Gregorian") == "before 03/1900"
+    assert format_stored(1700, 2, 11, "after", "Julian") == "after 11/02/1700 (julian)"
+    assert format_stored(2, 1, 12, "exact", "French Republican") == "12/01/an II"
+    between = to_stored(DateSpec(IsoDate(1850, 5), "between", IsoDate(1850, 8)))
+    assert format_stored(1850, 5, None, "between", "Gregorian", between.jd_max) \
+        == "between 05/1850 and 08/1850"
+    rep = to_stored(DateSpec(IsoDate(2, 1, 12), "between", IsoDate(3, 13, 5), "republican"))
+    assert format_stored(2, 1, 12, "between", "French Republican", rep.jd_max) \
+        == "between 12/01/an II and 05/13/an III"
+    assert jdn_to_calendar(jdn_julian(1700, 2, 11), "julian") == (1700, 2, 11)

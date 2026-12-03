@@ -172,16 +172,64 @@ def jdn_to_gregorian(j: int) -> str:
     return f"{year:04d}-{month:02d}-{day:02d}"
 
 
-def format_stored(year, month, day, qualifier, calendar_label) -> str:
-    """Readable form of a stored date, e.g. 'about 1850', '1700-02-11 (julian)'."""
-    text = f"{year:04d}"
+def jdn_to_calendar(j: int, calendar: str) -> tuple:
+    """(year, month, day) of a Julian day number in the given calendar."""
+    if calendar == "republican":
+        y = 1
+        while _republican_year_start(y + 1) <= j:
+            y += 1
+        offset = j - _republican_year_start(y)
+        return y, offset // 30 + 1, offset % 30 + 1
+    if calendar == "julian":
+        c = j + 32082
+        b = 0
+    else:
+        a = j + 32044
+        b = (4 * a + 3) // 146097
+        c = a - 146097 * b // 4
+    d = (4 * c + 3) // 1461
+    e = c - 1461 * d // 4
+    m = (5 * e + 2) // 153
+    return (100 * b + d - 4800 + m // 10, m + 3 - 12 * (m // 10),
+            e - (153 * m + 2) // 5 + 1)
+
+
+def _roman(n: int) -> str:
+    out = ""
+    for value, digits in ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"),
+                          (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"),
+                          (5, "V"), (4, "IV"), (1, "I")):
+        while n >= value:
+            out, n = out + digits, n - value
+    return out
+
+
+def _dmy(year, month, day, calendar: str) -> str:
+    """DD/MM/YYYY, MM/YYYY or YYYY; the republican year is written 'an VIII'."""
+    text = f"an {_roman(year)}" if calendar == "republican" else f"{year:04d}"
     if month is not None:
-        text += f"-{month:02d}"
+        text = f"{month:02d}/{text}"
         if day is not None:
-            text += f"-{day:02d}"
-    if qualifier and qualifier != "exact":
+            text = f"{day:02d}/{text}"
+    return text
+
+
+def format_stored(year, month, day, qualifier, calendar_label, jd_max=None) -> str:
+    """Readable form of a stored date, day first: '31/05/1986', 'about 1850',
+    'between 05/1850 and 08/1850', '11/02/1700 (julian)', '12/01/an II'.
+
+    For 'between', the end date comes from jd_max, given with the same
+    precision as the start date."""
+    calendar = next((k for k, v in CALENDAR_LABELS.items() if v == calendar_label),
+                    "gregorian")
+    text = _dmy(year, month, day, calendar)
+    if qualifier == "between" and jd_max is not None:
+        y2, m2, d2 = jdn_to_calendar(jd_max, calendar)
+        end = _dmy(y2, m2 if month is not None else None,
+                   d2 if day is not None else None, calendar)
+        text = f"between {text} and {end}"
+    elif qualifier and qualifier != "exact":
         text = f"{qualifier} {text}"
-    for key, label in CALENDAR_LABELS.items():
-        if label == calendar_label and key != "gregorian":
-            text += f" ({key})"
+    if calendar == "julian":
+        text += " (julian)"
     return text
