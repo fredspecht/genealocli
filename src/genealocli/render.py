@@ -126,14 +126,8 @@ def _level(status, confidence) -> list:
 
 
 def _dossier(d: Dossier) -> list:
-    out = [("class:title", "Person "), ("class:code", d.code), ("", "\n")]
-
-    out.append(("class:header", "  Names\n"))
-    if not d.names:
-        out.append(("class:dim", "    (no concluded name)\n"))
-    for n in d.names:
-        out += [("", "    "), ("class:code", n["conclusion"]), ("", f"  {n['name']}  ")]
-        out += _level(n["status"], n["confidence"]) + [("", "\n")]
+    out = [("class:title", "Person "), ("class:code", d.code)]
+    out += [("", f"  {d.name}\n")] if d.name else [("class:dim", "  (no concluded name)\n")]
 
     out.append(("class:header", "  Identifications\n"))
     if not d.identifications:

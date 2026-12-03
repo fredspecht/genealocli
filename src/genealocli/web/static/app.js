@@ -674,15 +674,9 @@ function badges(status, confidence) {
 }
 
 function renderPerson(d) {
-  const retained = d.names.find((n) => n.status === "retained") || d.names[0];
   const card = el("div", { class: "person" },
     el("h3", {}, el("span", { class: "dim" }, "Person"), codeLink(d.code),
-      retained ? el("span", { class: "name" }, retained.name) : el("span", { class: "dim" }, "(no concluded name)")));
-
-  card.append(el("h4", {}, "Names"));
-  card.append(d.names.length ? el("ul", {}, d.names.map((n) => el("li", { class: "row" },
-    codeLink(n.conclusion), el("span", {}, n.name), badges(n.status, n.confidence))))
-    : el("div", { class: "empty" }, "(none)"));
+      d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(no concluded name)")));
 
   card.append(el("h4", {}, "Identifications"));
   card.append(d.identifications.length ? el("ul", {}, d.identifications.map((i) => el("li", {},

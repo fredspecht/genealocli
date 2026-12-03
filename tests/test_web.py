@@ -48,7 +48,7 @@ def test_run_query_and_codes(console):
 
 def test_run_person(console):
     person = console.run("show P1")["results"][0]
-    assert person["result"] == "person" and person["names"][0]["name"] == "Frédéric Specht"
+    assert person["result"] == "person" and person["name"] == "Frédéric Specht"
 
 
 def test_errors_keep_results_before(console):

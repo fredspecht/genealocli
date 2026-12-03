@@ -119,13 +119,15 @@ def _conclusions_for(conn, question_id: int) -> list:
 def person_dossier(conn: sqlite3.Connection, person_id: int, code: str, line: int = 0) -> Dossier:
     dossier = Dossier(code, line=line)
 
-    for r in conn.execute(
-            "SELECT k.code, n.given_name, n.family_name, n.status, n.confidence"
-            " FROM v_person_name n JOIN conclusion k USING (id_conclusion)"
-            " WHERE n.id_person = ? ORDER BY k.id_conclusion", (person_id,)):
-        full = " ".join(x for x in (r["given_name"], r["family_name"]) if x)
-        dossier.names.append({"conclusion": r["code"], "name": full,
-                              "status": r["status"], "confidence": r["confidence"]})
+    # The names themselves are listed under the Name questions; only the
+    # retained one (or else the first) labels the dossier.
+    r = conn.execute(
+        "SELECT n.given_name, n.family_name FROM v_person_name n"
+        " WHERE n.id_person = ?"
+        " ORDER BY n.status = 'retained' DESC, n.id_conclusion LIMIT 1",
+        (person_id,)).fetchone()
+    if r:
+        dossier.name = " ".join(x for x in (r["given_name"], r["family_name"]) if x) or None
 
     for r in conn.execute(
             "SELECT m.code AS mention, c.code AS citation, c.locator, s.code AS source,"
