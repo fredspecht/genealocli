@@ -64,7 +64,7 @@ def test_repl_session():
     out = "".join(repl.printed)
     assert "created source S1" in out
     assert "created citation C1" in out
-    assert "Citations of S1 (1)" in out and "f. 12" in out
+    assert "Citations de S1 (1)" in out and "f. 12" in out
     assert "Source S1  Parish register" in out
     assert "unknown code S9" in out
 

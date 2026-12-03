@@ -338,10 +338,11 @@ TOPICS = (
             "de conclusions et conclusion retenue. list evidences donne les preuves : "
             "toutes, celles d'une citation (of C1), d'une source (of S1) ou d'une "
             "personne (of P1 : les preuves où figure une mention identifiée à la "
-            "personne, identification non écartée, avec son rôle dans la colonne as). "
-            "Colonnes des preuves : code, type de fait, qualité, type de preuve, date "
-            "(JJ/MM/AAAA), lieu tel qu'écrit, citation. Dans la console web, un code de "
-            "source cliqué lance list citations of S….",
+            "personne, identification non écartée, avec son rôle dans la colonne rôle). "
+            "Colonnes des preuves : code, type, qualité, nature (type de preuve), date "
+            "(JJ/MM/AAAA), lieu tel qu'écrit, citation. Le résultat est en français : "
+            "titres, colonnes et valeurs (types de fait, rôles, qualité, nature, "
+            "origine), comme show ; les mots-clés à saisir restent en anglais.",
        examples=("list sources", "list places", "list citations", "list citations of S1",
                  "list questions", "list questions of P1", "list evidences",
                  "list evidences of C1", "list evidences of P1"),

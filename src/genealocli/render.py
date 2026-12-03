@@ -111,7 +111,7 @@ def _table(t: Table) -> list:
     widths = [max([_width(c)] + [_width(r[i]) for r in cells]) for i, c in enumerate(t.columns)]
     out = [("class:title", f"{t.title} ({len(t.rows)})\n")]
     if not t.rows:
-        return out + [("class:dim", "  (none)\n")]
+        return out + [("class:dim", "  (aucun résultat)\n")]
     head = "  ".join(c.ljust(w) for c, w in zip(t.columns, widths)).rstrip()
     out += [("class:header", "  " + head + "\n")]
     for row in cells:

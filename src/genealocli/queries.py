@@ -1,4 +1,7 @@
-"""Read-only queries: `list ...` and `show PERSON` (grammar rules 13 to 15)."""
+"""Read-only queries: `list ...` and `show ...` (grammar rules 13 to 15).
+
+Their output (titles, columns, values) is in French; the DSL keywords stay
+in English."""
 
 from __future__ import annotations
 
@@ -6,6 +9,7 @@ import sqlite3
 from typing import Optional
 
 from .dates import format_stored
+from .fr import fr
 from .results import CitationSheet, Dossier, SourceSheet, Table
 
 
@@ -31,10 +35,10 @@ def _list_questions(conn, person_id: Optional[int], person_code: Optional[str],
     if person_id is not None:
         sql += " WHERE " + _PERSON_QUESTIONS
         args = (person_id, person_id)
-        title = f"Questions of {person_code}"
+        title = f"Questions de {person_code}"
     rows = conn.execute(sql + " ORDER BY q.id_question", args).fetchall()
-    return Table(title, ["code", "type", "label", "conclusions", "retained"],
-                 [tuple(r) for r in rows], line)
+    return Table(title, ["code", "type", "libellé", "conclusions", "retenue"],
+                 [(r[0], fr(r[1])) + tuple(r[2:]) for r in rows], line)
 
 
 def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[int],
@@ -46,13 +50,14 @@ def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[int],
     if what == "sources":
         rows = conn.execute(
             "SELECT code, title, source_type, origin FROM source ORDER BY id_source").fetchall()
-        return Table("Sources", ["code", "title", "type", "origin"], [tuple(r) for r in rows], line)
+        return Table("Sources", ["code", "titre", "type", "origine"],
+                     [tuple(r[:3]) + (fr(r[3]),) for r in rows], line)
     if what == "places":
         rows = conn.execute(
             "SELECT p.code, p.label, p.place_type, parent.code FROM place p"
             " LEFT JOIN place parent ON parent.id_place = p.id_parent_place"
             " ORDER BY p.id_place").fetchall()
-        return Table("Places", ["code", "label", "type", "in"], [tuple(r) for r in rows], line)
+        return Table("Lieux", ["code", "libellé", "type", "dans"], [tuple(r) for r in rows], line)
     sql = ("SELECT c.code, s.code, c.locator, c.transcription FROM citation c"
            " JOIN source s USING (id_source)")
     args: tuple = ()
@@ -60,9 +65,9 @@ def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[int],
     if of_id is not None:
         sql += " WHERE c.id_source = ?"
         args = (of_id,)
-        title = f"Citations of {of_code}"
+        title = f"Citations de {of_code}"
     rows = conn.execute(sql + " ORDER BY c.id_citation", args).fetchall()
-    return Table(title, ["code", "source", "locator", "text"], [tuple(r) for r in rows], line)
+    return Table(title, ["code", "source", "référence", "texte"], [tuple(r) for r in rows], line)
 
 
 # Evidences of a person: those in which a mention identified with the
@@ -78,32 +83,33 @@ def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Opti
                    of_code: Optional[str], line: int = 0) -> Table:
     """`list evidences [of CITATION | SOURCE | PERSON]`. For a person, the
     role of the person in the evidence is added."""
-    columns = ["code", "type", "quality", "kind", "date", "place", "citation"]
+    columns = ["code", "type", "qualité", "nature", "date", "lieu", "citation"]
     role = ", group_concat(DISTINCT ro.label)" if of_kind == "person" else ""
     sql = ("SELECT e.id_evidence, e.code, ft.label, e.information_quality, e.evidence_kind,"
            f" e.place_text, c.code{role} FROM evidence e"
            " JOIN fact_type ft USING (id_fact_type)"
            " JOIN citation c ON c.id_citation = e.id_citation")
     args: tuple = ()
-    title = "Evidences"
+    title = "Preuves"
     if of_kind == "citation":
         sql += " WHERE e.id_citation = ?"
     elif of_kind == "source":
         sql += " WHERE c.id_source = ?"
     elif of_kind == "person":
         sql += _PERSON_EVIDENCES
-        columns.append("as")
+        columns.append("rôle")
     if of_kind is not None:
         args = (of_id,)
-        title = f"Evidences of {of_code}"
+        title = f"Preuves de {of_code}"
     sql += " GROUP BY e.id_evidence ORDER BY e.id_evidence"
     rows = []
     for r in conn.execute(sql, args).fetchall():
-        dates = _dates(conn, "id_evidence", r[0])
+        dates = _dates(conn, "id_evidence", r[0], "fr")
         date = dates.get("start", {}).get("text")
         if "end" in dates:
-            date = f"{date or ''} until {dates['end']['text']}".strip()
-        rows.append((r[1], r[2], r[3], r[4], date, r[5], r[6]) + tuple(r[7:]))
+            date = f"{date or ''} jusqu'à {dates['end']['text']}".strip()
+        roles = tuple(", ".join(fr(x) for x in (v or "").split(",") if x) for v in r[7:8])
+        rows.append((r[1], fr(r[2]), fr(r[3]), fr(r[4]), date, r[5], r[6]) + roles)
     return Table(title, columns, rows, line)
 
 

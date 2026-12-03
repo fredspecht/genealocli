@@ -646,14 +646,14 @@ function renderMarked(target, tokens, span) {
   target.replaceChildren(part(before), mark, part(after));
 }
 
-const CODE_COLUMNS = new Set(["code", "source", "in", "retained", "citation"]);
-const WIDE_COLUMNS = new Set(["title", "text", "locator", "label"]);
+const CODE_COLUMNS = new Set(["code", "source", "dans", "retenue", "citation"]);
+const WIDE_COLUMNS = new Set(["titre", "texte", "référence", "libellé"]);
 
 function renderTable(t) {
   const wrap = el("div", {},
     el("div", { class: "title" }, t.title, " ", el("span", { class: "count" }, `(${t.rows.length})`)));
   if (!t.rows.length) {
-    wrap.append(el("div", { class: "empty" }, "(none)"));
+    wrap.append(el("div", { class: "empty" }, "(aucun résultat)"));
     return wrap;
   }
   const cols = t.columns || Object.keys(t.rows[0]);

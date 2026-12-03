@@ -43,8 +43,8 @@ Même principe que la console du terminal (on tape des instructions du DSL en ba
 - coloration syntaxique pendant la saisie (le même lexer que le terminal, couleurs adaptées au thème clair ou sombre) ;
 - complétion par Tab des mots-clés et des codes existants (menu quand il y a plusieurs choix, avec le type de chaque code) ;
 - historique partagé avec la console du terminal (`~/.genealocli_history`) ;
-- résultats dessinés : tableaux pour `list`, fiche pour `show P1` (noms, identifications, questions, conclusions avec statut et confiance, preuves pour et contre) ;
-- codes cliquables : une personne lance `show P1`, une source `list citations of S1`, les autres codes s'insèrent dans la saisie ;
+- résultats dessinés, en français : tableaux pour `list`, fiches pour `show P1` (identifications, questions, conclusions avec statut et confiance, preuves pour et contre), `show S1` et `show C1` ;
+- codes cliquables : une personne, une source ou une citation lance `show`, les autres codes s'insèrent dans la saisie ;
 - glisser-déposer d'un fichier `.gen` pour l'exécuter, `.load FICHIER`, `.json` (vue JSON brute), `.clear` ou Ctrl+L.
 
 Le serveur n'utilise que la bibliothèque standard de Python. Il écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes venant d'autres sites.
@@ -102,7 +102,7 @@ gen> show P1
 
 - **Toute la grammaire 0.7** : sources, citations, lieux, mentions, preuves, personnes, identifications, questions, conclusions, `retain` / `reject` / `propose`, `link`, blocs `from` imbriqués.
 - **Codes attribués automatiquement** : on crée un objet sans code, l'application attribue le suivant (`S`, `C`, `M`, `E`, `P`, `Q`, `K`, `L` + numéro libre) et l'affiche dans le message de création. Une création de source, de citation ou de question terminée par `:` ouvre son bloc ; `@nom = …` donne un nom local, utilisable à la place d'un code pendant le script ou la session.
-- **Requêtes de lecture** : `list sources`, `list places`, `list citations [of S]`, `list questions [of P]`, `list evidences [of C|S|P]`, `show P` (dossier complet d'une personne : noms, identifications, questions, conclusions et preuves avec citation et source).
+- **Requêtes de lecture** : `list sources`, `list places`, `list citations [of S]`, `list questions [of P]`, `list evidences [of C|S|P]`, `show P|S|C` (dossier complet d'une personne : identifications, questions, conclusions et preuves avec citation et source ; fiche d'une source ou d'une citation). Le résultat des requêtes est en français, les mots-clés restent en anglais.
 - **Règles sémantiques** de la grammaire : code unique dans toute la base, type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.
 - **Exécution** : chaque instruction est atomique et écrite immédiatement ; un script s'arrête à la première erreur, avec son numéro de ligne.
 - **Dates** : grégorien, julien et républicain (mois 13 = jours complémentaires), fourchette en jours juliens. `about` élargit l'intervalle de 5 ans de chaque côté (choix à valider).
