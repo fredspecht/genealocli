@@ -43,7 +43,7 @@ class Executor:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self.conn = conn
         self._src_lines: list = []
-        # Local names (`@fred = mention`) -> code given by the application.
+        # Local names (`@fred = person`, `mentions @fred`) -> code given by the application.
         # They live as long as the executor: the script, or the console session.
         self.names: dict = {}
 

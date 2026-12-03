@@ -133,6 +133,8 @@ class Place:
 
 @dataclass(frozen=True)
 class Mention:
+    """One mention. Not a statement of its own: `mentions @a, @b` gives one
+    Mention per name to the executor."""
     line: int
     code: Optional[str]
 
@@ -287,13 +289,13 @@ _TOP = {
     "link": "_link", "list": "_list", "show": "_show",
 }
 _BLOCK = {
-    "citation": "_citation", "mention": "_mention", "mentions": "_mentions",
+    "citation": "_citation", "mentions": "_mentions",
     "evidence": "_evidence",
     "conclude": "_conclude",
 }
 _ASSIGNABLE = frozenset(
     {"source", "citation", "place", "person", "question", "conclude",
-     "mention", "evidence"})
+     "evidence"})
 
 # Statements that may end with ':' to open the block of the object they create.
 _BLOCK_OWNERS = (Source, Citation, Question)
@@ -636,6 +638,11 @@ class _Parser:
         if tok.kind != "WORD":
             cur.unexpected("a statement keyword", tok)
         kw = tok.value.lower()
+        if kw == "mention":
+            # Former form `@x = mention`: mentions are created with `mentions`.
+            example = f"mentions {code}" if code and code.startswith("@") else "mentions @nom"
+            self.err(f"'mention' is no longer a statement; write: {example} "
+                     "(one or more names: mentions @jean, @marie)", tok)
         table = _BLOCK if in_block else _TOP
         method = table.get(kw)
         if method is None:
@@ -643,7 +650,7 @@ class _Parser:
                 self.err("a 'from' block cannot be given a code", tok)
             if in_block and kw in _TOP:
                 self.err(f"'{tok.raw}' is not allowed inside a 'from' block; "
-                         "allowed there: citation, mention, mentions, evidence, conclude, "
+                         "allowed there: citation, mentions, evidence, conclude, "
                          "from", tok)
             if not in_block and kw in _BLOCK:
                 self.err(f"'{tok.raw}' is only allowed inside a 'from' block", tok)
@@ -839,9 +846,6 @@ class _Parser:
         return Place(kw.line, code, label, **got)
 
     # ---- evidence layer ----------------------------------------------------------
-
-    def _mention(self, cur, kw, code, in_block):
-        return Mention(kw.line, code)
 
     def _mentions(self, cur, kw, code, in_block):
         names = []

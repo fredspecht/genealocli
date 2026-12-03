@@ -28,7 +28,7 @@ check("A source opens its block", isinstance(fb, FromBlock) and fb.owner is None
 cb = fb.items[0]
 check("A nested citation block", isinstance(cb, FromBlock) and isinstance(cb.head, Citation)
       and cb.head.text.startswith("Frédéric") and cb.head.source is None)
-check("A mention name", cb.items[0] == Mention(7, "@m_birth"))
+check("A mention name", cb.items[0] == Mentions(7, ("@m_birth",)))
 ev1 = cb.items[1]
 check("A evidence", ev1.code == "@e_birth" and ev1.fact_type == "Birth" and ev1.quality == "primary"
       and ev1.kind == "direct" and ev1.start.written == "31 May 1986"
@@ -120,12 +120,12 @@ fails("conclude w/o supported by", "from Q1:\n conclude proved because \"x\"", 2
 fails("conclude needs question outside block", "conclude proved supported by E1", 1, "needs a question code")
 fails("conclude has question in block", "from Q1:\n conclude Q1 proved supported by E1", 2, "takes no question")
 fails("citation outside block w/o of", "citation", 1, "'of'")
-fails("mention outside block", "mention", 1, "only allowed inside")
+fails("mentions outside block (2)", "mentions @a", 1, "only allowed inside")
 fails("source inside block", 'from S1:\n source "x"', 2, "not allowed inside")
 fails("empty block", "from S1:\nlist sources", 1, "indented block")
 fails("tab indent", "from S1:\n\tcitation", 2, "tabs")
 fails("bad indent top", "  list sources", 1, "indentation")
-fails("inconsistent indent", "from C1:\n    mention\n  mention", 3, "indentation")
+fails("inconsistent indent", "from C1:\n    mentions @a\n  mentions @b", 3, "indentation")
 fails("keyword as code", "source = source \"x\"", 1, "reserved")
 fails("code on query", "X = list sources", 1, "cannot be given a code")
 fails("trailing garbage", "list sources now", 1, "end of statement")
@@ -143,7 +143,10 @@ fails("mentions outside block", "mentions @a", 1, "only allowed inside")
 fails("ending colon elsewhere", "list sources:", 1, "only 'from CODE:'")
 fails("colon on a place", 'place "x":\n    citation', 1, "only 'from CODE:'")
 fails("creation block not indented", 'source "x":\nlist sources', 1, "indented block")
-fails("mention block in citation block", 'source "x":\n    citation:\n        mention:\n            mention', 3, "only 'from CODE:'")
+fails("mentions block in citation block", 'source "x":\n    citation:\n        mentions @a:\n            mentions @b', 3, "only 'from CODE:'")
+fails("old form @x = mention", "from C1:\n    @jean = mention", 2, "write: mentions @jean")
+fails("old form M1 = mention", "from C1:\n    M1 = mention", 2, "write: mentions @nom")
+fails("old form anonymous mention", "from C1:\n    mention", 2, "no longer a statement")
 fails("local name as fact type", "from C1:\n    evidence @x M1 as Child", 2, "unexpected")
 
 

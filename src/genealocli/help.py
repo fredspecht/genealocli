@@ -87,7 +87,7 @@ TOPICS = (
            'text "Frédéric Specht, né le 31 mai 1986 à Strasbourg"',
            'source "Registre paroissial d\'Ittenheim":\n'
            '    citation locator "folio 12" text "baptisé le 20 octobre 1986":\n'
-           '        @m = mention\n'
+           '        mentions @m\n'
            '        evidence Baptism primary direct @m as "Baptized person", on 1986-10-20',
            'list citations of S1',
        ),
@@ -116,7 +116,7 @@ TOPICS = (
        "ou une question",
        signature="from CODE:  ou  source/citation/question …:   puis éléments indentés",
        syntax='source …:   ou   from SOURCE:      citation …   (et son bloc)\n'
-              'citation …: ou   from CITATION:    mention …    et   evidence …\n'
+              'citation …: ou   from CITATION:    mentions …   et   evidence …\n'
               'question …: ou   from QUESTION:    conclude …   (sans code de question)',
        text="Une création de source, de citation ou de question terminée par « : » "
             "ouvre le bloc du nouvel objet. from CODE: (ou from @nom:) rouvre le bloc "
@@ -128,7 +128,7 @@ TOPICS = (
        examples=(
            'source "Acte de naissance" origin original:\n'
            '    citation locator "acte n° 1234":\n'
-           '        @m = mention\n'
+           '        mentions @m\n'
            '        evidence Birth primary direct\n'
            '            @m as Child, on 1986-05-31, at "Strasbourg"',
            'from Q1:\n'
@@ -140,27 +140,27 @@ TOPICS = (
        aliases=("bloc", "block", "blocs", "indentation")),
 
     # ------------------------------------------------------------- evidence layer
-    _T("mention", "mention : une personne nommée dans une citation", "Couche preuve",
-       "une personne telle qu'elle apparaît dans une citation",
-       signature="[@nom =] mention   ou   mentions @nom {, @nom}   (dans le bloc d'une citation)",
+    _T("mention", "mentions : les personnes nommées dans une citation", "Couche preuve",
+       "les personnes telles qu'elles apparaissent dans une citation",
+       signature="mentions @nom {, @nom}   (dans le bloc d'une citation, une mention par nom)",
        syntax="citation …:   ou   from CITATION:\n"
-              "    [@nom =] mention\n"
               "    mentions @nom { , @nom }        (une mention par nom)",
        text="Une mention représente une personne telle qu'elle apparaît dans le "
             "document, avant toute conclusion sur son identité. Elle n'existe que dans "
-            "le bloc d'une citation. Donnez-lui un nom (@nom = mention) : les preuves "
-            "la désignent par @nom as ROLE, et person … from @nom ou identify la "
-            "relient à une personne. Une citation nomme souvent plusieurs personnes : "
-            "mentions @jean, @marie, @pierre crée une mention par nom en une seule "
-            "ligne (virgules facultatives), et affiche le code attribué à chacune.",
+            "le bloc d'une citation, et se crée toujours avec un nom : mentions @jean, "
+            "@marie, @pierre crée une mention par nom (virgules facultatives) et "
+            "affiche le code attribué à chacune ; mentions @jean en crée une seule. "
+            "Les preuves la désignent par @nom as ROLE, et person … from @nom ou "
+            "identify la relient à une personne. L'ancienne forme @nom = mention "
+            "n'existe plus.",
        examples=(
            'from C1:\n'
            '    mentions @jean, @marie, @pierre',
            'from C1:\n'
-           '    @jean = mention',
+           '    mentions @jean',
        ),
        see=("evidence", "person", "identify"),
-       aliases=("mentions", "individu")),
+       aliases=("mentions", "individu", "personnes nommées")),
 
     _T("evidence", "evidence : saisir une preuve", "Couche preuve",
        "ce qu'une citation affirme : un fait, ses mentions, sa date et son lieu tels "
@@ -187,7 +187,7 @@ TOPICS = (
             "lignes suivantes, plus indentées.",
        examples=(
            'from C1:\n'
-           '    @fred = mention\n'
+           '    mentions @fred\n'
            '    evidence Birth primary direct\n'
            '        @fred as Child, on 1986-05-31 written "31 mai 1986", at "Strasbourg"\n'
            '    evidence Name primary direct\n'
@@ -444,7 +444,7 @@ TOPICS = (
             "message de création. Pour désigner l'objet plus loin, deux moyens : "
             "terminer la création d'une source, d'une citation ou d'une question par "
             "« : » pour ouvrir directement son bloc, ou lui donner un nom local "
-            "(@fred = mention) utilisable à la place d'un code (@fred as Child, "
+            "(@fred = person, mentions @fred) utilisable à la place d'un code (@fred as Child, "
             "person from @fred, from @acte:). Un nom vit le temps du script ou de la "
             "session de la console ; ensuite, on utilise le code affiché, unique dans "
             "toute la base. La forme CODE = … reste acceptée pour imposer un code.",
@@ -489,7 +489,7 @@ TOPICS = (
            'origin original:\n'
            '    citation locator "acte n° 1234"\n'
            '            text "Frédéric Specht, né le 31 mai 1986 à Strasbourg":\n'
-           '        @m_naissance = mention\n'
+           '        mentions @m_naissance\n'
            '        @e_naissance = evidence Birth primary direct\n'
            '            @m_naissance as Child, on 1986-05-31 written "31 mai 1986", '
            'at "Strasbourg"\n'
@@ -498,7 +498,7 @@ TOPICS = (
            'source "Acte de baptême (exemple)" type "parish register" '
            'origin original:\n'
            '    citation locator "registre 1986, folio 12":\n'
-           '        @m_bapteme = mention\n'
+           '        mentions @m_bapteme\n'
            '        @e_naissance2 = evidence Birth secondary direct\n'
            '            @m_bapteme as Child, on 1986-05-31, at "Strasbourg"',
            '@fred = person from @m_naissance proved "Créée à partir de l\'acte de naissance."',
@@ -554,7 +554,7 @@ STATEMENT_TOPIC = {
 KEYWORD_DOC = {
     "source": "créer une source", "citation": "citer un passage d'une source",
     "place": "créer un lieu normalisé", "from": "bloc rattaché à un objet",
-    "mention": "personne nommée dans la citation",
+    "mention": "ancienne forme, remplacée par mentions",
     "mentions": "plusieurs mentions : mentions @a, @b", "evidence": "saisir une preuve",
     "person": "créer une personne", "question": "poser une question",
     "conclude": "conclure sur une question", "identify": "relier mention et personne",
