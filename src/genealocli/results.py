@@ -68,9 +68,13 @@ class DslError(Exception):
         self.message = message
         self.line = line
         self.source_line = source_line
+        self.statement: Optional[str] = None   # keyword of the failing statement
+        self.hint: Optional[str] = None        # suggestion, set by the help layer
 
     def pretty(self) -> str:
         head = f"Error, line {self.line}: {self.message}"
         if self.source_line:
-            return f"{head}\n  {self.source_line.strip()}"
+            head = f"{head}\n  {self.source_line.strip()}"
+        if self.hint:
+            head += "\n  " + self.hint.replace("\n", "\n  ")
         return head

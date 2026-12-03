@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
 from pathlib import Path
 
@@ -16,50 +15,42 @@ from prompt_toolkit.lexers import PygmentsLexer
 from prompt_toolkit.shortcuts import print_formatted_text
 from prompt_toolkit.styles import Style
 
-from .database import all_codes
-from .dsl.syntax import KEYWORDS
+from .assist import complete, signature
 from .executor import DslError, DslSyntaxError, Executor
+from .help import help_for, is_help_command
 from .highlight import STYLE, GenealogyDslLexer
-from .render import render
+from .render import dsl_fragments, render
 
-_WORD = re.compile(r"[A-Za-z0-9_-]+")
-
-HELP = """\
-Type DSL statements; they are written to the base as soon as they are valid.
-
-  Enter            runs a one-line statement
-  a line ending with ':' (from S1:) opens a block: finish it with an empty line
-  Alt+Enter / Esc Enter   new line inside a statement (continuation lines)
-  Tab              completes keywords and existing codes
-  Up / Down        history
-
-Queries:  list sources | list places | list citations [of S1] | show P1
-
-Commands:
-  .help            this help
-  .load FILE       run a script file
-  .json            toggle JSON output of the results
-  .quit            leave (Ctrl-D works too)
-"""
+TOOLBAR_IDLE = ("help : aide   help SUJET : syntaxe et exemples   "
+                "help example : scénario complet   Tab : compléter")
 
 
 class DslCompleter(Completer):
-    """Completes keywords and the codes already in the base."""
+    """Completes what the grammar accepts at the cursor: keywords, codes of
+    the expected kind, fact types, roles (see assist.complete)."""
 
     def __init__(self, conn: sqlite3.Connection) -> None:
         self.conn = conn
 
     def get_completions(self, document, complete_event):
-        word = document.get_word_before_cursor(pattern=_WORD)
-        if not word:
+        text = document.text
+        if text.strip().startswith(".") or is_help_command(text):
             return
-        low = word.lower()
-        for code in all_codes(self.conn):
-            if code.startswith(word) and code != word:
-                yield Completion(code, -len(word), display_meta="code")
-        for kw in sorted(KEYWORDS):
-            if kw.startswith(low) and kw != low:
-                yield Completion(kw, -len(word), display_meta="keyword")
+        res = complete(text, document.cursor_position, self.conn)
+        for item in res["items"]:
+            yield Completion(item["text"], -len(res["word"]), display=item["text"],
+                             display_meta=item["meta"])
+
+
+def toolbar_text(text: str, pos: int) -> list:
+    """Bottom bar: the syntax of the statement being typed."""
+    if is_help_command(text):
+        return [("class:toolbar.dim", "help SUJET : source, citation, evidence, person, "
+                                      "conclude, dates, example…")]
+    sig = signature(text, pos)
+    if sig is None:
+        return [("class:toolbar.dim", TOOLBAR_IDLE)]
+    return dsl_fragments(sig["signature"]) + [("class:toolbar.dim", f"   · help {sig['topic']}")]
 
 
 def is_complete(text: str) -> bool:
@@ -117,6 +108,7 @@ class Repl:
             history=history,
             completer=DslCompleter(conn),
             complete_while_typing=False,
+            bottom_toolbar=self._toolbar,
             multiline=True,
             key_bindings=_bindings(),
             prompt_continuation=lambda width, n, soft: FormattedText(
@@ -124,13 +116,18 @@ class Repl:
             include_default_pygments_style=False,
         )
 
+    def _toolbar(self):
+        doc = self.session.default_buffer.document
+        return toolbar_text(doc.text, doc.cursor_position)
+
     def out(self, fragments) -> None:
         print_formatted_text(FormattedText(fragments), style=self.style, end="")
 
     def run(self) -> None:
         self.out([("class:title", "genealocli"),
                   ("", f"  DSL console, base: {self.db_label}\n"),
-                  ("class:dim", "Type .help for help, .quit to leave.\n")])
+                  ("class:dim", "Tapez help pour l'aide, help example pour un exemple complet, "
+                                ".quit pour quitter.\n")])
         while True:
             try:
                 text = self.session.prompt([("class:prompt", "gen> ")])
@@ -140,6 +137,9 @@ class Repl:
                 break
             stripped = text.strip()
             if not stripped:
+                continue
+            if is_help_command(stripped):
+                self.out(render(help_for(stripped)))
                 continue
             if stripped.startswith("."):
                 if self.command(stripped) is False:
@@ -152,9 +152,7 @@ class Repl:
         name = name.lower()
         if name in (".quit", ".exit", ".q"):
             return False
-        if name == ".help":
-            self.out([("", HELP)])
-        elif name == ".json":
+        if name == ".json":
             self.json_output = not self.json_output
             self.out([("class:dim", f"JSON output {'on' if self.json_output else 'off'}\n")])
         elif name == ".load":
@@ -166,7 +164,7 @@ class Repl:
                 return None
             self.execute(text)
         else:
-            self.out([("class:error", f"unknown command {name}; type .help\n")])
+            self.out([("class:error", f"unknown command {name}; type help\n")])
         return None
 
     def execute(self, text: str) -> bool:

@@ -164,7 +164,35 @@ mark.err-at {
   text-underline-offset: 3px;
 }
 
-pre.help, pre.json {
+/* help */
+.help .title { font-weight: 600; font-size: 1.05em; }
+.help h4 { margin: .8rem 0 .25rem; font-size: 14px; font-weight: 600; }
+.help p { margin: .5rem 0; max-width: 46rem; }
+.help ul { margin: 0; padding-left: 1.1rem; }
+.help ul.tips { margin-top: .8rem; padding-left: 1.1rem; }
+.help-group li { margin: .1rem 0; }
+.help .see { margin-top: .6rem; }
+pre.syntax, pre.example {
+  margin: .2rem 0; padding: .4rem .7rem; white-space: pre-wrap;
+  font-family: var(--font); background: var(--bg-soft); border-radius: 6px;
+}
+.example-wrap { position: relative; margin: .35rem 0; }
+pre.example { cursor: pointer; border: 1px solid transparent; padding-right: 4.5rem; }
+pre.example:hover, pre.example:focus { border-color: var(--accent); outline: none; }
+.example-wrap .copy {
+  position: absolute; top: .3rem; right: .3rem; font-size: 12px; opacity: .7;
+}
+.example-wrap:hover .copy { opacity: 1; }
+a.help-link { color: var(--accent); text-decoration: none; cursor: pointer; }
+a.help-link:hover { text-decoration: underline; }
+.hint { color: var(--fg); margin-top: .35rem; font-size: 14px; }
+.hint div + div { color: var(--dim); }
+.signature {
+  min-height: 1.3em; padding: .3rem .2rem 0; font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+pre.json {
   margin: 0; white-space: pre-wrap; color: var(--fg); font-family: var(--font);
 }
 pre.json { color: var(--dim); font-size: 14px; }

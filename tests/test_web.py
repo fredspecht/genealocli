@@ -80,9 +80,10 @@ def test_history_is_shared_file(console):
 def test_complete(console):
     res = console.complete("show P", 6)
     assert res["start"] == 5
-    assert res["items"][0] == {"text": "P1", "kind": "person"}
-    assert {"text": "person", "kind": "keyword"} in res["items"]
-    assert console.complete("show ", 5)["items"] == []
+    # only what the grammar accepts after `show`: a person code, no keyword
+    assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne"}]
+    assert [i["text"] for i in console.complete("show ", 5)["items"]] == ["P1"]
+    assert console.complete("help ci", 7)["items"] == []
 
 
 @pytest.fixture

@@ -94,6 +94,9 @@ STYLE = {
     "error": "bold #ef4444",
     "prompt": "bold #3b82f6",
     "continuation": "#9ca3af",
+    "bottom-toolbar": "noreverse bg:#1f2937 #e5e7eb",
+    "toolbar.sig": "#e5e7eb",
+    "toolbar.dim": "#9ca3af",
 }
 
 

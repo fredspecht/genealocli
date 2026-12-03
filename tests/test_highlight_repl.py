@@ -65,3 +65,20 @@ def test_repl_session():
     assert "created citation C1" in out
     assert "Citations of S1 (1)" in out and "f. 12" in out
     assert "not yet supported" in out
+
+
+def test_repl_help_and_toolbar():
+    from genealocli.repl import toolbar_text
+    keys = 'help citation\r.help\rcitaton of S1\r.quit\r'
+    with create_pipe_input() as inp:
+        inp.send_text(keys)
+        with create_app_session(input=inp, output=DummyOutput()):
+            repl = RecordingRepl(connect(":memory:"), ":memory:")
+            repl.run()
+    out = "".join(repl.printed)
+    assert "citation : citer un passage d'une source" in out
+    assert "Couche source" in out
+    assert "Vouliez-vous dire « citation » ?" in out
+    bar = plain(toolbar_text("list ci", 7))
+    assert "list citations [of SOURCE]" in bar and "help list" in bar
+    assert "help" in plain(toolbar_text("", 0))

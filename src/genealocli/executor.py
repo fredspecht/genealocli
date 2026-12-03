@@ -43,10 +43,15 @@ class Executor:
         Raises DslSyntaxError before anything is written if the script does
         not parse, or DslError at the first statement that fails.
         """
-        script = parse(text)
-        self._src_lines = text.splitlines()
-        for node in script.statements:
-            yield from self._top(node)
+        try:
+            script = parse(text)
+            self._src_lines = text.splitlines()
+            for node in script.statements:
+                yield from self._top(node)
+        except (DslSyntaxError, DslError) as exc:
+            from .assist import hint_for   # late import: assist imports this module's deps
+            exc.hint = hint_for(exc, self.conn)
+            raise
 
     # ------------------------------------------------------------------ helpers
 
@@ -134,6 +139,18 @@ class Executor:
             yield self._statement(node, owner=None)
 
     def _from_block(self, node: FromBlock, parent: Optional[tuple]) -> Iterator:
+        try:
+            owner = self._block_owner(node, parent)
+        except DslError as exc:
+            exc.statement = "from"
+            raise
+        for item in node.items:
+            if isinstance(item, FromBlock):
+                yield from self._from_block(item, parent=owner)
+            else:
+                yield self._statement(item, owner=owner)
+
+    def _block_owner(self, node: FromBlock, parent: Optional[tuple]) -> tuple:
         found = resolve(self.conn, node.owner)
         if found is None:
             self._error(f"unknown code {node.owner}", node.line)
@@ -153,12 +170,7 @@ class Executor:
             src = self._one("SELECT id_source FROM citation WHERE id_citation = ?", (ident,))[0]
             if src != pid:
                 self._error(f"citation {node.owner} does not belong to source {pcode}", node.line)
-        owner = (table, ident, node.owner)
-        for item in node.items:
-            if isinstance(item, FromBlock):
-                yield from self._from_block(item, parent=owner)
-            else:
-                yield self._statement(item, owner=owner)
+        return (table, ident, node.owner)
 
     _ALLOWED_IN = {
         "source": (Citation,),
@@ -167,6 +179,13 @@ class Executor:
     }
 
     def _statement(self, node, owner: Optional[tuple]):
+        try:
+            return self._run_statement(node, owner)
+        except DslError as exc:
+            exc.statement = statement_keyword(node)
+            raise
+
+    def _run_statement(self, node, owner: Optional[tuple]):
         if owner is not None and not isinstance(node, self._ALLOWED_IN[owner[0]]):
             allowed = {"source": "citations and nested 'from' blocks",
                        "citation": "mentions and evidence",
@@ -437,3 +456,12 @@ class Executor:
 
 
 __all__ = ["Executor", "DslError", "DslSyntaxError"]
+
+
+def statement_keyword(node) -> str:
+    """The DSL keyword of a statement node (for help and error hints)."""
+    if isinstance(node, StatusChange):
+        return node.verb
+    if isinstance(node, ListQuery):
+        return "list"
+    return type(node).__name__.lower()

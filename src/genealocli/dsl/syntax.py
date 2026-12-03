@@ -55,12 +55,16 @@ class DslSyntaxError(Exception):
         self.line = line
         self.column = column
         self.source_line = source_line
+        self.statement: Optional[str] = None   # keyword of the statement being read
+        self.hint: Optional[str] = None        # suggestion, set by the help layer
 
     def pretty(self) -> str:
         head = f"Syntax error, line {self.line}, column {self.column}: {self.message}"
-        if self.source_line is None:
-            return head
-        return f"{head}\n  {self.source_line}\n  {' ' * (self.column - 1)}^"
+        if self.source_line is not None:
+            head = f"{head}\n  {self.source_line}\n  {' ' * (self.column - 1)}^"
+        if self.hint:
+            head += "\n  " + self.hint.replace("\n", "\n  ")
+        return head
 
 
 # --------------------------------------------------------------------------
@@ -453,6 +457,7 @@ class _Parser:
         if text.startswith("﻿"):
             text = text[1:]
         self.src_lines = _SPLIT_LINES.split(text)
+        self.statement: Optional[str] = None
         self.lines = self._logical_lines()
         self.pos = 0
 
@@ -465,7 +470,9 @@ class _Parser:
         src = None
         if line is not None and 1 <= line <= len(self.src_lines):
             src = self.src_lines[line - 1]
-        raise DslSyntaxError(message, line or 1, col or 1, src)
+        exc = DslSyntaxError(message, line or 1, col or 1, src)
+        exc.statement = self.statement
+        raise exc
 
     # ---- lexing and logical lines ----------------------------------------
 
@@ -546,7 +553,9 @@ class _Parser:
         ln = self.lines[self.pos]
         self.pos += 1
         cur = _Cursor(self, ln.tokens)
+        self.statement = None
         if cur.is_word(cur.peek(), "from"):
+            self.statement = "from"
             return self._from_block(ln, cur)
         node = self._statement(cur, in_block)
         cur.expect_end()
@@ -605,6 +614,7 @@ class _Parser:
             allowed = ", ".join(sorted(set(_BLOCK) | {"from"} if in_block
                                        else set(_TOP) | {"from"}))
             self.err(f"unknown statement '{tok.raw}'; expected one of: {allowed}", tok)
+        self.statement = kw
         if code is not None and kw not in _ASSIGNABLE:
             self.err(f"'{tok.raw}' cannot be given a code", tok)
         cur.next()
