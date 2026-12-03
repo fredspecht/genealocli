@@ -54,6 +54,7 @@ def test_repl_session():
             '\r'
             'list citations of S1\r'
             'show S1\r'
+            'show S9\r'
             '.quit\r')
     with create_pipe_input() as inp:
         inp.send_text(keys)
@@ -64,7 +65,8 @@ def test_repl_session():
     assert "created source S1" in out
     assert "created citation C1" in out
     assert "Citations of S1 (1)" in out and "f. 12" in out
-    assert "not yet supported" in out
+    assert "Source S1  Parish register" in out
+    assert "unknown code S9" in out
 
 
 def test_repl_help_and_toolbar():

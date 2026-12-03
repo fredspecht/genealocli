@@ -6,7 +6,7 @@ import sqlite3
 from typing import Optional
 
 from .dates import format_stored
-from .results import CitationSheet, Dossier, Table
+from .results import CitationSheet, Dossier, SourceSheet, Table
 
 
 # Questions linked to a person (shared by `list questions of P` and `show P`):
@@ -187,18 +187,22 @@ def _conclusions_for(conn, question_id: int) -> list:
     return out
 
 
-def person_dossier(conn: sqlite3.Connection, person_id: int, code: str, line: int = 0) -> Dossier:
-    dossier = Dossier(code, line=line)
-
-    # The names themselves are listed under the Name questions; only the
-    # retained one (or else the first) labels the dossier.
+def _person_name(conn, person_id: int) -> Optional[str]:
+    """Retained name of a person, or else the first concluded one."""
     r = conn.execute(
         "SELECT n.given_name, n.family_name FROM v_person_name n"
         " WHERE n.id_person = ?"
         " ORDER BY n.status = 'retained' DESC, n.id_conclusion LIMIT 1",
         (person_id,)).fetchone()
-    if r:
-        dossier.name = " ".join(x for x in (r["given_name"], r["family_name"]) if x) or None
+    return " ".join(x for x in (r[0], r[1]) if x) or None if r else None
+
+
+def person_dossier(conn: sqlite3.Connection, person_id: int, code: str, line: int = 0) -> Dossier:
+    dossier = Dossier(code, line=line)
+
+    # The names themselves are listed under the Name questions; only the
+    # retained one (or else the first) labels the dossier.
+    dossier.name = _person_name(conn, person_id)
 
     for r in conn.execute(
             "SELECT m.code AS mention, c.code AS citation, c.locator, s.code AS source,"
@@ -273,4 +277,37 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: int, code: str,
                 " JOIN fact_type ft ON ft.id_fact_type = q.id_fact_type"
                 " WHERE ce.id_evidence = ? ORDER BY ce.stance DESC, k.id_conclusion", (eid,))],
         })
+    return sheet
+
+
+# ---------------------------------------------------------------------------
+# show SOURCE
+# ---------------------------------------------------------------------------
+
+def source_sheet(conn: sqlite3.Connection, source_id: int, code: str,
+                 line: int = 0) -> SourceSheet:
+    r = conn.execute("SELECT title, source_type, origin, reference, url FROM source"
+                     " WHERE id_source = ?", (source_id,)).fetchone()
+    sheet = SourceSheet(code, r[0], r[1], r[2], r[3], r[4], line=line)
+    for c in conn.execute(
+            "SELECT c.code, c.locator, c.transcription,"
+            " (SELECT count(*) FROM mention m WHERE m.id_citation = c.id_citation),"
+            " (SELECT count(*) FROM evidence e WHERE e.id_citation = c.id_citation)"
+            " FROM citation c WHERE c.id_source = ? ORDER BY c.id_citation", (source_id,)):
+        sheet.citations.append({"code": c[0], "locator": c[1], "text": c[2],
+                                "mentions": c[3], "evidences": c[4]})
+    persons: dict = {}
+    for i in conn.execute(
+            "SELECT p.id_person, p.code AS person, m.code AS mention, c.code AS citation,"
+            " i.status, i.confidence FROM identification i"
+            " JOIN person p USING (id_person) JOIN mention m USING (id_mention)"
+            " JOIN citation c ON c.id_citation = m.id_citation"
+            " WHERE c.id_source = ? ORDER BY p.id_person, m.id_mention", (source_id,)):
+        entry = persons.get(i["id_person"])
+        if entry is None:
+            entry = persons[i["id_person"]] = {
+                "code": i["person"], "name": _person_name(conn, i["id_person"]), "via": []}
+        entry["via"].append({"mention": i["mention"], "citation": i["citation"],
+                             "status": i["status"], "confidence": i["confidence"]})
+    sheet.persons = list(persons.values())
     return sheet

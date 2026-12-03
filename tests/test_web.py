@@ -71,8 +71,14 @@ def test_run_citation(console):
     assert sheet["evidences"][0]["conclusions"][0]["stance"] == "supports"
 
 
+def test_run_source(console):
+    sheet = console.run("show S1")["results"][0]
+    assert sheet["result"] == "source" and sheet["citations"][0]["code"] == "C1"
+    assert sheet["persons"][0]["code"] == "P1"
+
+
 def test_errors_keep_results_before(console):
-    res = console.run('S9 = source "A"\nshow S9')
+    res = console.run('S9 = source "A"\nshow L1')
     assert res["results"][0] == {"result": "created", "kind": "source", "code": "S9",
                                  "line": 1, "generated": False, "name": None}
     assert res["error"]["kind"] == "semantic" and res["error"]["line"] == 2
@@ -100,9 +106,9 @@ def test_history_is_shared_file(console):
 def test_complete(console):
     res = console.complete("show P", 6)
     assert res["start"] == 5
-    # only what the grammar accepts after `show`: a person or citation code, no keyword
+    # only what the grammar accepts after `show`: a person, source or citation code, no keyword
     assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne"}]
-    assert [i["text"] for i in console.complete("show ", 5)["items"]] == ["C1", "C2", "P1", "@fred"]
+    assert [i["text"] for i in console.complete("show ", 5)["items"]] == ["S1", "S2", "C1", "C2", "P1", "@fred"]
     assert console.complete("help ci", 7)["items"] == []
 
 

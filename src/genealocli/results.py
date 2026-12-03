@@ -78,6 +78,26 @@ class CitationSheet:
         return {"result": "citation", **data}
 
 
+@dataclass
+class SourceSheet:
+    """Tree returned by `show S1`: a source, its citations and the persons
+    identified through its mentions."""
+    code: str
+    title: str
+    source_type: Optional[str] = None
+    origin: Optional[str] = None
+    reference: Optional[str] = None
+    url: Optional[str] = None
+    citations: list = field(default_factory=list)
+    persons: list = field(default_factory=list)
+    line: int = 0
+
+    def to_data(self) -> dict:
+        data = asdict(self)
+        data.pop("line")
+        return {"result": "source", **data}
+
+
 class DslError(Exception):
     """Semantic error (unknown code, rule of the model...) with its line."""
 
