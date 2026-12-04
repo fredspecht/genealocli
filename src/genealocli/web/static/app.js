@@ -793,7 +793,7 @@ function keyFact(questions, type) {
 
 function renderPerson(d) {
   const card = el("div", { class: "person sectioned" },
-    el("h3", {}, el("span", { class: "dim" }, "Personne"), codeLink(d.code),
+    el("h3", {}, codeLink(d.code), el("span", { class: "dim" }, "Personne"),
       d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)")),
     el("div", { class: "fields" }, KEY_FACTS.map(([type, label]) => cardField(label, keyFact(d.questions, type)))));
 
@@ -821,7 +821,7 @@ function renderSource(s) {
   const fields = [["type", s.source_type], ["classification", fr(s.classification)], ["dépôt", s.repository],
     ["référence", s.reference]].filter(([, v]) => v).map(([k, v]) => cardField(k, v));
   const card = el("div", { class: "person source" },
-    el("h3", {}, el("span", { class: "dim" }, "Source"), codeLink(s.code),
+    el("h3", {}, codeLink(s.code), el("span", { class: "dim" }, "Source"),
       el("span", { class: "name" }, s.title), s.url ? extButton(s.url) : null),
     fields.length ? el("div", { class: "fields" }, fields) : null);
 
@@ -846,7 +846,7 @@ function renderSource(s) {
 
 function renderCitation(c) {
   const card = el("div", { class: "person citation sectioned" },
-    el("h3", {}, el("span", { class: "dim" }, "Citation"), codeLink(c.code),
+    el("h3", {}, codeLink(c.code), el("span", { class: "dim" }, "Citation"),
       c.locator ? el("span", { class: "name" }, c.locator) : null,
       c.source.url ? extButton(c.source.url) : null),
     el("div", { class: "fields" }, cardField("source", [codeLink(c.source.code), ` ${c.source.title}`])));
@@ -904,7 +904,7 @@ function renderMention(m) {
   ];
   if (m.local_names.length) fields.push(["nom local", m.local_names.join(", ")]);
   const card = el("div", { class: "person source mention" },
-    el("h3", {}, el("span", { class: "dim" }, "Mention"), codeLink(m.code),
+    el("h3", {}, codeLink(m.code), el("span", { class: "dim" }, "Mention"),
       m.name ? el("span", { class: "name" }, m.name) : el("span", { class: "dim" }, "(sans nom)")),
     el("div", { class: "fields" }, fields.map(([k, v]) => cardField(k, v))));
 
