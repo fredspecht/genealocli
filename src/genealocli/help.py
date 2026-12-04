@@ -46,19 +46,20 @@ TOPICS = (
     _T("source", "source : créer une source", "Couche source",
        "un document consulté (acte, registre, livre, site)",
        signature='[@nom =] source "titre" [type "…"] [origin original|derivative|authored] '
-                 '[repository|repo "…"] [reference "…"] [url "…"] [:]',
+                 '[repository|repo "…"] [reference|ref "…"] [url "…"] [:]',
        syntax='[@nom =] source "titre"\n'
               '    [type "type de source"]\n'
               '    [origin original | derivative | authored]\n'
               '    [repository | repo "lieu de conservation"]\n'
-              '    [reference "cote, référence"]\n'
+              '    [reference | ref "cote, référence"]\n'
               '    [url "adresse"]\n'
               '    [:   puis ses citations, indentées]',
        text="Une source est le document lui-même. Les clauses sont facultatives et dans "
             "n'importe quel ordre. origin indique si c'est l'original, une copie ou une "
             "transcription (derivative), ou un travail d'auteur (authored). repository (ou "
             "son abréviation repo) indique le dépôt, le lieu physique où la source est "
-            "conservée, par exemple « Archives départementales du Bas-Rhin ». Le code (S1, "
+            "conservée, par exemple « Archives départementales du Bas-Rhin ». reference (ou "
+            "son abréviation ref) indique la cote de la source dans ce dépôt. Le code (S1, "
             "S2…) est attribué par l'application et affiché à la création. Terminée par "
             "« : », la création ouvre directement le bloc des citations de la source.",
        examples=(
@@ -66,7 +67,7 @@ TOPICS = (
            'type "civil registration" origin original',
            'source "Registre paroissial de Wissembourg, 1750-1760" '
            'repo "Archives départementales du Bas-Rhin" reference "3 E 543/2"',
-           'source "Bible familiale" origin derivative reference "Archives privées"',
+           'source "Bible familiale" origin derivative ref "Archives privées"',
            'source "Registre des naissances de Strasbourg, 1986" origin original:\n'
            '    citation locator "acte n° 1234"\n'
            '        text "Frédéric Specht, né le 31 mai 1986"',
@@ -596,7 +597,7 @@ KEYWORD_DOC = {
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
     "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source ou d'une citation",
     "of": "de (citation, source ou personne)", "type": "type", "origin": "original, copie ou travail d'auteur",
-    "reference": "cote, référence", "url": "adresse web",
+    "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",
     "repository": "dépôt : lieu de conservation de la source", "repo": "dépôt (abréviation de repository)", "locator": "emplacement dans la source",
     "text": "transcription", "in": "lieu parent", "coords": "latitude longitude",
     "as": "rôle", "on": "date (début)", "until": "date de fin",
