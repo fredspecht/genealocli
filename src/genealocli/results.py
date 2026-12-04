@@ -108,6 +108,25 @@ class SourceSheet:
         return {"result": "source", **data}
 
 
+@dataclass
+class MentionSheet:
+    """Tree returned by `show M1`: a mention, where it comes from, the
+    evidences it takes part in and the persons it is identified with."""
+    code: str
+    citation: dict = field(default_factory=dict)    # code, locator
+    source: dict = field(default_factory=dict)      # code, title
+    name: Optional[str] = None                      # name as written (Name evidence)
+    local_names: list = field(default_factory=list)  # `@fred` names of the session
+    evidences: list = field(default_factory=list)
+    identifications: list = field(default_factory=list)
+    line: int = 0
+
+    def to_data(self) -> dict:
+        data = asdict(self)
+        data.pop("line")
+        return {"result": "mention", **data}
+
+
 class DslError(Exception):
     """Semantic error (unknown code, rule of the model...) with its line."""
 

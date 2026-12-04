@@ -389,11 +389,11 @@ TOPICS = (
        aliases=("lister", "liste", "requête", "requêtes", "query", "sources",
                 "places", "citations")),
 
-    _T("show", "show : fiche d'une personne, d'une source ou d'une citation", "Requêtes",
-       "dossier d'une personne (identifications, questions, preuves), fiche d'une source "
-       "ou d'une citation",
-       signature="show PERSONNE | SOURCE | CITATION",
-       syntax="show PERSONNE\nshow SOURCE\nshow CITATION",
+    _T("show", "show : fiche d'une personne, d'une source, d'une citation ou d'une mention", "Requêtes",
+       "dossier d'une personne (identifications, questions, preuves), fiche d'une source, "
+       "d'une citation ou d'une mention",
+       signature="show PERSONNE | SOURCE | CITATION | MENTION",
+       syntax="show PERSONNE\nshow SOURCE\nshow CITATION\nshow MENTION",
        text="Affiche le dossier d'une personne : son nom retenu en titre, les mentions "
             "qui lui sont rattachées (avec citation et source), puis chaque question qui "
             "la concerne (dont ses questions de nom) avec ses conclusions et les preuves "
@@ -407,11 +407,15 @@ TOPICS = (
             "référence et son texte, ses mentions (avec le nom écrit et les personnes "
             "identifiées), puis ses preuves (type, date jour en premier et telle qu'écrite, "
             "lieu, qualité, rôles des mentions) avec les conclusions qu'elles soutiennent "
-            "ou réfutent. Les autres types de code ne sont pas encore acceptés. La fiche "
+            "ou réfutent. show M1 affiche la fiche d'une mention : le nom écrit, son nom "
+            "local (@nom) s'il a été donné dans la session, sa citation et sa source "
+            "d'origine, les preuves où elle intervient (avec son rôle), puis les personnes "
+            "auxquelles elle est identifiée (statut, confiance, justification). "
+            "Les autres types de code ne sont pas encore acceptés. La fiche "
             "est en français : statuts (retenue, proposée, écartée), confiance (prouvée, "
             "probable…), qualité, types de fait et rôles de base sont traduits ; les "
             "mots-clés à saisir restent en anglais.",
-       examples=("show P1", "show S1", "show C1"),
+       examples=("show P1", "show S1", "show C1", "show M1"),
        see=("list", "person", "source", "citation"),
        aliases=("afficher", "dossier", "fiche", "voir")),
 
@@ -597,7 +601,7 @@ KEYWORD_DOC = {
     "person": "créer une personne", "question": "poser une question",
     "conclude": "conclure sur une question", "identify": "relier mention et personne",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
-    "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source ou d'une citation",
+    "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source, d'une citation ou d'une mention",
     "of": "de (citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
     "classif": "classification (abréviation)",
     "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",

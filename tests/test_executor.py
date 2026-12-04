@@ -9,7 +9,7 @@ from genealocli.database import connect
 from genealocli.executor import DslError, Executor
 from genealocli.fr import fr
 from genealocli.render import plain, render
-from genealocli.results import CitationSheet, Created, Dossier, SourceSheet, Table
+from genealocli.results import CitationSheet, Created, Dossier, MentionSheet, SourceSheet, Table
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -188,6 +188,39 @@ def test_show_source(loaded):
     assert "C1  birth record (example)  (1 mention, 2 preuves)" in text
     assert "P1  Frédéric Specht  par M1 (C1) [retenue, prouvée]" in text
     assert s.to_data()["result"] == "source"
+
+
+def test_show_mention(loaded):
+    run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
+    (m,) = run(loaded, "show M2")
+    assert isinstance(m, MentionSheet)
+    assert m.citation == {"code": "C2", "locator": "baptism record (example)"}
+    assert m.source == {"code": "S2", "title": "Baptism record (example)"}
+    assert m.name == "Frédéric Specht" and m.local_names == ["@m_baptism"]
+    assert [(e["code"], e["roles"]) for e in m.evidences] == [
+        ("E3", ["Child"]), ("E4", ["Holder"]), ("E5", ["Baptized person"])]
+    assert m.identifications[0]["person"] == "P1"
+    assert m.identifications[0]["name"] == "Frédéric Specht"
+    text = plain(render(m))
+    assert text.startswith("Mention M2  Frédéric Specht  nom local @m_baptism\n")
+    assert "  Citation C2  baptism record (example)\n" in text
+    assert "  Source S2  Baptism record (example)\n" in text
+    assert "E5  Baptême  20/10/1986, Ittenheim  comme baptisé  (primaire, directe)" in text
+    assert "P1  Frédéric Specht  [retenue, probable]" in text
+    assert m.to_data()["result"] == "mention"
+
+
+def test_show_mention_without_name_or_identification(loaded):
+    run(loaded, 'from C3:\n    mentions @x\n')
+    (m,) = run(loaded, "show @x")
+    assert m.code == "M4" and m.name is None and m.local_names == ["@x"]
+    text = plain(render(m))
+    assert text.startswith("Mention M4  (sans nom)  nom local @x\n")
+    assert "  Citation C3\n" in text
+    assert "Preuves\n    (aucune)" in text and "(non identifiée)" in text
+    # in another session the mention has no local name
+    other = Executor(loaded.conn)
+    assert run(other, "show M4")[0].local_names == []
 
 
 def test_generated_codes_continue_numbering(loaded):

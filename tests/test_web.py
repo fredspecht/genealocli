@@ -78,6 +78,8 @@ def test_meta_gives_the_french_labels(console):
 
 def test_run_source(console):
     sheet = console.run("show S1")["results"][0]
+    mention = console.run("show M1")["results"][0]
+    assert mention["result"] == "mention" and mention["citation"]["code"] == "C1"
     assert sheet["result"] == "source" and sheet["citations"][0]["code"] == "C1"
     assert sheet["persons"][0]["code"] == "P1"
 
@@ -111,9 +113,10 @@ def test_history_is_shared_file(console):
 def test_complete(console):
     res = console.complete("show P", 6)
     assert res["start"] == 5
-    # only what the grammar accepts after `show`: a person, source or citation code, no keyword
+    # only what the grammar accepts after `show`: a person, source, citation or mention code, no keyword
     assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne"}]
-    assert [i["text"] for i in console.complete("show ", 5)["items"]] == ["S1", "S2", "C1", "C2", "P1", "@fred"]
+    assert [i["text"] for i in console.complete("show ", 5)["items"]] == [
+        "S1", "S2", "C1", "C2", "M1", "M2", "P1", "@m_birth", "@m_baptism", "@fred"]
     assert console.complete("help ci", 7)["items"] == []
 
 

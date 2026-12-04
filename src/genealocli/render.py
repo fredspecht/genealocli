@@ -10,7 +10,7 @@ import unicodedata
 
 from .help import HelpResult
 from .fr import fr
-from .results import Changed, CitationSheet, Created, Dossier, SourceSheet, Table
+from .results import Changed, CitationSheet, Created, Dossier, MentionSheet, SourceSheet, Table
 
 MAX_CELL = 60
 
@@ -79,6 +79,8 @@ def render(result) -> list:
         return _citation(result)
     if isinstance(result, SourceSheet):
         return _source(result)
+    if isinstance(result, MentionSheet):
+        return _mention(result)
     if isinstance(result, HelpResult):
         return render_help(result)
     return [("", repr(result) + "\n")]
@@ -343,4 +345,40 @@ def _source(s: SourceSheet) -> list:
             out += [("class:code", v["mention"]), ("class:dim", " ("), ("class:code", v["citation"]),
                     ("class:dim", ") ")] + _level(v["status"], v["confidence"])
         out.append(("", "\n"))
+    return out
+
+
+def _mention(m: MentionSheet) -> list:
+    out = [("class:title", "Mention "), ("class:code", m.code)]
+    out += [("", f"  {m.name}")] if m.name else [("class:dim", "  (sans nom)")]
+    if m.local_names:
+        out.append(("class:dim", "  nom local " + ", ".join(m.local_names)))
+    out.append(("", "\n"))
+    out += [("class:header", "  Citation "), ("class:code", m.citation["code"])]
+    out += [("", f"  {m.citation['locator']}\n")] if m.citation["locator"] else [("", "\n")]
+    out += [("class:header", "  Source "), ("class:code", m.source["code"]),
+            ("", f"  {m.source['title']}\n")]
+
+    out.append(("class:header", "  Preuves\n"))
+    if not m.evidences:
+        out.append(("class:dim", f"    {NONE_FR}\n"))
+    for e in m.evidences:
+        facts = [x for x in (_evidence_date(e), e["place"]) if x]
+        if e["attributes"]:
+            facts.append(" ".join(a["value"] for a in e["attributes"]))
+        out += [("", "    "), ("class:code", e["code"]), ("", f"  {fr(e['fact_type'])}")]
+        if facts:
+            out.append(("", "  " + ", ".join(facts)))
+        out.append(("", "  comme " + ", ".join(fr(r) for r in e["roles"])))
+        out.append(("class:dim", f"  ({fr(e['quality'])}, {fr(e['kind'])})\n"))
+
+    out.append(("class:header", "  Identifications\n"))
+    if not m.identifications:
+        out.append(("class:dim", "    (non identifiée)\n"))
+    for i in m.identifications:
+        out += [("", "    "), ("class:code", i["person"])]
+        out += [("", f"  {i['name']}  ")] if i["name"] else [("class:dim", "  (aucun nom conclu)  ")]
+        out += _level(i["status"], i["confidence"]) + [("", "\n")]
+        if i["justification"]:
+            out.append(("class:dim", f"        {i['justification']}\n"))
     return out

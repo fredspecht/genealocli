@@ -10,7 +10,7 @@ from typing import Optional
 
 from .dates import format_stored
 from .fr import fr
-from .results import CitationSheet, Dossier, SourceSheet, Table
+from .results import CitationSheet, Dossier, MentionSheet, SourceSheet, Table
 
 
 # Questions linked to a person (shared by `list questions of P` and `show P`):
@@ -256,12 +256,9 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: str, code: str,
 
     for m in conn.execute("SELECT code, code FROM mention WHERE id_citation = ?"
                           " ORDER BY code COLLATE code_order", (citation_id,)).fetchall():
-        name = conn.execute(
-            "SELECT given_name, family_name FROM v_mention_name WHERE id_mention = ?"
-            " ORDER BY id_evidence COLLATE code_order LIMIT 1", (m[0],)).fetchone()
         sheet.mentions.append({
             "code": m[1],
-            "name": " ".join(x for x in (name or ()) if x) or None,
+            "name": _mention_name(conn, m[0]),
             "identifications": [dict(i) for i in conn.execute(
                 "SELECT i.id_person AS person, i.status, i.confidence FROM identification i"
                 " WHERE i.id_mention = ?"
@@ -297,6 +294,58 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: str, code: str,
                 " WHERE ce.id_evidence = ? ORDER BY ce.stance DESC, k.code COLLATE code_order",
                 (eid,))],
         })
+    return sheet
+
+
+# ---------------------------------------------------------------------------
+# show MENTION
+# ---------------------------------------------------------------------------
+
+def _mention_name(conn, mention_id: str) -> Optional[str]:
+    """Name written in the citation for a mention (its first Name evidence)."""
+    r = conn.execute(
+        "SELECT given_name, family_name FROM v_mention_name WHERE id_mention = ?"
+        " ORDER BY id_evidence COLLATE code_order LIMIT 1", (mention_id,)).fetchone()
+    return " ".join(x for x in (r or ()) if x) or None
+
+
+def mention_sheet(conn: sqlite3.Connection, mention_id: str, code: str,
+                  line: int = 0, local_names: tuple = ()) -> MentionSheet:
+    r = conn.execute(
+        "SELECT c.code, c.locator, s.code, s.title FROM mention m"
+        " JOIN citation c ON c.code = m.id_citation"
+        " JOIN source s ON s.code = c.id_source WHERE m.code = ?", (mention_id,)).fetchone()
+    sheet = MentionSheet(code, {"code": r[0], "locator": r[1]}, {"code": r[2], "title": r[3]},
+                         _mention_name(conn, mention_id), sorted(local_names), line=line)
+
+    # One entry per evidence; a mention may hold several roles in it.
+    evidences: dict = {}
+    for e in conn.execute(
+            "SELECT e.code, ft.label AS fact_type, e.information_quality, e.evidence_kind,"
+            " e.place_text, ro.label AS role FROM involvement i"
+            " JOIN evidence e ON e.code = i.id_evidence"
+            " JOIN fact_type ft ON ft.id_fact_type = e.id_fact_type"
+            " JOIN role ro ON ro.id_role = i.id_role"
+            " WHERE i.id_mention = ?"
+            " ORDER BY e.code COLLATE code_order, ro.label", (mention_id,)):
+        entry = evidences.get(e["code"])
+        if entry is None:
+            dates = _dates(conn, "id_evidence", e["code"], "fr")
+            start, end = dates.get("start", {}), dates.get("end", {})
+            entry = evidences[e["code"]] = {
+                "code": e["code"], "fact_type": e["fact_type"],
+                "quality": e["information_quality"], "kind": e["evidence_kind"],
+                "date": start.get("text"), "written": start.get("written"),
+                "end": end.get("text"), "place": e["place_text"],
+                "attributes": _attributes(conn, "evidence", e["code"]), "roles": []}
+        entry["roles"].append(e["role"])
+    sheet.evidences = list(evidences.values())
+
+    for i in conn.execute(
+            "SELECT i.id_person AS person, i.status, i.confidence, i.justification"
+            " FROM identification i WHERE i.id_mention = ?"
+            " ORDER BY i.status = 'retained' DESC, i.id_person COLLATE code_order", (mention_id,)):
+        sheet.identifications.append({**dict(i), "name": _person_name(conn, i["person"])})
     return sheet
 
 
