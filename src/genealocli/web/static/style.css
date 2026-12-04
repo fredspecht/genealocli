@@ -208,9 +208,8 @@ tr:hover td { background: var(--bg-soft); }
 .empty { color: var(--dim); }
 
 /* person dossier */
+/* no frame around a result: it sits directly in the conversation (and in its pin card) */
 .person {
-  border: 1px solid var(--faint); border-radius: 6px;
-  padding: .7rem 1rem .8rem;
   max-width: 900px;
 }
 .person h3 {
