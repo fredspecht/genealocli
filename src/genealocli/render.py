@@ -15,8 +15,41 @@ from .results import Changed, CitationSheet, Created, Dossier, SourceSheet, Tabl
 MAX_CELL = 60
 
 
+ESCAPE = "[ZeroWidthEscape]"
+LINK_LABEL = "Consulter"
+_OSC8 = "\x1b]8;;"
+_ST = "\x1b\\"
+
+
+def link(url: str, label: str = LINK_LABEL) -> list:
+    """A terminal hyperlink (OSC 8): the label is shown, a click opens the url.
+
+    Terminals that know OSC 8 (Windows Terminal, iTerm2, GNOME, VS Code...)
+    show only the label; `without_links` swaps it back for the url where the
+    output cannot carry the link (pipes, scripts, old consoles).
+    """
+    safe = "".join(ch for ch in url if ch >= " " and ch != "\x7f")
+    return [(ESCAPE, f"{_OSC8}{safe}{_ST}"), ("class:link", label), (ESCAPE, f"{_OSC8}{_ST}")]
+
+
+def without_links(fragments: list) -> list:
+    """Replace each terminal link by its url as plain text."""
+    out, url = [], None
+    for style, text in fragments:
+        if style == ESCAPE and text.startswith(_OSC8):
+            target = text[len(_OSC8):-len(_ST)]
+            if target:
+                url = target
+                out.append(("class:dim", target))
+            else:
+                url = None
+        elif url is None:
+            out.append((style, text))
+    return out
+
+
 def plain(fragments: list) -> str:
-    return "".join(text for _, text in fragments)
+    return "".join(text for _, text in without_links(fragments))
 
 
 def _width(text: str) -> int:
@@ -277,10 +310,13 @@ def _count(n: int, word: str) -> str:
 def _source(s: SourceSheet) -> list:
     out = [("class:title", "Source "), ("class:code", s.code), ("", f"  {s.title}\n")]
     details = [f"{k} {v}" for k, v in (("type", s.source_type), ("classification", fr(s.classification)),
-                                       ("dépôt", s.repository), ("référence", s.reference),
-                                       ("url", s.url)) if v]
-    if details:
-        out.append(("class:dim", "  " + " \u00b7 ".join(details) + "\n"))
+                                       ("dépôt", s.repository), ("référence", s.reference)) if v]
+    if details or s.url:
+        out.append(("class:dim", "  " + " \u00b7 ".join(details)))
+        if s.url:
+            out.append(("class:dim", " \u00b7 " if details else ""))
+            out += link(s.url)
+        out.append(("", "\n"))
 
     out.append(("class:header", "  Citations\n"))
     if not s.citations:

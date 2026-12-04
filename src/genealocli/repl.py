@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 from typing import Optional
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from .assist import complete, signature
 from .executor import DslError, DslSyntaxError, Executor
 from .help import help_for, is_help_command
 from .highlight import STYLE, GenealogyDslLexer
-from .render import dsl_fragments, render
+from .render import dsl_fragments, render, without_links
 
 TOOLBAR_IDLE = ("help : aide   help SUJET : syntaxe et exemples   "
                 "help example : scénario complet   Tab : compléter")
@@ -95,6 +96,18 @@ def _newline(buf) -> None:
     buf.insert_text("\n" + " " * indent)
 
 
+def terminal_links() -> bool:
+    """Can the terminal take OSC 8 hyperlinks? Not the legacy Windows console
+    (no VT mode): there the url is printed in full instead of « Consulter »."""
+    if sys.platform != "win32":
+        return True
+    try:
+        from prompt_toolkit.output.windows10 import is_win_vt100_enabled
+        return is_win_vt100_enabled()
+    except Exception:
+        return False
+
+
 class Repl:
     def __init__(self, conn: sqlite3.Connection, db_label: str, history_file=None,
                  json_output: bool = False) -> None:
@@ -103,6 +116,7 @@ class Repl:
         self.executor = Executor(conn)
         self.json_output = json_output
         self.style = Style.from_dict(STYLE)
+        self.links = terminal_links()
         history = FileHistory(str(history_file)) if history_file else InMemoryHistory()
         self.session = PromptSession(
             lexer=PygmentsLexer(GenealogyDslLexer),
@@ -123,6 +137,8 @@ class Repl:
         return toolbar_text(doc.text, doc.cursor_position)
 
     def out(self, fragments) -> None:
+        if not self.links:
+            fragments = without_links(fragments)
         print_formatted_text(FormattedText(fragments), style=self.style, end="")
 
     def run(self) -> None:

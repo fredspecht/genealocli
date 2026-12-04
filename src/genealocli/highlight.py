@@ -90,6 +90,7 @@ STYLE = {
     "title": "bold underline",
     "header": "bold",
     "dim": "#9ca3af",
+    "link": "underline #3b82f6",
     "status": "#d946ef",
     "confidence": "#f59e0b",
     "error": "bold #ef4444",
