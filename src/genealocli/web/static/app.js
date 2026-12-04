@@ -54,14 +54,6 @@ async function api(path, body) {
   return res.json();
 }
 
-function storage(key, value) {
-  try {
-    if (value === undefined) return localStorage.getItem(key);
-    localStorage.setItem(key, value);
-  } catch (_) { /* private mode */ }
-  return null;
-}
-
 function scrollDown() {
   scroller.scrollTop = scroller.scrollHeight;
 }
@@ -983,20 +975,6 @@ function toggleJson() {
   $("#mode").textContent = state.json ? "JSON view" : "";
 }
 $("#json-toggle").addEventListener("click", () => { toggleJson(); input.focus(); });
-
-const THEMES = ["auto", "light", "dark"];
-function applyTheme(t) {
-  if (t === "auto") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", t);
-  $("#theme-toggle").textContent = t;
-  storage("genealocli-theme", t);
-}
-$("#theme-toggle").addEventListener("click", () => {
-  const cur = storage("genealocli-theme") || "auto";
-  applyTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
-  input.focus();
-});
-applyTheme(storage("genealocli-theme") || "auto");
 
 // drag and drop of a script
 const drop = $("#drop");
