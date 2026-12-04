@@ -425,7 +425,7 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: 14.5px/1.5 
 .offer-acts button:disabled { opacity: .5; cursor: default; }
 .offer button:focus-visible, .offer-opt:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .offer-done { font-size: 14px; border-left: 3px solid var(--faint); padding-left: .6rem; }
-/* source card: light rule between the header and the Citations section */
-.person.source > h4:first-of-type {
+/* cards: light rule between the header and the first section */
+.person.source > h4:first-of-type, .person.sectioned > h4:first-of-type {
   border-top: 1px solid var(--rule); margin-top: .7rem; padding-top: .7rem;
 }

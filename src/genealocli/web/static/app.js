@@ -775,10 +775,35 @@ function badges(status, confidence) {
   ];
 }
 
+const cardField = (label, value) => el("div", { class: "field" },
+  el("div", { class: "field-label" }, label), el("div", { class: "field-value" }, value));
+
+const extButton = (url) => el("a", { class: "ext-button", href: url, target: "_blank", rel: "noopener noreferrer",
+                                     title: `Ouvrir ${url} dans un nouvel onglet (hors de genealocli)` },
+  "consulter", el("span", { class: "ext-arrow", "aria-hidden": "true" }, "↗"));
+
+/** Key facts of a person under its name: the retained conclusion of its
+ *  first question of each type, or "—". */
+const KEY_FACTS = [["Birth", "naissance"], ["Baptism", "baptême"], ["Death", "décès"], ["Burial", "inhumation"]];
+
+function keyFact(questions, type) {
+  for (const q of questions.filter((x) => x.fact_type === type)) {
+    const k = q.conclusions.find((c) => c.status === "retained");
+    if (!k) continue;
+    const parts = [];
+    if (k.start) parts.push(el("span", { class: "t-date" }, period(k.start, k.end)));
+    if (k.place) parts.push(el("span", {}, k.place.label));
+    if (!parts.length) continue;
+    return parts.flatMap((x, i) => (i ? [", ", x] : [x]));
+  }
+  return "—";
+}
+
 function renderPerson(d) {
-  const card = el("div", { class: "person" },
+  const card = el("div", { class: "person sectioned" },
     el("h3", {}, el("span", { class: "dim" }, "Personne"), codeLink(d.code),
-      d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)")));
+      d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)")),
+    el("div", { class: "fields" }, KEY_FACTS.map(([type, label]) => cardField(label, keyFact(d.questions, type)))));
 
   card.append(el("h4", {}, "Identifications"));
   card.append(d.identifications.length ? el("ul", {}, d.identifications.map((i) => el("li", {},
@@ -802,15 +827,10 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 function renderSource(s) {
   const fields = [["type", s.source_type], ["classification", fr(s.classification)], ["dépôt", s.repository],
-    ["référence", s.reference]].filter(([, v]) => v)
-    .map(([k, v]) => el("div", { class: "field" },
-      el("div", { class: "field-label" }, k), el("div", { class: "field-value" }, v)));
+    ["référence", s.reference]].filter(([, v]) => v).map(([k, v]) => cardField(k, v));
   const card = el("div", { class: "person source" },
     el("h3", {}, el("span", { class: "dim" }, "Source"), codeLink(s.code),
-      el("span", { class: "name" }, s.title),
-      s.url ? el("a", { class: "ext-button", href: s.url, target: "_blank", rel: "noopener noreferrer",
-                        title: `Ouvrir ${s.url} dans un nouvel onglet (hors de genealocli)` },
-                 "consulter", el("span", { class: "ext-arrow", "aria-hidden": "true" }, "↗")) : null),
+      el("span", { class: "name" }, s.title), s.url ? extButton(s.url) : null),
     fields.length ? el("div", { class: "fields" }, fields) : null);
 
   card.append(el("h4", {}, "Citations"));
@@ -833,12 +853,13 @@ function renderSource(s) {
 }
 
 function renderCitation(c) {
-  const card = el("div", { class: "person citation" },
+  const card = el("div", { class: "person citation sectioned" },
     el("h3", {}, el("span", { class: "dim" }, "Citation"), codeLink(c.code),
-      c.locator ? el("span", { class: "name" }, c.locator) : null),
-    el("div", { class: "row" }, el("span", { class: "dim" }, "Source"), codeLink(c.source.code),
-      el("span", {}, c.source.title)),
-    c.text ? el("div", { class: "transcription" }, c.text) : null);
+      c.locator ? el("span", { class: "name" }, c.locator) : null,
+      c.source.url ? extButton(c.source.url) : null),
+    el("div", { class: "fields" }, cardField("source", [codeLink(c.source.code), ` ${c.source.title}`])));
+
+  if (c.text) card.append(el("h4", {}, "Transcription"), el("div", { class: "transcription" }, c.text));
 
   card.append(el("h4", {}, "Mentions"));
   card.append(c.mentions.length ? el("ul", {}, c.mentions.map((m) => el("li", {},
@@ -893,8 +914,7 @@ function renderMention(m) {
   const card = el("div", { class: "person source mention" },
     el("h3", {}, el("span", { class: "dim" }, "Mention"), codeLink(m.code),
       m.name ? el("span", { class: "name" }, m.name) : el("span", { class: "dim" }, "(sans nom)")),
-    el("div", { class: "fields" }, fields.map(([k, v]) => el("div", { class: "field" },
-      el("div", { class: "field-label" }, k), el("div", { class: "field-value" }, v)))));
+    el("div", { class: "fields" }, fields.map(([k, v]) => cardField(k, v))));
 
   card.append(el("h4", {}, "Preuves"));
   card.append(m.evidences.length ? el("ul", {}, m.evidences.map((e) => {

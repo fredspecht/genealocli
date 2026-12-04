@@ -250,9 +250,9 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
 def citation_sheet(conn: sqlite3.Connection, citation_id: str, code: str,
                    line: int = 0) -> CitationSheet:
     r = conn.execute(
-        "SELECT c.locator, c.transcription, s.code, s.title FROM citation c"
+        "SELECT c.locator, c.transcription, s.code, s.title, s.url FROM citation c"
         " JOIN source s ON s.code = c.id_source WHERE c.code = ?", (citation_id,)).fetchone()
-    sheet = CitationSheet(code, {"code": r[2], "title": r[3]}, r[0], r[1], line=line)
+    sheet = CitationSheet(code, {"code": r[2], "title": r[3], "url": r[4]}, r[0], r[1], line=line)
 
     for m in conn.execute("SELECT code, code FROM mention WHERE id_citation = ?"
                           " ORDER BY code COLLATE code_order", (citation_id,)).fetchall():
