@@ -800,17 +800,17 @@ function renderPerson(d) {
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 function renderSource(s) {
-  const details = [["type", s.source_type], ["classification", fr(s.classification)], ["dépôt", s.repository],
-    ["référence", s.reference]]
-    .filter(([, v]) => v).map(([k, v]) => `${k} ${v}`);
+  const fields = [["type", s.source_type], ["classification", fr(s.classification)], ["dépôt", s.repository],
+    ["référence", s.reference]].filter(([, v]) => v)
+    .map(([k, v]) => el("div", { class: "field" },
+      el("div", { class: "field-label" }, k), el("div", { class: "field-value" }, v)));
   const card = el("div", { class: "person source" },
     el("h3", {}, el("span", { class: "dim" }, "Source"), codeLink(s.code),
-      el("span", { class: "name" }, s.title)),
-    details.length || s.url ? el("div", { class: "dim" }, details.join(" · "),
-      s.url ? [details.length ? " · " : "",
-               el("a", { class: "ext-link", href: s.url, target: "_blank", rel: "noopener noreferrer",
-                         title: s.url }, "Consulter")] : null)
-      : null);
+      el("span", { class: "name" }, s.title),
+      s.url ? el("a", { class: "ext-button", href: s.url, target: "_blank", rel: "noopener noreferrer",
+                        title: `Ouvrir ${s.url} dans un nouvel onglet (hors de genealocli)` },
+                 "consulter", el("span", { class: "ext-arrow", "aria-hidden": "true" }, "↗")) : null),
+    fields.length ? el("div", { class: "fields" }, fields) : null);
 
   card.append(el("h4", {}, "Citations"));
   card.append(s.citations.length ? el("ul", {}, s.citations.map((c) => el("li", {},
