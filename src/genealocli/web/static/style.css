@@ -3,6 +3,7 @@
 :root {
   --bg: #fff;
   --bg-soft: #f2f2f2;
+  --panel-bg: #fafafa;         /* background of both panels, the cards stay white */
   --fg: #1f1e1d;
   --dim: #75736c;
   --dim-soft: #a0a0a0;
@@ -69,8 +70,8 @@ button, textarea { font: inherit; color: inherit; }
   flex: 1; min-height: 0;
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
-.panel { min-width: 0; overflow-y: auto; }
-.panel-right { border-left: 1px solid var(--faint); background: #fafafa; padding: 1rem; }
+.panel { min-width: 0; overflow-y: auto; background: var(--panel-bg); }
+.panel-right { border-left: 1px solid var(--faint); padding: 1rem; }
 
 /* pinned results (pin / unpin), the newest at the top */
 .pins-empty { margin-top: .2rem; font-size: 14px; }
@@ -101,7 +102,7 @@ main {
 
 .welcome {
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: 6px; background: var(--bg);
   padding: .7rem 1rem;
   margin-bottom: 1.2rem;
 }
@@ -273,13 +274,13 @@ a.ext-button .ext-arrow { font-size: 13px; }
 /* ---------------------------------------------------------------- prompt */
 #prompt-form {
   position: sticky; bottom: 0;
-  background: var(--bg);
+  background: var(--panel-bg);
   padding: .4rem 0 .8rem;
 }
 .input-box {
   display: flex; gap: .6rem;
   border: 1px solid var(--faint);
-  border-radius: 16px;
+  border-radius: 16px; background: var(--bg);
   padding: .55rem .95rem;
 }
 .input-box:focus-within { border-color: var(--dim); }
