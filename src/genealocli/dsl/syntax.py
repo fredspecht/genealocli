@@ -110,6 +110,7 @@ class Source:
     origin: Optional[str] = None        # original | derivative | authored
     reference: Optional[str] = None
     url: Optional[str] = None
+    repository: Optional[str] = None    # where the source is kept
 
 
 @dataclass(frozen=True)
@@ -282,7 +283,7 @@ QUALIFIERS = ("about", "before", "after")
 KEYWORDS = frozenset("""
     source citation place from mention mentions evidence person question conclude
     identify retain reject propose link list show
-    of type origin reference url locator text in coords
+    of type origin reference url repository repo locator text in coords
     as on until at note given family nickname occupation attribute
     primary secondary direct indirect
     about before after between and written
@@ -816,7 +817,10 @@ class _Parser:
             "reference": self._string_clause(cur, got, "reference", "a string after 'reference'"),
             "url": self._string_clause(cur, got, "url", "a string after 'url'"),
         }
-        self._clauses(cur, handlers, "a clause: type, origin, reference, url")
+        # `repo` is a short alias of `repository`; one clause of the two at most
+        handlers["repository"] = handlers["repo"] = self._string_clause(
+            cur, got, "repository", "a string after 'repository'")
+        self._clauses(cur, handlers, "a clause: type, origin, reference, repository, url")
         return Source(kw.line, code, title, **got)
 
     def _citation(self, cur, kw, code, in_block):

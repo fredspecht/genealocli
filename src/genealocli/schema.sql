@@ -80,6 +80,7 @@ CREATE TABLE source (
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
     title       TEXT NOT NULL,
     reference   TEXT,
+    repository  TEXT,               -- where the source is kept (archives, library)
     source_type TEXT,
     origin      TEXT CHECK (origin IN ('original', 'derivative', 'authored')),
     url         TEXT

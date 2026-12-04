@@ -283,9 +283,9 @@ class Executor:
         code, gen = self._new_code("source", n.code, n.line)
         with self._tx(n.line):
             self.conn.execute(
-                "INSERT INTO source (code, title, reference, source_type, origin, url)"
-                " VALUES (?,?,?,?,?,?)",
-                (code, n.title, n.reference, n.source_type, n.origin, n.url))
+                "INSERT INTO source (code, title, reference, source_type, origin, url, repository)"
+                " VALUES (?,?,?,?,?,?,?)",
+                (code, n.title, n.reference, n.source_type, n.origin, n.url, n.repository))
         return Created("source", code, n.line, gen)
 
     def _citation(self, n: Citation, owner):

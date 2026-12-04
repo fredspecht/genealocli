@@ -46,21 +46,26 @@ TOPICS = (
     _T("source", "source : créer une source", "Couche source",
        "un document consulté (acte, registre, livre, site)",
        signature='[@nom =] source "titre" [type "…"] [origin original|derivative|authored] '
-                 '[reference "…"] [url "…"] [:]',
+                 '[repository|repo "…"] [reference "…"] [url "…"] [:]',
        syntax='[@nom =] source "titre"\n'
               '    [type "type de source"]\n'
               '    [origin original | derivative | authored]\n'
+              '    [repository | repo "lieu de conservation"]\n'
               '    [reference "cote, référence"]\n'
               '    [url "adresse"]\n'
               '    [:   puis ses citations, indentées]',
        text="Une source est le document lui-même. Les clauses sont facultatives et dans "
             "n'importe quel ordre. origin indique si c'est l'original, une copie ou une "
-            "transcription (derivative), ou un travail d'auteur (authored). Le code (S1, "
+            "transcription (derivative), ou un travail d'auteur (authored). repository (ou "
+            "son abréviation repo) indique le dépôt, le lieu physique où la source est "
+            "conservée, par exemple « Archives départementales du Bas-Rhin ». Le code (S1, "
             "S2…) est attribué par l'application et affiché à la création. Terminée par "
             "« : », la création ouvre directement le bloc des citations de la source.",
        examples=(
            'source "Registre des naissances de Strasbourg, 1986" '
            'type "civil registration" origin original',
+           'source "Registre paroissial de Wissembourg, 1750-1760" '
+           'repo "Archives départementales du Bas-Rhin" reference "3 E 543/2"',
            'source "Bible familiale" origin derivative reference "Archives privées"',
            'source "Registre des naissances de Strasbourg, 1986" origin original:\n'
            '    citation locator "acte n° 1234"\n'
@@ -393,7 +398,7 @@ TOPICS = (
             "pour et contre. Les questions sont triées par type : Name, Birth, Baptism, "
             "Marriage, Death, Burial, puis les autres types ; à type égal, dans l'ordre "
             "de création. show S1 affiche la fiche d'une source : son titre, son type, "
-            "son origine, sa référence et son url, ses citations (référence, début du "
+            "son origine, son dépôt, sa référence et son url, ses citations (référence, début du "
             "texte, nombre de mentions et de preuves), puis les personnes identifiées par "
             "ses mentions (avec la mention, la citation, le statut et la confiance). "
             "show C1 affiche la fiche d'une citation : sa source, sa "
@@ -591,7 +596,8 @@ KEYWORD_DOC = {
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
     "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source ou d'une citation",
     "of": "de (citation, source ou personne)", "type": "type", "origin": "original, copie ou travail d'auteur",
-    "reference": "cote, référence", "url": "adresse web", "locator": "emplacement dans la source",
+    "reference": "cote, référence", "url": "adresse web",
+    "repository": "dépôt : lieu de conservation de la source", "repo": "dépôt (abréviation de repository)", "locator": "emplacement dans la source",
     "text": "transcription", "in": "lieu parent", "coords": "latitude longitude",
     "as": "rôle", "on": "date (début)", "until": "date de fin",
     "at": "lieu", "note": "note libre", "given": "prénom", "family": "nom de famille",
