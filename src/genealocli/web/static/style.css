@@ -203,19 +203,20 @@ pre.json {
 }
 pre.json { color: var(--dim); font-size: 14px; }
 
-/* clickable codes */
+/* clickable codes: a rounded frame, the font reduced so that frame + code keep
+   the height of the text around them */
 .code-link {
+  display: inline-block;
   color: var(--t-code); font-weight: 600;
-  cursor: pointer; border-radius: 3px;
-  padding: 0 .1rem; margin: 0 -.1rem;
+  font-size: .82em; line-height: 1.2;
+  padding: 0 .35em; margin: 0 .05em; vertical-align: .08em;
+  border: 1px solid var(--faint); border-radius: .6em;
+  cursor: pointer;
 }
-.code-link:hover { background: var(--link-bg); text-decoration: underline; }
+.code-link:hover { background: var(--link-bg); border-color: var(--accent); }
 .code-link:focus-visible { outline: 1px solid var(--accent); }
 /* a link shown with a label (title, locator) instead of the code */
-.code-link.text-link {
-  color: inherit; font-weight: inherit;
-  text-decoration: underline dotted var(--dim); text-underline-offset: 3px;
-}
+.code-link.text-link { color: inherit; font-weight: 400; }
 
 /* tables */
 .title { font-weight: 600; }
