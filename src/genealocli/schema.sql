@@ -1,5 +1,5 @@
 -- ============================================================
--- Genealogy database centred on evidence (v2: readable `code` columns)
+-- Genealogy database centred on evidence (v3: the `code` is the primary key)
 -- Three layers:  SOURCE -> EVIDENCE -> CONCLUSION
 --   source layer     : source, citation
 --   evidence layer   : evidence, mention, involvement, evidence_attribute
@@ -9,9 +9,14 @@
 -- IMPORTANT: run  PRAGMA foreign_keys = ON;  on every connection
 -- (SQLite ignores foreign keys by default).
 --
--- Every object the DSL can name has a `code` (S1, C1, M1, E1, P1, Q1, K1, L1).
+-- Every object the DSL can name is identified by its `code` (S1, C1, M1, E1,
+-- P1, Q1, K1, L1), which is its primary key; the foreign keys (id_source,
+-- id_citation...) hold codes. Codes are never changed once assigned.
 -- Uniqueness is enforced per table here; uniqueness ACROSS tables is checked
--- by the DSL (see genealogy_dsl_grammar.md).
+-- by the DSL (see genealogy_dsl_grammar.md). Generated codes sort in creation
+-- order with the collation code_order of the application (P2 before P10).
+--
+-- Schema version: PRAGMA user_version (see database.py).
 --
 -- A conclusion must be inserted inside an explicit transaction
 -- (BEGIN ... COMMIT) together with its first supporting evidence link
@@ -20,6 +25,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
+PRAGMA user_version = 3;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -60,14 +66,13 @@ CREATE TABLE confidence_level (
 -- ------------------------------------------------------------
 
 CREATE TABLE place (
-    id_place        INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE
+    code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
     label           TEXT NOT NULL,
     place_type      TEXT,
     latitude        REAL CHECK (latitude  BETWEEN  -90 AND  90),
     longitude       REAL CHECK (longitude BETWEEN -180 AND 180),
-    id_parent_place INTEGER REFERENCES place (id_place) ON DELETE SET NULL
+    id_parent_place TEXT    REFERENCES place (code) ON DELETE SET NULL
 );
 
 -- ============================================================
@@ -75,8 +80,7 @@ CREATE TABLE place (
 -- ============================================================
 
 CREATE TABLE source (
-    id_source   INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE
+    code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
     title       TEXT NOT NULL,
     reference   TEXT,
@@ -88,10 +92,9 @@ CREATE TABLE source (
 
 -- A precise passage of a source (page, record number, transcription)
 CREATE TABLE citation (
-    id_citation   INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE
+    code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
-    id_source     INTEGER NOT NULL REFERENCES source (id_source) ON DELETE RESTRICT,
+    id_source     TEXT    NOT NULL REFERENCES source (code) ON DELETE RESTRICT,
     locator       TEXT,
     transcription TEXT
 );
@@ -102,18 +105,16 @@ CREATE TABLE citation (
 
 -- A person as the document mentions them (not yet a real person)
 CREATE TABLE mention (
-    id_mention  INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE
+    code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
-    id_citation INTEGER NOT NULL REFERENCES citation (id_citation) ON DELETE RESTRICT,
-    UNIQUE (id_mention, id_citation)
+    id_citation TEXT    NOT NULL REFERENCES citation (code) ON DELETE RESTRICT,
+    UNIQUE (code, id_citation)
 );
 
 CREATE TABLE evidence (
-    id_evidence         INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE
+    code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
-    id_citation         INTEGER NOT NULL REFERENCES citation (id_citation) ON DELETE RESTRICT,
+    id_citation         TEXT    NOT NULL REFERENCES citation (code) ON DELETE RESTRICT,
     id_fact_type        INTEGER NOT NULL REFERENCES fact_type (id_fact_type),
     information_quality TEXT NOT NULL DEFAULT 'undetermined'
                         CHECK (information_quality IN ('primary', 'secondary', 'undetermined')),
@@ -121,13 +122,13 @@ CREATE TABLE evidence (
                         CHECK (evidence_kind IN ('direct', 'indirect', 'undetermined')),
     description         TEXT,
     place_text          TEXT,
-    UNIQUE (id_evidence, id_citation)
+    UNIQUE (code, id_citation)
 );
 
 -- Weak entity EVIDENCE_ATTRIBUTE, identified by (evidence, rank).
 -- A name is an evidence of type 'Name' with attributes 'Given name', 'Family name'.
 CREATE TABLE evidence_attribute (
-    id_evidence       INTEGER NOT NULL REFERENCES evidence (id_evidence) ON DELETE CASCADE,
+    id_evidence       TEXT    NOT NULL REFERENCES evidence (code) ON DELETE CASCADE,
     rank              INTEGER NOT NULL DEFAULT 1 CHECK (rank >= 1),
     id_attribute_type INTEGER NOT NULL REFERENCES attribute_type (id_attribute_type),
     value             TEXT NOT NULL,
@@ -138,15 +139,15 @@ CREATE TABLE evidence_attribute (
 -- id_citation is a technical column: the composite foreign keys force the
 -- evidence and the mention to come from the same citation.
 CREATE TABLE involvement (
-    id_evidence INTEGER NOT NULL,
-    id_mention  INTEGER NOT NULL,
+    id_evidence TEXT    NOT NULL,
+    id_mention  TEXT    NOT NULL,
     id_role     INTEGER NOT NULL REFERENCES role (id_role),
-    id_citation INTEGER NOT NULL,
+    id_citation TEXT    NOT NULL,
     PRIMARY KEY (id_evidence, id_mention, id_role),
     FOREIGN KEY (id_evidence, id_citation)
-        REFERENCES evidence (id_evidence, id_citation) ON DELETE CASCADE,
+        REFERENCES evidence (code, id_citation) ON DELETE CASCADE,
     FOREIGN KEY (id_mention, id_citation)
-        REFERENCES mention (id_mention, id_citation) ON DELETE CASCADE
+        REFERENCES mention (code, id_citation) ON DELETE CASCADE
 );
 
 -- ============================================================
@@ -154,16 +155,14 @@ CREATE TABLE involvement (
 -- ============================================================
 
 CREATE TABLE person (
-    id_person INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE
+    code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*')
 );
 
 -- A question groups the competing conclusions ("Birth of Frédéric Specht").
 -- The type of a conclusion is the type of its question.
 CREATE TABLE question (
-    id_question  INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE
+    code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
     id_fact_type INTEGER NOT NULL REFERENCES fact_type (id_fact_type),
     label        TEXT NOT NULL
@@ -171,29 +170,28 @@ CREATE TABLE question (
 
 -- Optional link between a question and the persons it concerns
 CREATE TABLE question_person (
-    id_question INTEGER NOT NULL REFERENCES question (id_question) ON DELETE CASCADE,
-    id_person   INTEGER NOT NULL REFERENCES person (id_person),
+    id_question TEXT    NOT NULL REFERENCES question (code) ON DELETE CASCADE,
+    id_person   TEXT    NOT NULL REFERENCES person (code),
     PRIMARY KEY (id_question, id_person)
 );
 
 -- "At least one supporting evidence per conclusion":
--- (id_conclusion, id_main_evidence, main_stance) is a DEFERRED composite
+-- (code, id_main_evidence, main_stance) is a DEFERRED composite
 -- foreign key to conclusion_evidence. main_stance is frozen to 'supports',
 -- so the referenced link must be a supporting one.
 CREATE TABLE conclusion (
-    id_conclusion    INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE
+    code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
-    id_question      INTEGER NOT NULL REFERENCES question (id_question),
+    id_question      TEXT    NOT NULL REFERENCES question (code),
     status           TEXT NOT NULL DEFAULT 'proposed'
                      CHECK (status IN ('retained', 'proposed', 'rejected')),
     confidence       TEXT NOT NULL REFERENCES confidence_level (code),
     justification    TEXT,
     description      TEXT,
-    id_place         INTEGER REFERENCES place (id_place),
-    id_main_evidence INTEGER NOT NULL,
+    id_place         TEXT    REFERENCES place (code),
+    id_main_evidence TEXT    NOT NULL,
     main_stance      TEXT NOT NULL DEFAULT 'supports' CHECK (main_stance = 'supports'),
-    FOREIGN KEY (id_conclusion, id_main_evidence, main_stance)
+    FOREIGN KEY (code, id_main_evidence, main_stance)
         REFERENCES conclusion_evidence (id_conclusion, id_evidence, stance)
         DEFERRABLE INITIALLY DEFERRED
 );
@@ -204,8 +202,8 @@ CREATE UNIQUE INDEX uq_conclusion_retained
 
 -- Association "supports" (CONCLUSION - EVIDENCE), with its stance
 CREATE TABLE conclusion_evidence (
-    id_conclusion INTEGER NOT NULL REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
-    id_evidence   INTEGER NOT NULL REFERENCES evidence (id_evidence) ON DELETE CASCADE,
+    id_conclusion TEXT    NOT NULL REFERENCES conclusion (code) ON DELETE CASCADE,
+    id_evidence   TEXT    NOT NULL REFERENCES evidence (code) ON DELETE CASCADE,
     stance        TEXT NOT NULL DEFAULT 'supports' CHECK (stance IN ('supports', 'refutes')),
     PRIMARY KEY (id_conclusion, id_evidence),
     UNIQUE (id_conclusion, id_evidence, stance)
@@ -213,7 +211,7 @@ CREATE TABLE conclusion_evidence (
 
 -- Weak entity CONCLUSION_ATTRIBUTE, identified by (conclusion, rank)
 CREATE TABLE conclusion_attribute (
-    id_conclusion     INTEGER NOT NULL REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
+    id_conclusion     TEXT    NOT NULL REFERENCES conclusion (code) ON DELETE CASCADE,
     rank              INTEGER NOT NULL DEFAULT 1 CHECK (rank >= 1),
     id_attribute_type INTEGER NOT NULL REFERENCES attribute_type (id_attribute_type),
     value             TEXT NOT NULL,
@@ -222,8 +220,8 @@ CREATE TABLE conclusion_attribute (
 
 -- Ternary association "participates" (CONCLUSION - PERSON - ROLE)
 CREATE TABLE participation (
-    id_conclusion INTEGER NOT NULL REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
-    id_person     INTEGER NOT NULL REFERENCES person (id_person),
+    id_conclusion TEXT    NOT NULL REFERENCES conclusion (code) ON DELETE CASCADE,
+    id_person     TEXT    NOT NULL REFERENCES person (code),
     id_role       INTEGER NOT NULL REFERENCES role (id_role),
     PRIMARY KEY (id_conclusion, id_person, id_role)
 );
@@ -233,8 +231,8 @@ CREATE TABLE participation (
 --   derives_from : the 'from' conclusion is deduced from the 'to' conclusion
 -- Competition is NOT expressed here: it goes through the question.
 CREATE TABLE conclusion_link (
-    id_conclusion_from INTEGER NOT NULL REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
-    id_conclusion_to   INTEGER NOT NULL REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
+    id_conclusion_from TEXT    NOT NULL REFERENCES conclusion (code) ON DELETE CASCADE,
+    id_conclusion_to   TEXT    NOT NULL REFERENCES conclusion (code) ON DELETE CASCADE,
     link_type          TEXT NOT NULL CHECK (link_type IN ('replaces', 'derives_from')),
     reason             TEXT,
     PRIMARY KEY (id_conclusion_from, id_conclusion_to, link_type),
@@ -243,8 +241,8 @@ CREATE TABLE conclusion_link (
 
 -- Association "identified as": candidate persons for a mention (competing)
 CREATE TABLE identification (
-    id_mention    INTEGER NOT NULL REFERENCES mention (id_mention) ON DELETE CASCADE,
-    id_person     INTEGER NOT NULL REFERENCES person (id_person),
+    id_mention    TEXT    NOT NULL REFERENCES mention (code) ON DELETE CASCADE,
+    id_person     TEXT    NOT NULL REFERENCES person (code),
     status        TEXT NOT NULL DEFAULT 'proposed'
                   CHECK (status IN ('retained', 'proposed', 'rejected')),
     confidence    TEXT NOT NULL REFERENCES confidence_level (code),
@@ -270,8 +268,8 @@ CREATE UNIQUE INDEX uq_identification_retained
 CREATE TABLE genealogical_date (
     id_date         INTEGER PRIMARY KEY,
     id_calendar     INTEGER NOT NULL REFERENCES calendar (id_calendar),
-    id_evidence     INTEGER REFERENCES evidence (id_evidence) ON DELETE CASCADE,
-    id_conclusion   INTEGER REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
+    id_evidence     TEXT    REFERENCES evidence (code) ON DELETE CASCADE,
+    id_conclusion   TEXT    REFERENCES conclusion (code) ON DELETE CASCADE,
     bound           TEXT NOT NULL DEFAULT 'start' CHECK (bound IN ('start', 'end')),
     year            INTEGER,
     month           INTEGER CHECK (month BETWEEN 1 AND 13),
@@ -317,33 +315,33 @@ CREATE INDEX idx_date_julian_range    ON genealogical_date (julian_day_min, juli
 -- Names as written in the documents (evidence of type 'Name')
 CREATE VIEW v_mention_name AS
 SELECT i.id_mention,
-       e.id_evidence,
+       e.code AS id_evidence,
        MAX(CASE WHEN aty.label = 'Given name'  THEN ea.value END) AS given_name,
        MAX(CASE WHEN aty.label = 'Family name' THEN ea.value END) AS family_name
 FROM evidence e
 JOIN fact_type          ft  ON ft.id_fact_type = e.id_fact_type AND ft.label = 'Name'
-JOIN involvement        i   ON i.id_evidence = e.id_evidence
+JOIN involvement        i   ON i.id_evidence = e.code
 JOIN role               r   ON r.id_role = i.id_role AND r.label = 'Holder'
-JOIN evidence_attribute ea  ON ea.id_evidence = e.id_evidence
+JOIN evidence_attribute ea  ON ea.id_evidence = e.code
 JOIN attribute_type     aty ON aty.id_attribute_type = ea.id_attribute_type
-GROUP BY i.id_mention, e.id_evidence;
+GROUP BY i.id_mention, e.code;
 
 -- Names concluded for persons (conclusion of a question of type 'Name')
 CREATE VIEW v_person_name AS
 SELECT p.id_person,
-       c.id_conclusion,
+       c.code AS id_conclusion,
        c.status,
        c.confidence,
        MAX(CASE WHEN aty.label = 'Given name'  THEN ca.value END) AS given_name,
        MAX(CASE WHEN aty.label = 'Family name' THEN ca.value END) AS family_name
 FROM conclusion c
-JOIN question             q   ON q.id_question = c.id_question
+JOIN question             q   ON q.code = c.id_question
 JOIN fact_type            ft  ON ft.id_fact_type = q.id_fact_type AND ft.label = 'Name'
-JOIN participation        p   ON p.id_conclusion = c.id_conclusion
+JOIN participation        p   ON p.id_conclusion = c.code
 JOIN role                 r   ON r.id_role = p.id_role AND r.label = 'Holder'
-JOIN conclusion_attribute ca  ON ca.id_conclusion = c.id_conclusion
+JOIN conclusion_attribute ca  ON ca.id_conclusion = c.code
 JOIN attribute_type       aty ON aty.id_attribute_type = ca.id_attribute_type
-GROUP BY p.id_person, c.id_conclusion;
+GROUP BY p.id_person, c.code;
 
 -- ------------------------------------------------------------
 -- Reference data

@@ -251,7 +251,7 @@ def test_dates_are_stored(loaded):
     row = loaded.conn.execute(
         "SELECT d.year, d.month, d.day, d.julian_day_min, d.original_text, c.label"
         " FROM genealogical_date d JOIN calendar c USING (id_calendar)"
-        " JOIN evidence e USING (id_evidence) WHERE e.code = 'E20'").fetchone()
+        " WHERE d.id_evidence = 'E20'").fetchone()
     assert tuple(row)[:3] == (2, 1, 12)
     assert row[4] == "12 vendémiaire an II" and row[5] == "French Republican"
     from genealocli.dates import jdn_gregorian
@@ -264,8 +264,7 @@ def test_retain_flow_and_identification_status(loaded):
     assert status["K1"] == "rejected" and status["K4"] == "retained"
     run(loaded, "retain M3 as P1")
     st = loaded.conn.execute(
-        "SELECT status FROM identification i JOIN mention m USING (id_mention)"
-        " WHERE m.code = 'M3'").fetchone()[0]
+        "SELECT status FROM identification WHERE id_mention = 'M3'").fetchone()[0]
     assert st == "retained"
 
 
@@ -331,7 +330,7 @@ def test_mentions_creates_one_mention_per_name(ex):
     mentions = [(r.code, r.name) for r in results if isinstance(r, Created) and r.kind == "mention"]
     assert mentions == [("M1", "@jean"), ("M2", "@marie"), ("M3", "@temoin")]
     assert ex.names["@temoin"] == "M3"
-    assert ex.conn.execute("SELECT COUNT(*) FROM mention WHERE id_citation = 1").fetchone()[0] == 3
+    assert ex.conn.execute("SELECT COUNT(*) FROM mention WHERE id_citation = 'C1'").fetchone()[0] == 3
 
 
 def test_mentions_only_in_a_citation_block(ex):

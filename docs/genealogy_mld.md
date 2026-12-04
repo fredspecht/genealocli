@@ -4,6 +4,8 @@ Dérivé du MCD en deux parties (preuves / conclusions). Script correspondant : 
 
 Notation : les attributs avant la barre `|` forment la clé primaire ; `#` désigne une clé étrangère.
 
+Schéma version 3 (`PRAGMA user_version = 3`) : le `code` (`S1`, `P12`…) est la clé primaire des huit tables que le DSL nomme. Les clés étrangères vers ces tables gardent leur nom (`id_source`, `id_citation`…) mais contiennent le code de l'objet (texte).
+
 ## Référentiels
 
 ```
@@ -12,22 +14,22 @@ attribute_type(id_attribute_type | label)
 calendar(id_calendar | label)
 role(id_role | label)
 confidence_level(code | label, rank)
-place(id_place | code, label, place_type, latitude, longitude, #id_parent_place)
+place(code | label, place_type, latitude, longitude, #id_parent_place)
 ```
 
 ## Couche source
 
 ```
-source(id_source | code, title, reference, source_type, classification, url, repository)
-citation(id_citation | code, #id_source, locator, transcription)
+source(code | title, reference, source_type, classification, url, repository)
+citation(code | #id_source, locator, transcription)
 ```
 
 ## Couche preuve
 
 ```
-mention(id_mention | code, #id_citation)
-evidence(id_evidence | code, #id_citation, #id_fact_type, information_quality,
-                       evidence_kind, description, place_text)
+mention(code | #id_citation)
+evidence(code | #id_citation, #id_fact_type, information_quality,
+               evidence_kind, description, place_text)
 evidence_attribute(#id_evidence, rank | #id_attribute_type, value)
 involvement(#id_evidence, #id_mention, #id_role | #id_citation)
 ```
@@ -35,12 +37,12 @@ involvement(#id_evidence, #id_mention, #id_role | #id_citation)
 ## Couche conclusion
 
 ```
-person(id_person | code)
-question(id_question | code, #id_fact_type, label)
+person(code |)
+question(code | #id_fact_type, label)
 question_person(#id_question, #id_person |)
-conclusion(id_conclusion | code, #id_question, status, #confidence, justification,
-                           description, #id_place,
-                           #(id_conclusion, id_main_evidence, main_stance))
+conclusion(code | #id_question, status, #confidence, justification,
+                 description, #id_place,
+                 #(code, id_main_evidence, main_stance))
 conclusion_attribute(#id_conclusion, rank | #id_attribute_type, value)
 participation(#id_conclusion, #id_person, #id_role |)
 conclusion_evidence(#id_conclusion, #id_evidence | stance)
@@ -58,7 +60,10 @@ genealogical_date(id_date | #id_calendar, #id_evidence, #id_conclusion, bound,
 
 ## Choix de dérivation
 
-- **Codes lisibles.** Les huit tables que le DSL nomme (`place`, `source`, `citation`, `mention`, `evidence`, `person`, `question`, `conclusion`) ont une colonne `code`, non nulle, unique dans la table, de forme lettre puis lettres, chiffres, `_` ou `-`. L'unicité entre tables et l'interdiction des mots réservés sont vérifiées par le DSL.
+- **Le code comme clé primaire.** Les huit tables que le DSL nomme (`place`, `source`, `citation`, `mention`, `evidence`, `person`, `question`, `conclusion`) ont pour clé primaire leur `code`, texte non nul, de forme lettre puis lettres, chiffres, `_` ou `-`, sensible à la casse. Il n'y a plus d'identifiant entier. Les clés étrangères vers ces tables contiennent le code (une clé étrangère `id_xxx` est de type texte). Les tables de référence sans code (`fact_type`, `attribute_type`, `calendar`, `role`) et `genealogical_date` gardent leur identifiant entier ; `confidence_level` avait déjà un code pour clé. L'unicité entre tables et l'interdiction des mots réservés sont vérifiées par le DSL.
+- **Codes immuables.** Un code attribué ne change jamais : aucune instruction ne le modifie, et les clés étrangères n'ont pas de `ON UPDATE CASCADE`.
+- **Ordre de création.** Le tri par code se fait avec la collation `code_order`, déclarée par l'application à l'ouverture : préfixe puis numéro (`P2` avant `P10`), ce qui donne l'ordre de création des codes attribués ; les codes saisis à la main (`fred = person`) viennent après, par ordre alphabétique. Cette collation n'existe pas hors de l'application (outil SQLite externe) : y trier par `code` donne l'ordre du texte.
+- **Migration.** Une base en version 2 (identifiant entier `id_xxx` et colonne `code`) est migrée à l'ouverture : copie du fichier à côté (`base.db.v2.bak`), puis reconstruction de toutes les tables dans une seule transaction (SQLite ne sait pas changer une clé primaire), en remplaçant chaque identifiant par le code de l'objet. En cas d'échec, la base reste inchangée.
 - **Dates non partagées.** Chaque ligne de date appartient à un seul objet, une preuve ou une conclusion. Côté date, les deux associations « dated » ont une cardinalité (0,1), avec une contrainte d'exclusion entre elles. La date porte donc deux clés étrangères facultatives, avec la règle « exactement une des deux » (`bound` suit l'association). Chaque objet a au plus une date de début et une de fin.
 - **`involvement.id_citation`** est une colonne technique. Les deux clés étrangères composites imposent que la preuve et la mention viennent de la même citation.
 - **Au moins une preuve qui soutient chaque conclusion.** `conclusion.id_main_evidence` et `main_stance` (figé à `supports`) forment une clé étrangère composite différée vers `conclusion_evidence`. Elle est vérifiée au `COMMIT`.
@@ -71,7 +76,7 @@ genealogical_date(id_date | #id_calendar, #id_evidence, #id_conclusion, bound,
 - Au plus une identification retenue par mention (index unique partiel).
 - Une date n'appartient qu'à un objet, avec au plus un début et une fin par objet.
 - Une preuve et ses mentions viennent de la même citation.
-- Un code par objet, unique dans sa table et de forme valide.
+- Un code par objet, clé primaire de sa table et de forme valide.
 - Échelle de confiance fermée (`confidence_level`) ; statuts et types de liens contrôlés.
 
 ## Règles laissées à l'application (Python)

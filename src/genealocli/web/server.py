@@ -109,7 +109,7 @@ class Console:
         """{code: kind} for every code in the base."""
         out = {}
         for table, (_, kind) in CODED_TABLES.items():
-            for (code,) in self.conn.execute(f"SELECT code FROM {table} ORDER BY id_{table}"):
+            for (code,) in self.conn.execute(f"SELECT code FROM {table} ORDER BY code COLLATE code_order"):
                 out[code] = kind
         return out
 

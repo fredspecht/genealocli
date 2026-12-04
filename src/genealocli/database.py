@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
 from importlib import resources
@@ -21,6 +22,33 @@ CODED_TABLES = {
 }
 
 
+SCHEMA_VERSION = 3   # 3: the code is the primary key (PRAGMA user_version)
+
+# Foreign key columns that hold the code of an object, and its table. Used to
+# migrate a version 2 base, where they held integer ids.
+_CODE_COLUMNS = {
+    "id_source": "source", "id_citation": "citation", "id_mention": "mention",
+    "id_evidence": "evidence", "id_person": "person", "id_question": "question",
+    "id_conclusion": "conclusion", "id_place": "place", "id_parent_place": "place",
+    "id_main_evidence": "evidence", "id_conclusion_from": "conclusion",
+    "id_conclusion_to": "conclusion",
+}
+
+_GENERATED = re.compile(r"([A-Za-z]+)(\d+)")
+
+
+def natural_key(code: str) -> tuple:
+    """Sort key of a code: generated codes by prefix then number (P2 before
+    P10, so in creation order), then the codes typed by hand, alphabetically."""
+    m = _GENERATED.fullmatch(code)
+    return (0, m.group(1), int(m.group(2)), "") if m else (1, "", 0, code)
+
+
+def _natural_collation(a: str, b: str) -> int:
+    ka, kb = natural_key(a), natural_key(b)
+    return (ka > kb) - (ka < kb)
+
+
 def schema_sql() -> str:
     return resources.files("genealocli").joinpath("schema.sql").read_text(encoding="utf-8")
 
@@ -31,10 +59,12 @@ def connect(path: str = ":memory:", *, check_same_thread: bool = True) -> sqlite
     The connection is in autocommit mode: the executor opens a short
     transaction for each statement, as the grammar requires. The web console
     shares one connection between its threads (behind a lock), hence
-    `check_same_thread`.
+    `check_same_thread`. `ORDER BY code COLLATE code_order` sorts codes in
+    creation order (P2 before P10).
     """
     conn = sqlite3.connect(path, isolation_level=None, check_same_thread=check_same_thread)
     conn.row_factory = sqlite3.Row
+    conn.create_collation("code_order", _natural_collation)
     conn.execute("PRAGMA foreign_keys = ON")
     exists = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'source'").fetchone()
@@ -42,11 +72,11 @@ def connect(path: str = ":memory:", *, check_same_thread: bool = True) -> sqlite
         conn.executescript(schema_sql())
         conn.execute("PRAGMA foreign_keys = ON")
     else:
-        _upgrade(conn)
+        _upgrade(conn, path)
     return conn
 
 
-def _upgrade(conn: sqlite3.Connection) -> None:
+def _upgrade(conn: sqlite3.Connection, path: str) -> None:
     """Brings a base created by an earlier version up to the current schema."""
     columns = [r[1] for r in conn.execute("PRAGMA table_info(fact_type)")]
     if "default_question" not in columns:
@@ -60,14 +90,102 @@ def _upgrade(conn: sqlite3.Connection) -> None:
     if "origin" in columns:
         # grammar 0.13: origin renamed classification (the CHECK follows)
         conn.execute("ALTER TABLE source RENAME COLUMN origin TO classification")
+    if "id_source" in columns:
+        _migrate_to_code_keys(conn, path)
+
+
+def _backup(conn: sqlite3.Connection, path: str) -> Optional[str]:
+    """Copies the base next to it before a migration: base.db.v2.bak (then
+    .v2-1.bak, ...). Returns the path of the copy, or None for a base in memory."""
+    if not path or path == ":memory:" or path.startswith("file:"):
+        return None
+    target, n = f"{path}.v2.bak", 0
+    while os.path.exists(target):
+        n += 1
+        target = f"{path}.v2-{n}.bak"
+    copy = sqlite3.connect(target)
+    with copy:
+        conn.backup(copy)
+    copy.close()
+    return target
+
+
+def _schema_statements() -> list:
+    """The statements of schema.sql that build tables, indexes and views (no
+    PRAGMA, no reference data: a migration copies them from the old base)."""
+    text = schema_sql().split("-- Reference data")[0]
+    out, current = [], ""
+    for line in text.splitlines(keepends=True):
+        if not current.strip() and line.lstrip().startswith("--"):
+            continue
+        current += line
+        if sqlite3.complete_statement(current):
+            stmt = current.strip()
+            if not stmt.upper().startswith("PRAGMA"):
+                out.append(stmt)
+            current = ""
+    return out
+
+
+def _migrate_to_code_keys(conn: sqlite3.Connection, path: str) -> None:
+    """Schema version 2 -> 3: the `code` replaces the integer `id_xxx` as the
+    primary key of the coded tables, and every foreign key to them holds the
+    code. SQLite cannot change a primary key: all the tables are rebuilt and
+    their rows copied, in one transaction, after a copy of the file."""
+    _backup(conn, path)
+    tables = [r[0] for r in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
+    conn.execute("PRAGMA foreign_keys = OFF")     # only possible outside a transaction
+    conn.execute("BEGIN")
+    try:
+        for (name,) in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'view'").fetchall():
+            conn.execute(f"DROP VIEW {name}")
+        for (name,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'"
+                                    " AND sql IS NOT NULL").fetchall():
+            conn.execute(f"DROP INDEX {name}")
+        for t in tables:
+            conn.execute(f"ALTER TABLE {t} RENAME TO _v2_{t}")
+        for stmt in _schema_statements():
+            conn.execute(stmt)
+        for t in tables:
+            new_cols = [r[1] for r in conn.execute(f"PRAGMA table_info({t})")]
+            if not new_cols:
+                continue      # table unknown to the current schema: dropped
+            old_cols = {r[1] for r in conn.execute(f"PRAGMA table_info(_v2_{t})")}
+            exprs = []
+            for col in new_cols:
+                ref = _CODE_COLUMNS.get(col)
+                if ref:     # an integer id in version 2, the code now
+                    exprs.append(f"(SELECT r.code FROM _v2_{ref} r"
+                                 f" WHERE r.id_{ref} = o.{col})")
+                elif col in old_cols:
+                    exprs.append(f"o.{col}")
+                else:
+                    exprs.append("NULL")
+            conn.execute(f"INSERT INTO {t} ({', '.join(new_cols)})"
+                         f" SELECT {', '.join(exprs)} FROM _v2_{t} o ORDER BY o.rowid")
+        for t in tables:
+            conn.execute(f"DROP TABLE _v2_{t}")
+        problems = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if problems:
+            raise sqlite3.IntegrityError(
+                f"migration to schema {SCHEMA_VERSION}: broken foreign keys {problems[:5]}")
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
 
 
 def resolve(conn: sqlite3.Connection, code: str) -> Optional[tuple]:
-    """Returns (table, id) for a code, whatever its table, or None."""
+    """Returns (table, code) for a code, whatever its table, or None.
+    The code is the primary key of its table."""
     for table in CODED_TABLES:
-        row = conn.execute(f"SELECT id_{table} FROM {table} WHERE code = ?", (code,)).fetchone()
-        if row:
-            return table, row[0]
+        if conn.execute(f"SELECT 1 FROM {table} WHERE code = ?", (code,)).fetchone():
+            return table, code
     return None
 
 
@@ -75,7 +193,8 @@ def all_codes(conn: sqlite3.Connection) -> list:
     """All codes in the base, in creation order per table (used for completion)."""
     codes = []
     for table in CODED_TABLES:
-        codes += [r[0] for r in conn.execute(f"SELECT code FROM {table} ORDER BY 1")]
+        codes += [r[0] for r in conn.execute(
+            f"SELECT code FROM {table} ORDER BY code COLLATE code_order")]
     return codes
 
 

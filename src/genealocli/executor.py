@@ -131,8 +131,9 @@ class Executor:
                     for v in value)
         return dataclasses.replace(node, **changes) if changes else node
 
-    def _ref(self, code: str, tables, line: int) -> int:
-        """Id of the object named by `code`, which must be of one of `tables`."""
+    def _ref(self, code: str, tables, line: int) -> str:
+        """Code (primary key) of the object named by `code`, which must be of
+        one of `tables`."""
         if isinstance(tables, str):
             tables = (tables,)
         found = resolve(self.conn, code)
@@ -192,8 +193,7 @@ class Executor:
             created = self._statement(node.head, owner=parent)
             yield created
             table = type(node.head).__name__.lower()
-            ident = resolve(self.conn, created.code)[1]
-            owner = (table, ident, created.code)
+            owner = (table, created.code, created.code)
         else:
             try:
                 owner = self._block_owner(node, parent)
@@ -239,7 +239,7 @@ class Executor:
             if table != "citation":
                 self._error(f"inside 'from {pcode}:', a nested block must name a "
                             f"citation of {pcode}", node.line)
-            src = self._one("SELECT id_source FROM citation WHERE id_citation = ?", (ident,))[0]
+            src = self._one("SELECT id_source FROM citation WHERE code = ?", (ident,))[0]
             if src != pid:
                 self._error(f"citation {node.owner} does not belong to source {pcode}", node.line)
         return (table, ident, code)
@@ -326,20 +326,19 @@ class Executor:
         involvements = []
         for ref in n.involvements:
             mid = self._ref(ref.code, "mention", n.line)
-            row = self._one("SELECT c.code FROM mention m JOIN citation c USING (id_citation)"
-                            " WHERE m.id_mention = ?", (mid,))
+            row = self._one("SELECT id_citation FROM mention WHERE code = ?", (mid,))
             if row[0] != citation_code:
                 self._error(f"mention {ref.code} belongs to citation {row[0]}, "
                             f"not {citation_code}", n.line)
             involvements.append((mid, self._label_id("role", ref.role, n.line)))
         code, gen = self._new_code("evidence", n.code, n.line)
         with self._tx(n.line):
-            cur = self.conn.execute(
+            self.conn.execute(
                 "INSERT INTO evidence (code, id_citation, id_fact_type, information_quality,"
                 " evidence_kind, description, place_text) VALUES (?,?,?,?,?,?,?)",
                 (code, citation_id, fact, n.quality or "undetermined",
                  n.kind or "undetermined", n.note, n.place_text))
-            eid = cur.lastrowid
+            eid = code
             for mid, role in involvements:
                 self.conn.execute(
                     "INSERT INTO involvement (id_evidence, id_mention, id_role, id_citation)"
@@ -353,7 +352,7 @@ class Executor:
 
     def _retained_identification(self, mention_id: int, except_person=None):
         return self._one(
-            "SELECT p.code FROM identification i JOIN person p USING (id_person)"
+            "SELECT i.id_person FROM identification i"
             " WHERE i.id_mention = ? AND i.status = 'retained' AND i.id_person IS NOT ?",
             (mention_id, except_person))
 
@@ -369,7 +368,8 @@ class Executor:
         code, gen = self._new_code("person", n.code, n.line)
         created = [Created("person", code, n.line, gen, offer_questions=n.with_questions is None)]
         with self._tx(n.line):
-            pid = self.conn.execute("INSERT INTO person (code) VALUES (?)", (code,)).lastrowid
+            self.conn.execute("INSERT INTO person (code) VALUES (?)", (code,))
+            pid = code
             if mention_id is not None:
                 self.conn.execute(
                     "INSERT INTO identification (id_mention, id_person, status, confidence,"
@@ -382,10 +382,10 @@ class Executor:
             for fact_id, fact in types:
                 qcode = next_code(self.conn, "question")
                 label = queries.question_label(fact, who)
-                qid = self.conn.execute(
+                self.conn.execute(
                     "INSERT INTO question (code, id_fact_type, label) VALUES (?,?,?)",
-                    (qcode, fact_id, label)).lastrowid
-                self.conn.execute("INSERT INTO question_person VALUES (?,?)", (qid, pid))
+                    (qcode, fact_id, label))
+                self.conn.execute("INSERT INTO question_person VALUES (?,?)", (qcode, pid))
                 qname = f"{prefix}_{re.sub(r'[^A-Za-z0-9]+', '_', fact).strip('_').lower()}" \
                     if prefix else None
                 created.append(Created("question", qcode, n.line, True, qname, label=label))
@@ -449,17 +449,17 @@ class Executor:
         persons = [self._ref(c, "person", n.line) for c in n.about]
         code, gen = self._new_code("question", n.code, n.line)
         with self._tx(n.line):
-            qid = self.conn.execute(
+            self.conn.execute(
                 "INSERT INTO question (code, id_fact_type, label) VALUES (?,?,?)",
-                (code, fact, n.label)).lastrowid
+                (code, fact, n.label))
             for pid in dict.fromkeys(persons):
-                self.conn.execute("INSERT INTO question_person VALUES (?,?)", (qid, pid))
+                self.conn.execute("INSERT INTO question_person VALUES (?,?)", (code, pid))
         return Created("question", code, n.line, gen)
 
     def _retained_conclusion(self, question_id: int, except_id=None):
         return self._one(
             "SELECT code FROM conclusion WHERE id_question = ? AND status = 'retained'"
-            " AND id_conclusion IS NOT ?", (question_id, except_id))
+            " AND code IS NOT ?", (question_id, except_id))
 
     def _conclude(self, n: Conclude, owner):
         if owner is not None:
@@ -483,11 +483,12 @@ class Executor:
                          self._label_id("role", r.role, n.line)) for r in n.participations]
         code, gen = self._new_code("conclusion", n.code, n.line)
         with self._tx(n.line):
-            kid = self.conn.execute(
+            kid = code
+            self.conn.execute(
                 "INSERT INTO conclusion (code, id_question, status, confidence, justification,"
                 " description, id_place, id_main_evidence) VALUES (?,?,?,?,?,?,?,?)",
                 (code, qid, status, n.confidence, n.because, n.note, place,
-                 supports[0])).lastrowid
+                 supports[0]))
             for eid in dict.fromkeys(supports):
                 self.conn.execute("INSERT INTO conclusion_evidence VALUES (?,?,'supports')",
                                   (kid, eid))
@@ -514,14 +515,14 @@ class Executor:
                             "(a mention code)", n.line)
             kid = table[1]
             if status == "retained":
-                qid = self._one("SELECT id_question FROM conclusion WHERE id_conclusion = ?",
+                qid = self._one("SELECT id_question FROM conclusion WHERE code = ?",
                                 (kid,))[0]
                 other = self._retained_conclusion(qid, except_id=kid)
                 if other:
                     self._error(f"{other[0]} is already retained for the same question; "
                                 f"first write: reject {other[0]}", n.line)
             with self._tx(n.line):
-                self.conn.execute("UPDATE conclusion SET status = ? WHERE id_conclusion = ?",
+                self.conn.execute("UPDATE conclusion SET status = ? WHERE code = ?",
                                   (status, kid))
             return Changed(f"conclusion {n.target} is now {status}", n.line)
         if table[0] == "mention":
@@ -551,8 +552,8 @@ class Executor:
         if src == dst:
             self._error("a conclusion cannot be linked to itself", n.line)
         if n.kind == "replaces":
-            q1 = self._one("SELECT id_question FROM conclusion WHERE id_conclusion = ?", (src,))[0]
-            q2 = self._one("SELECT id_question FROM conclusion WHERE id_conclusion = ?", (dst,))[0]
+            q1 = self._one("SELECT id_question FROM conclusion WHERE code = ?", (src,))[0]
+            q2 = self._one("SELECT id_question FROM conclusion WHERE code = ?", (dst,))[0]
             if q1 != q2:
                 self._error(f"{n.source} and {n.target} answer different questions; "
                             "'replaces' needs the same question", n.line)

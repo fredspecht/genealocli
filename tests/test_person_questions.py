@@ -84,9 +84,9 @@ def test_explicit_list_creates_questions_in_person_order(ex):
         ("Q3", "@jean_death", "Décès de Jean Muller"),
     ]
     rows = ex.conn.execute(
-        "SELECT q.code, ft.label, p.code FROM question q JOIN fact_type ft USING (id_fact_type)"
-        " JOIN question_person USING (id_question) JOIN person p USING (id_person)"
-        " ORDER BY q.id_question").fetchall()
+        "SELECT q.code, ft.label, qp.id_person FROM question q JOIN fact_type ft USING (id_fact_type)"
+        " JOIN question_person qp ON qp.id_question = q.code"
+        " ORDER BY q.code COLLATE code_order").fetchall()
     assert [tuple(r) for r in rows] == [("Q1", "Name", "P1"), ("Q2", "Marriage", "P1"),
                                         ("Q3", "Death", "P1")]
     # the local names of the questions open their blocks at once

@@ -1,0 +1,371 @@
+-- ============================================================
+-- Genealogy database centred on evidence (v2: readable `code` columns)
+-- Three layers:  SOURCE -> EVIDENCE -> CONCLUSION
+--   source layer     : source, citation
+--   evidence layer   : evidence, mention, involvement, evidence_attribute
+--   conclusion layer : question, conclusion, person, identification, ...
+-- DBMS: SQLite 3 (deferrable foreign keys: SQLite >= 3.6)
+--
+-- IMPORTANT: run  PRAGMA foreign_keys = ON;  on every connection
+-- (SQLite ignores foreign keys by default).
+--
+-- Every object the DSL can name has a `code` (S1, C1, M1, E1, P1, Q1, K1, L1).
+-- Uniqueness is enforced per table here; uniqueness ACROSS tables is checked
+-- by the DSL (see genealogy_dsl_grammar.md).
+--
+-- A conclusion must be inserted inside an explicit transaction
+-- (BEGIN ... COMMIT) together with its first supporting evidence link
+-- (table conclusion_evidence, stance = 'supports'): the rule "every
+-- conclusion is supported by at least one evidence" is checked at COMMIT.
+-- ============================================================
+
+PRAGMA foreign_keys = ON;
+
+-- ------------------------------------------------------------
+-- Reference tables
+-- ------------------------------------------------------------
+
+CREATE TABLE fact_type (
+    id_fact_type     INTEGER PRIMARY KEY,
+    label            TEXT NOT NULL UNIQUE,
+    -- 1: a question of this type is created by `person ... with questions default`
+    default_question INTEGER NOT NULL DEFAULT 0 CHECK (default_question IN (0, 1))
+);
+
+CREATE TABLE attribute_type (
+    id_attribute_type INTEGER PRIMARY KEY,
+    label             TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE calendar (
+    id_calendar INTEGER PRIMARY KEY,
+    label       TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE role (
+    id_role INTEGER PRIMARY KEY,
+    label   TEXT NOT NULL UNIQUE
+);
+
+-- Ordinal confidence scale (rank 1 = strongest). Editable without schema change.
+CREATE TABLE confidence_level (
+    code  TEXT PRIMARY KEY,
+    label TEXT NOT NULL UNIQUE,
+    rank  INTEGER NOT NULL UNIQUE
+);
+
+-- ------------------------------------------------------------
+-- Places (hierarchical: reflexive association "located in").
+-- Used by conclusions only; an evidence keeps the place as written.
+-- ------------------------------------------------------------
+
+CREATE TABLE place (
+    id_place        INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    label           TEXT NOT NULL,
+    place_type      TEXT,
+    latitude        REAL CHECK (latitude  BETWEEN  -90 AND  90),
+    longitude       REAL CHECK (longitude BETWEEN -180 AND 180),
+    id_parent_place INTEGER REFERENCES place (id_place) ON DELETE SET NULL
+);
+
+-- ============================================================
+-- SOURCE LAYER
+-- ============================================================
+
+CREATE TABLE source (
+    id_source   INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    title       TEXT NOT NULL,
+    reference   TEXT,
+    repository  TEXT,               -- where the source is kept (archives, library)
+    source_type TEXT,
+    classification TEXT CHECK (classification IN ('original', 'derivative', 'authored')),
+    url         TEXT
+);
+
+-- A precise passage of a source (page, record number, transcription)
+CREATE TABLE citation (
+    id_citation   INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    id_source     INTEGER NOT NULL REFERENCES source (id_source) ON DELETE RESTRICT,
+    locator       TEXT,
+    transcription TEXT
+);
+
+-- ============================================================
+-- EVIDENCE LAYER: what a citation says, as written. Never corrected.
+-- ============================================================
+
+-- A person as the document mentions them (not yet a real person)
+CREATE TABLE mention (
+    id_mention  INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    id_citation INTEGER NOT NULL REFERENCES citation (id_citation) ON DELETE RESTRICT,
+    UNIQUE (id_mention, id_citation)
+);
+
+CREATE TABLE evidence (
+    id_evidence         INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    id_citation         INTEGER NOT NULL REFERENCES citation (id_citation) ON DELETE RESTRICT,
+    id_fact_type        INTEGER NOT NULL REFERENCES fact_type (id_fact_type),
+    information_quality TEXT NOT NULL DEFAULT 'undetermined'
+                        CHECK (information_quality IN ('primary', 'secondary', 'undetermined')),
+    evidence_kind       TEXT NOT NULL DEFAULT 'undetermined'
+                        CHECK (evidence_kind IN ('direct', 'indirect', 'undetermined')),
+    description         TEXT,
+    place_text          TEXT,
+    UNIQUE (id_evidence, id_citation)
+);
+
+-- Weak entity EVIDENCE_ATTRIBUTE, identified by (evidence, rank).
+-- A name is an evidence of type 'Name' with attributes 'Given name', 'Family name'.
+CREATE TABLE evidence_attribute (
+    id_evidence       INTEGER NOT NULL REFERENCES evidence (id_evidence) ON DELETE CASCADE,
+    rank              INTEGER NOT NULL DEFAULT 1 CHECK (rank >= 1),
+    id_attribute_type INTEGER NOT NULL REFERENCES attribute_type (id_attribute_type),
+    value             TEXT NOT NULL,
+    PRIMARY KEY (id_evidence, rank)
+);
+
+-- Ternary association "involves" (EVIDENCE - MENTION - ROLE).
+-- id_citation is a technical column: the composite foreign keys force the
+-- evidence and the mention to come from the same citation.
+CREATE TABLE involvement (
+    id_evidence INTEGER NOT NULL,
+    id_mention  INTEGER NOT NULL,
+    id_role     INTEGER NOT NULL REFERENCES role (id_role),
+    id_citation INTEGER NOT NULL,
+    PRIMARY KEY (id_evidence, id_mention, id_role),
+    FOREIGN KEY (id_evidence, id_citation)
+        REFERENCES evidence (id_evidence, id_citation) ON DELETE CASCADE,
+    FOREIGN KEY (id_mention, id_citation)
+        REFERENCES mention (id_mention, id_citation) ON DELETE CASCADE
+);
+
+-- ============================================================
+-- CONCLUSION LAYER: what the researcher retains. Revisable.
+-- ============================================================
+
+CREATE TABLE person (
+    id_person INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*')
+);
+
+-- A question groups the competing conclusions ("Birth of Frédéric Specht").
+-- The type of a conclusion is the type of its question.
+CREATE TABLE question (
+    id_question  INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    id_fact_type INTEGER NOT NULL REFERENCES fact_type (id_fact_type),
+    label        TEXT NOT NULL
+);
+
+-- Optional link between a question and the persons it concerns
+CREATE TABLE question_person (
+    id_question INTEGER NOT NULL REFERENCES question (id_question) ON DELETE CASCADE,
+    id_person   INTEGER NOT NULL REFERENCES person (id_person),
+    PRIMARY KEY (id_question, id_person)
+);
+
+-- "At least one supporting evidence per conclusion":
+-- (id_conclusion, id_main_evidence, main_stance) is a DEFERRED composite
+-- foreign key to conclusion_evidence. main_stance is frozen to 'supports',
+-- so the referenced link must be a supporting one.
+CREATE TABLE conclusion (
+    id_conclusion    INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    id_question      INTEGER NOT NULL REFERENCES question (id_question),
+    status           TEXT NOT NULL DEFAULT 'proposed'
+                     CHECK (status IN ('retained', 'proposed', 'rejected')),
+    confidence       TEXT NOT NULL REFERENCES confidence_level (code),
+    justification    TEXT,
+    description      TEXT,
+    id_place         INTEGER REFERENCES place (id_place),
+    id_main_evidence INTEGER NOT NULL,
+    main_stance      TEXT NOT NULL DEFAULT 'supports' CHECK (main_stance = 'supports'),
+    FOREIGN KEY (id_conclusion, id_main_evidence, main_stance)
+        REFERENCES conclusion_evidence (id_conclusion, id_evidence, stance)
+        DEFERRABLE INITIALLY DEFERRED
+);
+
+-- At most one retained conclusion per question
+CREATE UNIQUE INDEX uq_conclusion_retained
+    ON conclusion (id_question) WHERE status = 'retained';
+
+-- Association "supports" (CONCLUSION - EVIDENCE), with its stance
+CREATE TABLE conclusion_evidence (
+    id_conclusion INTEGER NOT NULL REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
+    id_evidence   INTEGER NOT NULL REFERENCES evidence (id_evidence) ON DELETE CASCADE,
+    stance        TEXT NOT NULL DEFAULT 'supports' CHECK (stance IN ('supports', 'refutes')),
+    PRIMARY KEY (id_conclusion, id_evidence),
+    UNIQUE (id_conclusion, id_evidence, stance)
+);
+
+-- Weak entity CONCLUSION_ATTRIBUTE, identified by (conclusion, rank)
+CREATE TABLE conclusion_attribute (
+    id_conclusion     INTEGER NOT NULL REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
+    rank              INTEGER NOT NULL DEFAULT 1 CHECK (rank >= 1),
+    id_attribute_type INTEGER NOT NULL REFERENCES attribute_type (id_attribute_type),
+    value             TEXT NOT NULL,
+    PRIMARY KEY (id_conclusion, rank)
+);
+
+-- Ternary association "participates" (CONCLUSION - PERSON - ROLE)
+CREATE TABLE participation (
+    id_conclusion INTEGER NOT NULL REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
+    id_person     INTEGER NOT NULL REFERENCES person (id_person),
+    id_role       INTEGER NOT NULL REFERENCES role (id_role),
+    PRIMARY KEY (id_conclusion, id_person, id_role)
+);
+
+-- Directed association "relates to" between two conclusions.
+--   replaces     : the 'from' conclusion replaces the 'to' conclusion
+--   derives_from : the 'from' conclusion is deduced from the 'to' conclusion
+-- Competition is NOT expressed here: it goes through the question.
+CREATE TABLE conclusion_link (
+    id_conclusion_from INTEGER NOT NULL REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
+    id_conclusion_to   INTEGER NOT NULL REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
+    link_type          TEXT NOT NULL CHECK (link_type IN ('replaces', 'derives_from')),
+    reason             TEXT,
+    PRIMARY KEY (id_conclusion_from, id_conclusion_to, link_type),
+    CHECK (id_conclusion_from <> id_conclusion_to)
+);
+
+-- Association "identified as": candidate persons for a mention (competing)
+CREATE TABLE identification (
+    id_mention    INTEGER NOT NULL REFERENCES mention (id_mention) ON DELETE CASCADE,
+    id_person     INTEGER NOT NULL REFERENCES person (id_person),
+    status        TEXT NOT NULL DEFAULT 'proposed'
+                  CHECK (status IN ('retained', 'proposed', 'rejected')),
+    confidence    TEXT NOT NULL REFERENCES confidence_level (code),
+    justification TEXT,
+    PRIMARY KEY (id_mention, id_person)
+);
+
+-- At most one retained identification per mention
+CREATE UNIQUE INDEX uq_identification_retained
+    ON identification (id_mention) WHERE status = 'retained';
+
+-- ============================================================
+-- DATES
+-- Kept as written in the source (original calendar), plus a Julian day
+-- range used to sort and compare across calendars.
+-- "before 1900": julian_day_min is NULL; "after 1900": julian_day_max is NULL.
+-- The French Republican calendar has 13 months (the 13th = complementary days).
+--
+-- A date row belongs to exactly ONE object, an evidence or a conclusion,
+-- and is never shared. Each object has at most one 'start' and one 'end' date.
+-- ============================================================
+
+CREATE TABLE genealogical_date (
+    id_date         INTEGER PRIMARY KEY,
+    id_calendar     INTEGER NOT NULL REFERENCES calendar (id_calendar),
+    id_evidence     INTEGER REFERENCES evidence (id_evidence) ON DELETE CASCADE,
+    id_conclusion   INTEGER REFERENCES conclusion (id_conclusion) ON DELETE CASCADE,
+    bound           TEXT NOT NULL DEFAULT 'start' CHECK (bound IN ('start', 'end')),
+    year            INTEGER,
+    month           INTEGER CHECK (month BETWEEN 1 AND 13),
+    day             INTEGER CHECK (day BETWEEN 1 AND 31),
+    qualifier       TEXT NOT NULL DEFAULT 'exact'
+                    CHECK (qualifier IN ('exact', 'about', 'before', 'after', 'between')),
+    julian_day_min  INTEGER,
+    julian_day_max  INTEGER,
+    original_text   TEXT,
+    CHECK ((id_evidence IS NULL) <> (id_conclusion IS NULL)),
+    CHECK (julian_day_min IS NULL OR julian_day_max IS NULL
+           OR julian_day_min <= julian_day_max),
+    CHECK (day IS NULL OR month IS NOT NULL),
+    CHECK (year IS NOT NULL OR original_text IS NOT NULL),
+    UNIQUE (id_evidence, bound),
+    UNIQUE (id_conclusion, bound)
+);
+
+-- ------------------------------------------------------------
+-- Indexes on the most used foreign keys
+-- ------------------------------------------------------------
+
+CREATE INDEX idx_place_parent         ON place (id_parent_place);
+CREATE INDEX idx_citation_source      ON citation (id_source);
+CREATE INDEX idx_mention_citation     ON mention (id_citation);
+CREATE INDEX idx_evidence_citation    ON evidence (id_citation);
+CREATE INDEX idx_evidence_type        ON evidence (id_fact_type);
+CREATE INDEX idx_involvement_mention  ON involvement (id_mention);
+CREATE INDEX idx_question_type        ON question (id_fact_type);
+CREATE INDEX idx_question_person      ON question_person (id_person);
+CREATE INDEX idx_conclusion_question  ON conclusion (id_question);
+CREATE INDEX idx_conclusion_place     ON conclusion (id_place);
+CREATE INDEX idx_concl_evid_evidence  ON conclusion_evidence (id_evidence);
+CREATE INDEX idx_participation_person ON participation (id_person);
+CREATE INDEX idx_link_to              ON conclusion_link (id_conclusion_to);
+CREATE INDEX idx_identification_pers  ON identification (id_person);
+CREATE INDEX idx_date_julian_range    ON genealogical_date (julian_day_min, julian_day_max);
+
+-- ------------------------------------------------------------
+-- Views
+-- ------------------------------------------------------------
+
+-- Names as written in the documents (evidence of type 'Name')
+CREATE VIEW v_mention_name AS
+SELECT i.id_mention,
+       e.id_evidence,
+       MAX(CASE WHEN aty.label = 'Given name'  THEN ea.value END) AS given_name,
+       MAX(CASE WHEN aty.label = 'Family name' THEN ea.value END) AS family_name
+FROM evidence e
+JOIN fact_type          ft  ON ft.id_fact_type = e.id_fact_type AND ft.label = 'Name'
+JOIN involvement        i   ON i.id_evidence = e.id_evidence
+JOIN role               r   ON r.id_role = i.id_role AND r.label = 'Holder'
+JOIN evidence_attribute ea  ON ea.id_evidence = e.id_evidence
+JOIN attribute_type     aty ON aty.id_attribute_type = ea.id_attribute_type
+GROUP BY i.id_mention, e.id_evidence;
+
+-- Names concluded for persons (conclusion of a question of type 'Name')
+CREATE VIEW v_person_name AS
+SELECT p.id_person,
+       c.id_conclusion,
+       c.status,
+       c.confidence,
+       MAX(CASE WHEN aty.label = 'Given name'  THEN ca.value END) AS given_name,
+       MAX(CASE WHEN aty.label = 'Family name' THEN ca.value END) AS family_name
+FROM conclusion c
+JOIN question             q   ON q.id_question = c.id_question
+JOIN fact_type            ft  ON ft.id_fact_type = q.id_fact_type AND ft.label = 'Name'
+JOIN participation        p   ON p.id_conclusion = c.id_conclusion
+JOIN role                 r   ON r.id_role = p.id_role AND r.label = 'Holder'
+JOIN conclusion_attribute ca  ON ca.id_conclusion = c.id_conclusion
+JOIN attribute_type       aty ON aty.id_attribute_type = ca.id_attribute_type
+GROUP BY p.id_person, c.id_conclusion;
+
+-- ------------------------------------------------------------
+-- Reference data
+-- ------------------------------------------------------------
+
+INSERT INTO calendar (label) VALUES
+    ('Gregorian'), ('Julian'), ('French Republican');
+
+INSERT INTO fact_type (label) VALUES
+    ('Birth'), ('Baptism'), ('Marriage'), ('Death'), ('Burial'),
+    ('Name'), ('Occupation'), ('Residence');
+UPDATE fact_type SET default_question = 1 WHERE label IN ('Name', 'Birth', 'Death');
+
+INSERT INTO role (label) VALUES
+    ('Child'), ('Father'), ('Mother'), ('Husband'), ('Wife'), ('Deceased'),
+    ('Witness'), ('Godfather'), ('Godmother'), ('Holder'), ('Baptized person');
+
+INSERT INTO attribute_type (label) VALUES
+    ('Given name'), ('Family name'), ('Nickname'), ('Occupation');
+
+INSERT INTO confidence_level (code, label, rank) VALUES
+    ('proved',     'Proved',     1),
+    ('probable',   'Probable',   2),
+    ('possible',   'Possible',   3),
+    ('improbable', 'Improbable', 4);
