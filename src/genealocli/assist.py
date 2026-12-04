@@ -156,7 +156,7 @@ def _codes(conn: Optional[sqlite3.Connection]) -> dict:
     if conn is None:
         return out
     for table, (_, kind) in CODED_TABLES.items():
-        for (code,) in conn.execute(f"SELECT code FROM {table} ORDER BY id_{table}"):
+        for (code,) in conn.execute(f"SELECT code FROM {table} ORDER BY code COLLATE code_order"):
             out[code] = kind
     return out
 

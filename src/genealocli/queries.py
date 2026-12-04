@@ -17,9 +17,9 @@ from .results import CitationSheet, Dossier, SourceSheet, Table
 # the questions about the person, and those of which a conclusion makes the
 # person a participant. Takes the person id twice.
 _PERSON_QUESTIONS = (
-    "q.id_question IN (SELECT id_question FROM question_person WHERE id_person = ?)"
-    " OR q.id_question IN (SELECT k.id_question FROM conclusion k"
-    "                      JOIN participation p USING (id_conclusion)"
+    "q.code IN (SELECT id_question FROM question_person WHERE id_person = ?)"
+    " OR q.code IN (SELECT k.id_question FROM conclusion k"
+    "                      JOIN participation p ON p.id_conclusion = k.code"
     "                      WHERE p.id_person = ?)")
 
 
@@ -29,14 +29,14 @@ QUESTION_PRIORITY = ("Name", "Birth", "Baptism", "Marriage", "Death", "Burial")
 _QUESTION_ORDER = (
     " ORDER BY CASE ft.label "
     + " ".join(f"WHEN '{t}' THEN {i}" for i, t in enumerate(QUESTION_PRIORITY, 1))
-    + f" ELSE {len(QUESTION_PRIORITY) + 1} END, q.id_question")
+    + f" ELSE {len(QUESTION_PRIORITY) + 1} END, q.code COLLATE code_order")
 
 
-def _list_questions(conn, person_id: Optional[int], person_code: Optional[str],
+def _list_questions(conn, person_id: Optional[str], person_code: Optional[str],
                     line: int) -> Table:
     sql = ("SELECT q.code, ft.label, q.label,"
-           " (SELECT COUNT(*) FROM conclusion k WHERE k.id_question = q.id_question),"
-           " (SELECT k.code FROM conclusion k WHERE k.id_question = q.id_question"
+           " (SELECT COUNT(*) FROM conclusion k WHERE k.id_question = q.code),"
+           " (SELECT k.code FROM conclusion k WHERE k.id_question = q.code"
            "  AND k.status = 'retained')"
            " FROM question q JOIN fact_type ft USING (id_fact_type)")
     args: tuple = ()
@@ -45,13 +45,13 @@ def _list_questions(conn, person_id: Optional[int], person_code: Optional[str],
         sql += " WHERE " + _PERSON_QUESTIONS
         args = (person_id, person_id)
         title = f"Questions de {person_code}"
-    order = _QUESTION_ORDER if person_id is not None else " ORDER BY q.id_question"
+    order = _QUESTION_ORDER if person_id is not None else " ORDER BY q.code COLLATE code_order"
     rows = conn.execute(sql + order, args).fetchall()
     return Table(title, ["code", "type", "libellé", "conclusions", "retenue"],
                  [(r[0], fr(r[1])) + tuple(r[2:]) for r in rows], line)
 
 
-def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[int],
+def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[str],
                of_code: Optional[str], line: int = 0) -> Table:
     """`of_id`/`of_code`: the source of `list citations of`, or the person of
     `list questions of`."""
@@ -60,46 +60,46 @@ def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[int],
     if what == "sources":
         rows = conn.execute(
             "SELECT code, title, source_type, classification, repository FROM source"
-            " ORDER BY id_source").fetchall()
+            " ORDER BY code COLLATE code_order").fetchall()
         return Table("Sources", ["code", "titre", "type", "classification", "dépôt"],
                      [tuple(r[:3]) + (fr(r[3]), r[4]) for r in rows], line)
     if what == "places":
         rows = conn.execute(
             "SELECT p.code, p.label, p.place_type, parent.code FROM place p"
-            " LEFT JOIN place parent ON parent.id_place = p.id_parent_place"
-            " ORDER BY p.id_place").fetchall()
+            " LEFT JOIN place parent ON parent.code = p.id_parent_place"
+            " ORDER BY p.code COLLATE code_order").fetchall()
         return Table("Lieux", ["code", "libellé", "type", "dans"], [tuple(r) for r in rows], line)
     sql = ("SELECT c.code, s.code, c.locator, c.transcription FROM citation c"
-           " JOIN source s USING (id_source)")
+           " JOIN source s ON s.code = c.id_source")
     args: tuple = ()
     title = "Citations"
     if of_id is not None:
         sql += " WHERE c.id_source = ?"
         args = (of_id,)
         title = f"Citations de {of_code}"
-    rows = conn.execute(sql + " ORDER BY c.id_citation", args).fetchall()
+    rows = conn.execute(sql + " ORDER BY c.code COLLATE code_order", args).fetchall()
     return Table(title, ["code", "source", "référence", "texte"], [tuple(r) for r in rows], line)
 
 
 # Evidences of a person: those in which a mention identified with the
 # person (identification not rejected) is involved. Takes the person id.
 _PERSON_EVIDENCES = (
-    " JOIN involvement i ON i.id_evidence = e.id_evidence"
+    " JOIN involvement i ON i.id_evidence = e.code"
     " JOIN identification idf ON idf.id_mention = i.id_mention"
     " AND idf.id_person = ? AND idf.status <> 'rejected'"
     " JOIN role ro ON ro.id_role = i.id_role")
 
 
-def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Optional[int],
+def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Optional[str],
                    of_code: Optional[str], line: int = 0) -> Table:
     """`list evidences [of CITATION | SOURCE | PERSON]`. For a person, the
     role of the person in the evidence is added."""
     columns = ["code", "type", "qualité", "nature", "date", "lieu", "citation"]
     role = ", group_concat(DISTINCT ro.label)" if of_kind == "person" else ""
-    sql = ("SELECT e.id_evidence, e.code, ft.label, e.information_quality, e.evidence_kind,"
+    sql = ("SELECT e.code, e.code, ft.label, e.information_quality, e.evidence_kind,"
            f" e.place_text, c.code{role} FROM evidence e"
            " JOIN fact_type ft USING (id_fact_type)"
-           " JOIN citation c ON c.id_citation = e.id_citation")
+           " JOIN citation c ON c.code = e.id_citation")
     args: tuple = ()
     title = "Preuves"
     if of_kind == "citation":
@@ -112,7 +112,7 @@ def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Opti
     if of_kind is not None:
         args = (of_id,)
         title = f"Preuves de {of_code}"
-    sql += " GROUP BY e.id_evidence ORDER BY e.id_evidence"
+    sql += " GROUP BY e.code ORDER BY e.code COLLATE code_order"
     rows = []
     for r in conn.execute(sql, args).fetchall():
         dates = _dates(conn, "id_evidence", r[0], "fr")
@@ -128,7 +128,7 @@ def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Opti
 # show PERSON
 # ---------------------------------------------------------------------------
 
-def _dates(conn, column: str, ident: int, lang: str = "en") -> dict:
+def _dates(conn, column: str, ident: str, lang: str = "en") -> dict:
     out = {}
     for r in conn.execute(
             "SELECT d.bound, d.year, d.month, d.day, d.qualifier, c.label AS calendar,"
@@ -140,27 +140,27 @@ def _dates(conn, column: str, ident: int, lang: str = "en") -> dict:
     return out
 
 
-def _attributes(conn, table: str, ident: int) -> list:
+def _attributes(conn, table: str, ident: str) -> list:
     return [{"type": r[0], "value": r[1]} for r in conn.execute(
         f"SELECT t.label, a.value FROM {table}_attribute a"
         " JOIN attribute_type t USING (id_attribute_type)"
         f" WHERE a.id_{table} = ? ORDER BY a.rank", (ident,))]
 
 
-def _evidence_for(conn, conclusion_id: int) -> list:
+def _evidence_for(conn, conclusion_id: str) -> list:
     out = []
     for r in conn.execute(
-            "SELECT e.id_evidence, e.code, ce.stance, ft.label AS fact_type,"
+            "SELECT e.code, ce.stance, ft.label AS fact_type,"
             " e.information_quality, e.evidence_kind, e.place_text,"
             " c.code AS citation, s.code AS source, s.title AS source_title"
             " FROM conclusion_evidence ce"
-            " JOIN evidence e USING (id_evidence)"
+            " JOIN evidence e ON e.code = ce.id_evidence"
             " JOIN fact_type ft USING (id_fact_type)"
-            " JOIN citation c ON c.id_citation = e.id_citation"
-            " JOIN source s ON s.id_source = c.id_source"
-            " WHERE ce.id_conclusion = ? ORDER BY ce.stance DESC, e.id_evidence",
+            " JOIN citation c ON c.code = e.id_citation"
+            " JOIN source s ON s.code = c.id_source"
+            " WHERE ce.id_conclusion = ? ORDER BY ce.stance DESC, e.code COLLATE code_order",
             (conclusion_id,)):
-        dates = _dates(conn, "id_evidence", r["id_evidence"], "fr")
+        dates = _dates(conn, "id_evidence", r["code"], "fr")
         out.append({
             "code": r["code"], "stance": r["stance"], "fact_type": r["fact_type"],
             "quality": r["information_quality"], "kind": r["evidence_kind"],
@@ -171,22 +171,23 @@ def _evidence_for(conn, conclusion_id: int) -> list:
     return out
 
 
-def _conclusions_for(conn, question_id: int) -> list:
+def _conclusions_for(conn, question_id: str) -> list:
     out = []
     for r in conn.execute(
-            "SELECT k.id_conclusion, k.code, k.status, k.confidence, k.justification,"
+            "SELECT k.code, k.status, k.confidence, k.justification,"
             " k.description, pl.code AS place_code, pl.label AS place_label"
-            " FROM conclusion k LEFT JOIN place pl USING (id_place)"
-            " WHERE k.id_question = ? ORDER BY k.id_conclusion", (question_id,)):
-        kid = r["id_conclusion"]
+            " FROM conclusion k LEFT JOIN place pl ON pl.code = k.id_place"
+            " WHERE k.id_question = ? ORDER BY k.code COLLATE code_order", (question_id,)):
+        kid = r["code"]
         dates = _dates(conn, "id_conclusion", kid, "fr")
         links = [{"type": l[0], "target": l[1], "reason": l[2]} for l in conn.execute(
             "SELECT cl.link_type, k2.code, cl.reason FROM conclusion_link cl"
-            " JOIN conclusion k2 ON k2.id_conclusion = cl.id_conclusion_to"
+            " JOIN conclusion k2 ON k2.code = cl.id_conclusion_to"
             " WHERE cl.id_conclusion_from = ?", (kid,))]
         participants = [{"person": p[0], "role": p[1]} for p in conn.execute(
-            "SELECT pe.code, ro.label FROM participation pa JOIN person pe USING (id_person)"
-            " JOIN role ro USING (id_role) WHERE pa.id_conclusion = ? ORDER BY pe.id_person",
+            "SELECT pa.id_person, ro.label FROM participation pa"
+            " JOIN role ro USING (id_role) WHERE pa.id_conclusion = ?"
+            " ORDER BY pa.id_person COLLATE code_order",
             (kid,))]
         out.append({
             "code": r["code"], "status": r["status"], "confidence": r["confidence"],
@@ -204,17 +205,17 @@ def _conclusions_for(conn, question_id: int) -> list:
     return out
 
 
-def _person_name(conn, person_id: int) -> Optional[str]:
+def _person_name(conn, person_id: str) -> Optional[str]:
     """Retained name of a person, or else the first concluded one."""
     r = conn.execute(
         "SELECT n.given_name, n.family_name FROM v_person_name n"
         " WHERE n.id_person = ?"
-        " ORDER BY n.status = 'retained' DESC, n.id_conclusion LIMIT 1",
+        " ORDER BY n.status = 'retained' DESC, n.id_conclusion COLLATE code_order LIMIT 1",
         (person_id,)).fetchone()
     return " ".join(x for x in (r[0], r[1]) if x) or None if r else None
 
 
-def person_dossier(conn: sqlite3.Connection, person_id: int, code: str, line: int = 0) -> Dossier:
+def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: int = 0) -> Dossier:
     dossier = Dossier(code, line=line)
 
     # The names themselves are listed under the Name questions; only the
@@ -224,20 +225,20 @@ def person_dossier(conn: sqlite3.Connection, person_id: int, code: str, line: in
     for r in conn.execute(
             "SELECT m.code AS mention, c.code AS citation, c.locator, s.code AS source,"
             " s.title, i.status, i.confidence, i.justification"
-            " FROM identification i JOIN mention m USING (id_mention)"
-            " JOIN citation c ON c.id_citation = m.id_citation"
-            " JOIN source s ON s.id_source = c.id_source"
-            " WHERE i.id_person = ? ORDER BY m.id_mention", (person_id,)):
+            " FROM identification i JOIN mention m ON m.code = i.id_mention"
+            " JOIN citation c ON c.code = m.id_citation"
+            " JOIN source s ON s.code = c.id_source"
+            " WHERE i.id_person = ? ORDER BY m.code COLLATE code_order", (person_id,)):
         dossier.identifications.append(dict(r))
 
     for r in conn.execute(
-            "SELECT q.id_question, q.code, q.label, ft.label AS fact_type"
+            "SELECT q.code, q.label, ft.label AS fact_type"
             " FROM question q JOIN fact_type ft USING (id_fact_type)"
             " WHERE " + _PERSON_QUESTIONS
             + _QUESTION_ORDER, (person_id, person_id)):
         dossier.questions.append({
             "code": r["code"], "label": r["label"], "fact_type": r["fact_type"],
-            "conclusions": _conclusions_for(conn, r["id_question"]),
+            "conclusions": _conclusions_for(conn, r["code"]),
         })
     return dossier
 
@@ -246,33 +247,33 @@ def person_dossier(conn: sqlite3.Connection, person_id: int, code: str, line: in
 # show CITATION
 # ---------------------------------------------------------------------------
 
-def citation_sheet(conn: sqlite3.Connection, citation_id: int, code: str,
+def citation_sheet(conn: sqlite3.Connection, citation_id: str, code: str,
                    line: int = 0) -> CitationSheet:
     r = conn.execute(
         "SELECT c.locator, c.transcription, s.code, s.title FROM citation c"
-        " JOIN source s USING (id_source) WHERE c.id_citation = ?", (citation_id,)).fetchone()
+        " JOIN source s ON s.code = c.id_source WHERE c.code = ?", (citation_id,)).fetchone()
     sheet = CitationSheet(code, {"code": r[2], "title": r[3]}, r[0], r[1], line=line)
 
-    for m in conn.execute("SELECT id_mention, code FROM mention WHERE id_citation = ?"
-                          " ORDER BY id_mention", (citation_id,)).fetchall():
+    for m in conn.execute("SELECT code, code FROM mention WHERE id_citation = ?"
+                          " ORDER BY code COLLATE code_order", (citation_id,)).fetchall():
         name = conn.execute(
             "SELECT given_name, family_name FROM v_mention_name WHERE id_mention = ?"
-            " ORDER BY id_evidence LIMIT 1", (m[0],)).fetchone()
+            " ORDER BY id_evidence COLLATE code_order LIMIT 1", (m[0],)).fetchone()
         sheet.mentions.append({
             "code": m[1],
             "name": " ".join(x for x in (name or ()) if x) or None,
             "identifications": [dict(i) for i in conn.execute(
-                "SELECT p.code AS person, i.status, i.confidence FROM identification i"
-                " JOIN person p USING (id_person) WHERE i.id_mention = ?"
-                " ORDER BY i.status = 'retained' DESC, p.id_person", (m[0],))],
+                "SELECT i.id_person AS person, i.status, i.confidence FROM identification i"
+                " WHERE i.id_mention = ?"
+                " ORDER BY i.status = 'retained' DESC, i.id_person COLLATE code_order", (m[0],))],
         })
 
     for e in conn.execute(
-            "SELECT e.id_evidence, e.code, ft.label AS fact_type, e.information_quality,"
+            "SELECT e.code, ft.label AS fact_type, e.information_quality,"
             " e.evidence_kind, e.place_text, e.description FROM evidence e"
             " JOIN fact_type ft USING (id_fact_type) WHERE e.id_citation = ?"
-            " ORDER BY e.id_evidence", (citation_id,)).fetchall():
-        eid = e["id_evidence"]
+            " ORDER BY e.code COLLATE code_order", (citation_id,)).fetchall():
+        eid = e["code"]
         dates = _dates(conn, "id_evidence", eid, "fr")
         start, end = dates.get("start", {}), dates.get("end", {})
         sheet.evidences.append({
@@ -283,16 +284,18 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: int, code: str,
             "place": e["place_text"], "note": e["description"],
             "attributes": _attributes(conn, "evidence", eid),
             "roles": [{"mention": x[0], "role": x[1]} for x in conn.execute(
-                "SELECT m.code, ro.label FROM involvement i JOIN mention m USING (id_mention)"
-                " JOIN role ro USING (id_role) WHERE i.id_evidence = ? ORDER BY m.id_mention",
+                "SELECT i.id_mention, ro.label FROM involvement i"
+                " JOIN role ro USING (id_role) WHERE i.id_evidence = ?"
+                " ORDER BY i.id_mention COLLATE code_order",
                 (eid,))],
             "conclusions": [dict(k) for k in conn.execute(
                 "SELECT k.code, ce.stance, q.code AS question, ft.label AS fact_type,"
                 " k.status, k.confidence FROM conclusion_evidence ce"
-                " JOIN conclusion k USING (id_conclusion)"
-                " JOIN question q ON q.id_question = k.id_question"
+                " JOIN conclusion k ON k.code = ce.id_conclusion"
+                " JOIN question q ON q.code = k.id_question"
                 " JOIN fact_type ft ON ft.id_fact_type = q.id_fact_type"
-                " WHERE ce.id_evidence = ? ORDER BY ce.stance DESC, k.id_conclusion", (eid,))],
+                " WHERE ce.id_evidence = ? ORDER BY ce.stance DESC, k.code COLLATE code_order",
+                (eid,))],
         })
     return sheet
 
@@ -301,25 +304,26 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: int, code: str,
 # show SOURCE
 # ---------------------------------------------------------------------------
 
-def source_sheet(conn: sqlite3.Connection, source_id: int, code: str,
+def source_sheet(conn: sqlite3.Connection, source_id: str, code: str,
                  line: int = 0) -> SourceSheet:
     r = conn.execute("SELECT title, source_type, classification, reference, url, repository FROM source"
-                     " WHERE id_source = ?", (source_id,)).fetchone()
+                     " WHERE code = ?", (source_id,)).fetchone()
     sheet = SourceSheet(code, r[0], r[1], r[2], r[3], r[4], repository=r[5], line=line)
     for c in conn.execute(
             "SELECT c.code, c.locator, c.transcription,"
-            " (SELECT count(*) FROM mention m WHERE m.id_citation = c.id_citation),"
-            " (SELECT count(*) FROM evidence e WHERE e.id_citation = c.id_citation)"
-            " FROM citation c WHERE c.id_source = ? ORDER BY c.id_citation", (source_id,)):
+            " (SELECT count(*) FROM mention m WHERE m.id_citation = c.code),"
+            " (SELECT count(*) FROM evidence e WHERE e.id_citation = c.code)"
+            " FROM citation c WHERE c.id_source = ? ORDER BY c.code COLLATE code_order", (source_id,)):
         sheet.citations.append({"code": c[0], "locator": c[1], "text": c[2],
                                 "mentions": c[3], "evidences": c[4]})
     persons: dict = {}
     for i in conn.execute(
-            "SELECT p.id_person, p.code AS person, m.code AS mention, c.code AS citation,"
+            "SELECT i.id_person, i.id_person AS person, m.code AS mention, c.code AS citation,"
             " i.status, i.confidence FROM identification i"
-            " JOIN person p USING (id_person) JOIN mention m USING (id_mention)"
-            " JOIN citation c ON c.id_citation = m.id_citation"
-            " WHERE c.id_source = ? ORDER BY p.id_person, m.id_mention", (source_id,)):
+            " JOIN mention m ON m.code = i.id_mention"
+            " JOIN citation c ON c.code = m.id_citation"
+            " WHERE c.id_source = ?"
+            " ORDER BY i.id_person COLLATE code_order, m.code COLLATE code_order", (source_id,)):
         entry = persons.get(i["id_person"])
         if entry is None:
             entry = persons[i["id_person"]] = {
@@ -345,14 +349,14 @@ def question_fact_types(conn: sqlite3.Connection) -> list:
     return [(r[0], bool(r[1])) for r in rows]
 
 
-def mention_name_of(conn: sqlite3.Connection, person_id: int) -> Optional[str]:
+def mention_name_of(conn: sqlite3.Connection, person_id: str) -> Optional[str]:
     """Name as written in the mentions identified to the person (retained
     first), or None."""
     r = conn.execute(
         "SELECT n.given_name, n.family_name FROM identification i"
         " JOIN v_mention_name n USING (id_mention)"
         " WHERE i.id_person = ? AND i.status <> 'rejected'"
-        " ORDER BY i.status = 'retained' DESC, n.id_evidence LIMIT 1",
+        " ORDER BY i.status = 'retained' DESC, n.id_evidence COLLATE code_order LIMIT 1",
         (person_id,)).fetchone()
     if not r:
         return None
@@ -365,7 +369,7 @@ def question_label(fact_type: str, who: str) -> str:
     return f"{fr(fact_type)} {'d' + chr(39) if elided else 'de '}{who}"
 
 
-def question_offer(conn: sqlite3.Connection, person_id: int, code: str) -> dict:
+def question_offer(conn: sqlite3.Connection, person_id: str, code: str) -> dict:
     """What the web console offers under a new person: the fact types, those
     checked by default, and the generated labels."""
     who = mention_name_of(conn, person_id) or code
