@@ -33,7 +33,7 @@ def test_repository_only_once():
 
 
 def test_repository_is_stored_and_shown(ex):
-    run(ex, f'source "Registre paroissial" class original repo "{AD67}"\nsource "Bible"')
+    run(ex, f'source "Registre paroissial" classif original repo "{AD67}"\nsource "Bible"')
     rows = ex.conn.execute("SELECT code, repository FROM source ORDER BY 1").fetchall()
     assert [tuple(r) for r in rows] == [("S1", AD67), ("S2", None)]
     (table,) = run(ex, "list sources")

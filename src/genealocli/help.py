@@ -45,17 +45,17 @@ TOPICS = (
     # ------------------------------------------------------------- source layer
     _T("source", "source : créer une source", "Couche source",
        "un document consulté (acte, registre, livre, site)",
-       signature='[@nom =] source "titre" [type "…"] [classification|class original|derivative|authored] '
+       signature='[@nom =] source "titre" [type "…"] [classification|classif original|derivative|authored] '
                  '[repository|repo "…"] [reference|ref "…"] [url "…"] [:]',
        syntax='[@nom =] source "titre"\n'
               '    [type "type de source"]\n'
-              '    [classification | class original | derivative | authored]\n'
+              '    [classification | classif original | derivative | authored]\n'
               '    [repository | repo "lieu de conservation"]\n'
               '    [reference | ref "cote, référence"]\n'
               '    [url "adresse"]\n'
               '    [:   puis ses citations, indentées]',
        text="Une source est le document lui-même. Les clauses sont facultatives et dans "
-            "n'importe quel ordre. classification (ou son abréviation class) indique si "
+            "n'importe quel ordre. classification (ou son abréviation classif) indique si "
             "c'est l'original, une copie ou une transcription (derivative), ou un travail "
             "d'auteur (authored). repository (ou "
             "son abréviation repo) indique le dépôt, le lieu physique où la source est "
@@ -68,7 +68,7 @@ TOPICS = (
            'type "civil registration" classification original',
            'source "Registre paroissial de Wissembourg, 1750-1760" '
            'repo "Archives départementales du Bas-Rhin" reference "3 E 543/2"',
-           'source "Bible familiale" class derivative ref "Archives privées"',
+           'source "Bible familiale" classif derivative ref "Archives privées"',
            'source "Registre des naissances de Strasbourg, 1986" classification original:\n'
            '    citation locator "acte n° 1234"\n'
            '        text "Frédéric Specht, né le 31 mai 1986"',
@@ -508,7 +508,7 @@ TOPICS = (
        see=("conclude", "identify", "evidence", "source"),
        aliases=("valeur", "statuts", "status", "confiance", "confidence", "proved",
                 "probable", "possible", "improbable", "retained", "proposed",
-                "rejected", "classification", "class", "original", "derivative",
+                "rejected", "classification", "classif", "original", "derivative",
                 "authored",
                 "qualité", "rôle", "rôles", "role", "roles")),
 
@@ -599,7 +599,7 @@ KEYWORD_DOC = {
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
     "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source ou d'une citation",
     "of": "de (citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
-    "class": "classification (abréviation)",
+    "classif": "classification (abréviation)",
     "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",
     "repository": "dépôt : lieu de conservation de la source", "repo": "dépôt (abréviation de repository)", "locator": "emplacement dans la source",
     "text": "transcription", "in": "lieu parent", "coords": "latitude longitude",
