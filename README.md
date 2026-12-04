@@ -46,7 +46,8 @@ Même principe que la console du terminal (on tape des instructions du DSL en ba
 - résultats dessinés, en français : tableaux pour `list`, fiches pour `show P1` (identifications, questions, conclusions avec statut et confiance, preuves pour et contre), `show S1` et `show C1` ;
 - choix des questions d'une nouvelle personne : sous `created person P3` (sans clause `with questions`), une carte propose les types de faits à cocher (types par défaut cochés, libellés modifiables) et envoie les instructions `question … about P3` correspondantes ;
 - codes cliquables : une personne, une source ou une citation lance `show`, les autres codes s'insèrent dans la saisie ;
-- glisser-déposer d'un fichier `.gen` pour l'exécuter, `.load FICHIER`, `.json` (vue JSON brute), `.clear` ou Ctrl+L.
+- glisser-déposer d'un fichier `.gen` pour l'exécuter, `.load FICHIER`, `.json` (vue JSON brute), `.clear` ou Ctrl+L ;
+- `pin` épingle dans le panneau de droite une copie figée du résultat de la dernière commande ; les épingles s'empilent (la plus récente en haut), × en retire une, `unpin` les retire toutes. Dans la console du terminal, `pin` indique qu'il n'est disponible que dans la console web.
 
 Le serveur n'utilise que la bibliothèque standard de Python. Il écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes venant d'autres sites.
 

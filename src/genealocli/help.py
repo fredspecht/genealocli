@@ -566,6 +566,8 @@ TOPICS = (
               '.load FICHIER     exécute un script\n'
               '.json             bascule l\'affichage JSON des résultats\n'
               '.clear            efface l\'écran (console web)\n'
+              'pin               épingle à droite le résultat de la dernière commande (console web)\n'
+              'unpin             retire toutes les épingles (console web)\n'
               '.quit             quitte (Ctrl-D, console du terminal)',
        text="Entrée exécute une instruction d'une ligne. Une ligne qui finit par : "
             "(source \"…\": ou from S1:) ouvre un bloc : Entrée passe alors à la ligne, indentée, et "
@@ -575,11 +577,15 @@ TOPICS = (
             "rôles. La barre du bas rappelle la syntaxe de l'instruction en cours. "
             "Haut et Bas parcourent l'historique. Dans la console web, les codes sont "
             "cliquables, comme les exemples de l'aide, et on peut déposer un fichier "
-            ".gen sur la page.",
+            ".gen sur la page. pin copie le résultat de la dernière commande dans le "
+            "panneau de droite : les épingles s'empilent, la plus récente en haut, "
+            "chacune a son bouton × et unpin les retire toutes. Une épingle est une copie "
+            "figée : elle ne change pas si la base change ensuite.",
        examples=('help evidence', 'help dates', 'help example'),
        see=("example", "codes"),
        aliases=("aide", "help", "touches", "clavier", "commandes", "commande",
-                "raccourcis", "keys", "load", "json", "quit")),
+                "raccourcis", "keys", "load", "json", "quit", "pin", "unpin", "épingler",
+                "épingle", "désépingler")),
 )
 
 TOPIC_BY_NAME = {t.name: t for t in TOPICS}
@@ -629,6 +635,8 @@ KEYWORD_DOC = {
     "questions": "questions", "evidences": "preuves",
     "with": "with questions : questions créées avec la personne",
     "set": "set default questions : questions par défaut",
+    "pin": "épingler à droite le résultat de la dernière commande (console web)",
+    "unpin": "retirer toutes les épingles du panneau droit (console web)",
     "default": "les questions par défaut", "none": "aucune question",
 }
 

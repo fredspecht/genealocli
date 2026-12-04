@@ -18,6 +18,7 @@ from prompt_toolkit.shortcuts import print_formatted_text
 from prompt_toolkit.styles import Style
 
 from .assist import complete, signature
+from .dsl.syntax import console_command
 from .executor import DslError, DslSyntaxError, Executor
 from .help import help_for, is_help_command
 from .highlight import STYLE, GenealogyDslLexer
@@ -158,6 +159,10 @@ class Repl:
                 continue
             if is_help_command(stripped):
                 self.out(render(help_for(stripped)))
+                continue
+            if console_command(stripped):
+                self.out([("class:dim", f"{console_command(stripped)} : "
+                                        "disponible seulement dans la console web\n")])
                 continue
             if stripped.startswith("."):
                 if self.command(stripped) is False:

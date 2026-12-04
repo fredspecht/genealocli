@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 __all__ = [
-    "parse", "DslSyntaxError", "KEYWORDS",
+    "parse", "DslSyntaxError", "KEYWORDS", "CONSOLE_COMMANDS", "console_command",
     "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence",
     "Person", "SetDefaultQuestions", "Identify", "Question", "Conclude", "StatusChange", "Link",
     "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate",
@@ -293,6 +293,17 @@ KEYWORDS = frozenset("""
     sources places citations questions evidences
     with set default none
 """.split())
+
+# Console commands of the web console, outside the grammar: `pin` puts the
+# result of the last command in the right panel, `unpin` empties it.
+CONSOLE_COMMANDS = ("pin", "unpin")
+
+
+def console_command(text: str) -> Optional[str]:
+    """`pin` or `unpin` alone on a line (any case), else None."""
+    word = text.strip().lower()
+    return word if word in CONSOLE_COMMANDS else None
+
 
 _TOP = {
     "source": "_source", "citation": "_citation", "place": "_place",

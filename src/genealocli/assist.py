@@ -15,7 +15,7 @@ import sqlite3
 from typing import Optional
 
 from .database import CODED_TABLES
-from .dsl.syntax import KEYWORDS, DslSyntaxError, parse
+from .dsl.syntax import CONSOLE_COMMANDS, KEYWORDS, DslSyntaxError, parse
 from .help import KEYWORD_DOC, KIND_LABEL, STATEMENT_TOPIC, TOPIC_BY_NAME
 from .results import DslError
 
@@ -262,6 +262,9 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
                 else "keyword")
         items.append({"text": _MULTI.get(k, k), "kind": kind,
                       "meta": KEYWORD_DOC.get(k, "")})
+    if not prefix.strip():       # console commands, alone on the first line
+        items += [{"text": k, "kind": "keyword", "meta": KEYWORD_DOC.get(k, "")}
+                  for k in CONSOLE_COMMANDS if k.startswith(low) and k != low]
     out["items"] = items
     return out
 
