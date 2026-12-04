@@ -23,6 +23,8 @@ const state = {
   menuSel: 0,
   menuStart: 0,
   queue: Promise.resolve(),
+  last: null,         // last command and its result, for pin
+  pins: 0,
 };
 
 // ------------------------------------------------------------------ helpers
@@ -164,6 +166,13 @@ const sigBar = $("#signature");
 
 /** The syntax of the statement being typed, under the input. */
 function showSignature(text, sig) {
+  const console_ = /^\s*(pin|unpin)\s*$/i.exec(text);
+  if (console_) {
+    sigBar.replaceChildren(el("span", { class: "dim" }, console_[1].toLowerCase() === "pin"
+      ? "pin : épingle à droite le résultat de la dernière commande  · "
+      : "unpin : retire toutes les épingles du panneau droit  · "), helpLink("help console"));
+    return;
+  }
   if (/^\s*(help|aide|\?|\.help)\b/i.test(text)) {
     sigBar.replaceChildren(el("span", { class: "dim" },
       "help SUJET : source, citation, evidence, person, conclude, dates, example…"));
@@ -431,6 +440,11 @@ async function execute(text, tokens, opts, entry, body, out) {
     }
     if (res.client === "clear") { transcript.replaceChildren(); return; }
     if (res.client === "json") { toggleJson(); entry.remove(); return; }
+    if (res.client === "pin") { out.replaceChildren(pin()); return; }
+    if (res.client === "unpin") { out.replaceChildren(unpinAll()); return; }
+    // What `pin` would put in the right panel: the last result without error.
+    state.last = res.error || !res.results.length ? null
+      : { res, cmd: body.cloneNode(true), loaded: res.loaded };
     out.replaceChildren(...renderResults(res));
     if (res.loaded) {
       const pre = el("pre");
@@ -967,6 +981,67 @@ function renderConclusion(k) {
   return box;
 }
 
+// ------------------------------------------------------------------ pins
+
+const pinPanel = $("#right-panel");
+
+/** Puts a frozen copy of the last result at the top of the right panel. */
+function pin() {
+  const last = state.last;
+  if (!last) {
+    return el("div", { class: "note" },
+      "rien à épingler : la dernière commande n'a pas de résultat.");
+  }
+  // The card offering to create questions stays in the console only.
+  const res = { ...last.res, results: last.res.results.map((r) => ({ ...r, offer: undefined })) };
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const card = el("section", { class: "pin-card" });
+  const close = el("button", {
+    class: "pin-x", type: "button", title: "Désépingler", "aria-label": "Désépingler",
+    onclick: () => { card.remove(); state.pins--; paintPins(); input.focus(); },
+  }, "×");
+  card.append(
+    el("div", { class: "pin-top" },
+      el("span", { class: "pin-cmd" }, last.cmd.cloneNode(true)),
+      el("span", { class: "grow" }),
+      el("span", { class: "pin-time" }, `épinglé à ${time}`), close),
+    el("div", { class: "pin-body" }, renderResults(res)));
+  state.pins++;
+  paintPins(card);
+  const what = el("span", { class: "pin-what" }, last.cmd.cloneNode(true));
+  return el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "),
+    "résultat de ", what, " épinglé à droite");
+}
+
+function unpinAll() {
+  const n = state.pins;
+  state.pins = 0;
+  paintPins();
+  if (!n) return el("div", { class: "note" }, "aucune épingle à retirer.");
+  return el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "),
+    n === 1 ? "1 épingle retirée" : `${n} épingles retirées`);
+}
+
+/** Header (count or hint), then the cards, the newest first. */
+function paintPins(added) {
+  const cards = [...pinPanel.querySelectorAll(".pin-card")];
+  if (added) cards.unshift(added);
+  if (!state.pins) {
+    pinPanel.replaceChildren(el("div", { class: "pins-empty dim" },
+      "Tapez ", el("b", {}, "pin"), " pour épingler ici le résultat de la dernière commande."));
+    return;
+  }
+  const n = state.pins;
+  pinPanel.replaceChildren(
+    el("div", { class: "pins-head" },
+      el("span", {}, n === 1 ? "1 résultat épinglé" : `${n} résultats épinglés · le plus récent en haut`),
+      el("span", { class: "grow" }),
+      el("span", {}, el("b", {}, "unpin"), " : tout retirer")),
+    ...cards);
+  if (added) pinPanel.scrollTop = 0;
+}
+
 // ------------------------------------------------------------------ chrome
 
 function toggleJson() {
@@ -1011,6 +1086,7 @@ async function init() {
     state.labels = meta.labels || {};
     state.history = hist.items;
     welcome(meta);
+    paintPins();
   } catch (err) {
     transcript.append(el("div", { class: "error" }, `Cannot reach the genealocli server: ${err.message}`));
   }

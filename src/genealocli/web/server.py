@@ -34,7 +34,7 @@ from ..fr import LABELS
 from ..assist import complete, hint_topic, signature
 from ..database import CODED_TABLES, resolve
 from ..queries import question_offer
-from ..dsl.syntax import KEYWORDS
+from ..dsl.syntax import KEYWORDS, console_command
 from ..executor import DslError, DslSyntaxError, Executor
 from ..help import help_for, is_help_command
 from ..highlight import Code, Confidence, Date, GenealogyDslLexer, Label, MetaCommand, Status
@@ -152,6 +152,8 @@ class Console:
             self.remember(text.rstrip("\n"))
         if is_help_command(stripped):
             return {"results": [help_data(stripped)]}
+        if console_command(stripped):
+            return {"results": [], "client": console_command(stripped)}
         if stripped.startswith("."):
             return self.command(stripped)
         return self.execute(text)

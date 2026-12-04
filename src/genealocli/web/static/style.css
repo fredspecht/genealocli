@@ -65,13 +65,36 @@ button, textarea { font: inherit; color: inherit; }
 .btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 
 /* ---------------------------------------------------------------- page */
-/* two panels of equal width: the console on the left, the right one empty for now */
+/* two panels of equal width: the console on the left, the pins on the right */
 .panels {
   flex: 1; min-height: 0;
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 .panel { min-width: 0; overflow-y: auto; }
-.panel-right { border-left: 1px solid var(--faint); background: var(--bg); }
+.panel-right { border-left: 1px solid var(--faint); background: #fafafa; padding: 1rem; }
+
+/* pinned results (pin / unpin), the newest at the top */
+.pins-empty { margin-top: .2rem; font-size: 14px; }
+.pins-head { display: flex; gap: .5rem; font-size: 13px; color: var(--dim); margin-bottom: .6rem; }
+.pins-head b { font-weight: 600; color: var(--t-keyword); }
+.pin-card {
+  background: var(--bg); border: 1px solid var(--faint); border-radius: 8px;
+  margin-bottom: 1rem;
+}
+.pin-top {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .3rem .4rem .3rem .8rem; border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+.pin-cmd { white-space: pre-wrap; word-break: break-word; }
+.pin-time { color: var(--dim-soft); font-size: 12px; white-space: nowrap; }
+.pin-x {
+  border: none; background: none; cursor: pointer; color: var(--dim);
+  font-size: 16px; line-height: 1; padding: 0 .3rem;
+}
+.pin-x:hover { color: var(--accent); }
+.pin-body { padding: .6rem .9rem; }
+.pin-body > * + * { margin-top: .35rem; }
 main {
   padding: 1rem 1rem 0;
 }
