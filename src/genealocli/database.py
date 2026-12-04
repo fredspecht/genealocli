@@ -57,6 +57,9 @@ def _upgrade(conn: sqlite3.Connection) -> None:
     columns = [r[1] for r in conn.execute("PRAGMA table_info(source)")]
     if "repository" not in columns:
         conn.execute("ALTER TABLE source ADD COLUMN repository TEXT")
+    if "origin" in columns:
+        # grammar 0.13: origin renamed classification (the CHECK follows)
+        conn.execute("ALTER TABLE source RENAME COLUMN origin TO classification")
 
 
 def resolve(conn: sqlite3.Connection, code: str) -> Optional[tuple]:

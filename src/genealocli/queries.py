@@ -59,9 +59,9 @@ def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[int],
         return _list_questions(conn, of_id, of_code, line)
     if what == "sources":
         rows = conn.execute(
-            "SELECT code, title, source_type, origin, repository FROM source"
+            "SELECT code, title, source_type, classification, repository FROM source"
             " ORDER BY id_source").fetchall()
-        return Table("Sources", ["code", "titre", "type", "origine", "dépôt"],
+        return Table("Sources", ["code", "titre", "type", "classification", "dépôt"],
                      [tuple(r[:3]) + (fr(r[3]), r[4]) for r in rows], line)
     if what == "places":
         rows = conn.execute(
@@ -303,7 +303,7 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: int, code: str,
 
 def source_sheet(conn: sqlite3.Connection, source_id: int, code: str,
                  line: int = 0) -> SourceSheet:
-    r = conn.execute("SELECT title, source_type, origin, reference, url, repository FROM source"
+    r = conn.execute("SELECT title, source_type, classification, reference, url, repository FROM source"
                      " WHERE id_source = ?", (source_id,)).fetchone()
     sheet = SourceSheet(code, r[0], r[1], r[2], r[3], r[4], repository=r[5], line=line)
     for c in conn.execute(

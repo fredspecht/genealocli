@@ -107,7 +107,7 @@ class Source:
     code: Optional[str]
     title: str
     source_type: Optional[str] = None
-    origin: Optional[str] = None        # original | derivative | authored
+    classification: Optional[str] = None  # original | derivative | authored
     reference: Optional[str] = None
     url: Optional[str] = None
     repository: Optional[str] = None    # where the source is kept
@@ -274,7 +274,7 @@ class Script:
 
 STATUSES = ("retained", "proposed", "rejected")
 CONFIDENCES = ("proved", "probable", "possible", "improbable")
-ORIGINS = ("original", "derivative", "authored")
+CLASSIFICATIONS = ("original", "derivative", "authored")
 CALENDARS = ("gregorian", "julian", "republican")
 QUALIFIERS = ("about", "before", "after")
 
@@ -283,7 +283,7 @@ QUALIFIERS = ("about", "before", "after")
 KEYWORDS = frozenset("""
     source citation place from mention mentions evidence person question conclude
     identify retain reject propose link list show
-    of type origin reference ref url repository repo locator text in coords
+    of type classification class reference ref url repository repo locator text in coords
     as on until at note given family nickname occupation attribute
     primary secondary direct indirect
     about before after between and written
@@ -807,22 +807,23 @@ class _Parser:
         title = cur.string("a title (string)")
         got: dict = {}
 
-        def origin(tok):
-            self._once(got, "origin", tok)
-            got["origin"] = cur.one_of(ORIGINS, "'original', 'derivative' or 'authored'")
+        def classification(tok):
+            self._once(got, "classification", tok, "'classification'")
+            got["classification"] = cur.one_of(
+                CLASSIFICATIONS, "'original', 'derivative' or 'authored'")
 
         handlers = {
             "type": self._string_clause(cur, got, "source_type", "a string after 'type'"),
-            "origin": origin,
             "url": self._string_clause(cur, got, "url", "a string after 'url'"),
         }
-        # `ref` and `repo` are short aliases of `reference` and `repository`;
-        # one clause of each pair at most
+        # `class`, `ref` and `repo` are short aliases of `classification`,
+        # `reference` and `repository`; one clause of each pair at most
+        handlers["classification"] = handlers["class"] = classification
         handlers["reference"] = handlers["ref"] = self._string_clause(
             cur, got, "reference", "a string after 'reference'")
         handlers["repository"] = handlers["repo"] = self._string_clause(
             cur, got, "repository", "a string after 'repository'")
-        self._clauses(cur, handlers, "a clause: type, origin, reference, repository, url")
+        self._clauses(cur, handlers, "a clause: type, classification, reference, repository, url")
         return Source(kw.line, code, title, **got)
 
     def _citation(self, cur, kw, code, in_block):

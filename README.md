@@ -80,7 +80,7 @@ Commandes : `help [SUJET]`, `.load FICHIER`, `.json` (bascule la sortie JSON), `
 Exemple de session : aucun code n'est saisi, l'application les attribue et les affiche.
 
 ```
-gen> source "Acte de naissance" origin original:
+gen> source "Acte de naissance" classification original:
 ...      citation locator "acte n° 1234":
 ...          mentions @fred
 ...          evidence Birth primary direct @fred as Child, on 1986-05-31

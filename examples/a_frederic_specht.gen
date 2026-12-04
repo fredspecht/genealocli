@@ -1,7 +1,7 @@
 @strasbourg = place "Strasbourg" type municipality
 @ittenheim = place "Ittenheim" type municipality
 
-source "Civil birth record (example)" type "civil registration" origin original:
+source "Civil birth record (example)" type "civil registration" classification original:
     citation locator "birth record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg":
         mentions @m_birth
@@ -10,7 +10,7 @@ source "Civil birth record (example)" type "civil registration" origin original:
         @e_name = evidence Name primary direct
             @m_birth as Holder, given "Frédéric", family "Specht"
 
-source "Baptism record (example)" type "parish register" origin original:
+source "Baptism record (example)" type "parish register" classification original:
     citation locator "baptism record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg, baptized 20 October 1986 in Ittenheim":
         mentions @m_baptism

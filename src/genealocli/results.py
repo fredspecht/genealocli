@@ -94,7 +94,7 @@ class SourceSheet:
     code: str
     title: str
     source_type: Optional[str] = None
-    origin: Optional[str] = None
+    classification: Optional[str] = None
     reference: Optional[str] = None
     url: Optional[str] = None
     repository: Optional[str] = None
