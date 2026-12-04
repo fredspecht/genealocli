@@ -388,3 +388,12 @@ def test_show_source_url_is_a_consulter_link(loaded):
 def test_show_source_without_url_has_no_link(loaded):
     (s,) = run(loaded, "show S1")
     assert not any(st == "class:link" for st, _ in render(s))
+
+
+def test_show_citation_gives_the_source_url(ex):
+    run(ex, 'source "Register" url "https://archives.example/r1":\n'
+            '    citation locator "f. 12"\n')
+    (c,) = run(ex, "show C1")
+    assert c.source == {"code": "S1", "title": "Register", "url": "https://archives.example/r1"}
+    (c,) = run(ex, 'source "No url":\n    citation locator "p. 1"\n') and run(ex, "show C2")
+    assert c.source["url"] is None
