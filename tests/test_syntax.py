@@ -24,7 +24,7 @@ check("A place with local name", a.statements[0].code == "@strasbourg")
 fb = a.statements[2]
 s1 = fb.head
 check("A source opens its block", isinstance(fb, FromBlock) and fb.owner is None
-      and isinstance(s1, Source) and s1.code is None and s1.origin == "original")
+      and isinstance(s1, Source) and s1.code is None and s1.classification == "original")
 cb = fb.items[0]
 check("A nested citation block", isinstance(cb, FromBlock) and isinstance(cb.head, Citation)
       and cb.head.text.startswith("Frédéric") and cb.head.source is None)
@@ -109,7 +109,8 @@ def fails(name, text, line, frag):
 fails("unknown statement", "foo bar", 1, "unknown statement")
 fails("unterminated string", 'source "abc', 1, "unterminated")
 fails("missing title", "source type x", 1, "expected a title")
-fails("bad origin", 'source "x" origin copy', 1, "original")
+fails("bad classification", 'source "x" classification copy', 1, "original")
+fails("former origin keyword", 'source "x" origin original', 1, "classification")
 fails("duplicate clause", 'source "x" type "a" type "b"', 1, "duplicate")
 fails("citation needs of", 'citation locator "x"', 1, "'of'")
 fails("bad date", "from C1:\n E = evidence Birth M1 as Child on 1986-5-3", 2, "invalid date")

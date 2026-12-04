@@ -176,7 +176,7 @@ def test_show_citation(loaded):
 def test_show_source(loaded):
     (s,) = run(loaded, "show S1")
     assert isinstance(s, SourceSheet) and s.title == "Civil birth record (example)"
-    assert s.origin == "original" and s.source_type == "civil registration"
+    assert s.classification == "original" and s.source_type == "civil registration"
     assert s.citations == [{"code": "C1", "locator": "birth record (example)",
                             "text": "Frédéric Specht, born 31 May 1986 in Strasbourg",
                             "mentions": 1, "evidences": 2}]
@@ -184,7 +184,7 @@ def test_show_source(loaded):
         {"mention": "M1", "citation": "C1", "status": "retained", "confidence": "proved"}]}]
     text = plain(render(s))
     assert text.startswith("Source S1  Civil birth record (example)\n")
-    assert "type civil registration · origine originale" in text
+    assert "type civil registration · classification originale" in text
     assert "C1  birth record (example)  (1 mention, 2 preuves)" in text
     assert "P1  Frédéric Specht  par M1 (C1) [retenue, prouvée]" in text
     assert s.to_data()["result"] == "source"
@@ -272,7 +272,7 @@ def test_retain_flow_and_identification_status(loaded):
 # ---------------------------------------------------------------- codes given by the application
 
 def test_creation_without_code_and_local_names(ex):
-    results = run(ex, 'source "Acte" origin original:\n'
+    results = run(ex, 'source "Acte" classification original:\n'
                       '    citation locator "n° 1":\n'
                       '        mentions @fred\n'
                       '        evidence Birth primary direct @fred as Child, on 1986-05-31\n'

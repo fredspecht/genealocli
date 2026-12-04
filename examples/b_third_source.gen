@@ -1,4 +1,4 @@
-source "Family bible (example)" origin derivative:
+source "Family bible (example)" classification derivative:
     citation:
         mentions @m_bible
         @e_bible = evidence Birth primary direct

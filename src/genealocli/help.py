@@ -45,18 +45,19 @@ TOPICS = (
     # ------------------------------------------------------------- source layer
     _T("source", "source : créer une source", "Couche source",
        "un document consulté (acte, registre, livre, site)",
-       signature='[@nom =] source "titre" [type "…"] [origin original|derivative|authored] '
+       signature='[@nom =] source "titre" [type "…"] [classification|class original|derivative|authored] '
                  '[repository|repo "…"] [reference|ref "…"] [url "…"] [:]',
        syntax='[@nom =] source "titre"\n'
               '    [type "type de source"]\n'
-              '    [origin original | derivative | authored]\n'
+              '    [classification | class original | derivative | authored]\n'
               '    [repository | repo "lieu de conservation"]\n'
               '    [reference | ref "cote, référence"]\n'
               '    [url "adresse"]\n'
               '    [:   puis ses citations, indentées]',
        text="Une source est le document lui-même. Les clauses sont facultatives et dans "
-            "n'importe quel ordre. origin indique si c'est l'original, une copie ou une "
-            "transcription (derivative), ou un travail d'auteur (authored). repository (ou "
+            "n'importe quel ordre. classification (ou son abréviation class) indique si "
+            "c'est l'original, une copie ou une transcription (derivative), ou un travail "
+            "d'auteur (authored) ; elle remplace l'ancien mot-clé origin. repository (ou "
             "son abréviation repo) indique le dépôt, le lieu physique où la source est "
             "conservée, par exemple « Archives départementales du Bas-Rhin ». reference (ou "
             "son abréviation ref) indique la cote de la source dans ce dépôt. Le code (S1, "
@@ -64,11 +65,11 @@ TOPICS = (
             "« : », la création ouvre directement le bloc des citations de la source.",
        examples=(
            'source "Registre des naissances de Strasbourg, 1986" '
-           'type "civil registration" origin original',
+           'type "civil registration" classification original',
            'source "Registre paroissial de Wissembourg, 1750-1760" '
            'repo "Archives départementales du Bas-Rhin" reference "3 E 543/2"',
-           'source "Bible familiale" origin derivative ref "Archives privées"',
-           'source "Registre des naissances de Strasbourg, 1986" origin original:\n'
+           'source "Bible familiale" class derivative ref "Archives privées"',
+           'source "Registre des naissances de Strasbourg, 1986" classification original:\n'
            '    citation locator "acte n° 1234"\n'
            '        text "Frédéric Specht, né le 31 mai 1986"',
        ),
@@ -132,7 +133,7 @@ TOPICS = (
             "de continuation). Un bloc n'écrit rien lui-même : chacun de ses éléments "
             "est une instruction.",
        examples=(
-           'source "Acte de naissance" origin original:\n'
+           'source "Acte de naissance" classification original:\n'
            '    citation locator "acte n° 1234":\n'
            '        mentions @m\n'
            '        evidence Birth primary direct\n'
@@ -380,7 +381,7 @@ TOPICS = (
             "Colonnes des preuves : code, type, qualité, nature (type de preuve), date "
             "(JJ/MM/AAAA), lieu tel qu'écrit, citation. Le résultat est en français : "
             "titres, colonnes et valeurs (types de fait, rôles, qualité, nature, "
-            "origine), comme show ; les mots-clés à saisir restent en anglais.",
+            "classification), comme show ; les mots-clés à saisir restent en anglais.",
        examples=("list sources", "list places", "list citations", "list citations of S1",
                  "list questions", "list questions of P1", "list evidences",
                  "list evidences of C1", "list evidences of P1"),
@@ -399,7 +400,7 @@ TOPICS = (
             "pour et contre. Les questions sont triées par type : Name, Birth, Baptism, "
             "Marriage, Death, Burial, puis les autres types ; à type égal, dans l'ordre "
             "de création. show S1 affiche la fiche d'une source : son titre, son type, "
-            "son origine, son dépôt, sa référence et son url, ses citations (référence, début du "
+            "sa classification, son dépôt, sa référence et son url, ses citations (référence, début du "
             "texte, nombre de mentions et de preuves), puis les personnes identifiées par "
             "ses mentions (avec la mention, la citation, le statut et la confiance). "
             "show C1 affiche la fiche d'une citation : sa source, sa "
@@ -491,14 +492,14 @@ TOPICS = (
        aliases=("code", "identifiant", "référence", "nom", "noms", "@", "alias",
                 "nom local")),
 
-    _T("values", "valeurs : statuts, confiance, qualité, origine", "Éléments communs",
+    _T("values", "valeurs : statuts, confiance, qualité, classification", "Éléments communs",
        "les listes de valeurs fixes du DSL",
-       syntax='statut     : retained | proposed | rejected\n'
-              'confiance  : proved | probable | possible | improbable\n'
-              'qualité    : primary | secondary          (preuve)\n'
-              'type       : direct | indirect            (preuve)\n'
-              'origine    : original | derivative | authored   (source)\n'
-              'calendrier : gregorian | julian | republican',
+       syntax='statut         : retained | proposed | rejected\n'
+              'confiance      : proved | probable | possible | improbable\n'
+              'qualité        : primary | secondary          (preuve)\n'
+              'type           : direct | indirect            (preuve)\n'
+              'classification : original | derivative | authored   (source)\n'
+              'calendrier     : gregorian | julian | republican',
        text="Le statut dit si une conclusion ou une identification est retenue, "
             "proposée ou écartée. La confiance est une échelle ordinale, de prouvé à "
             "improbable. Les types de faits, rôles et types d'attributs sont des "
@@ -507,7 +508,8 @@ TOPICS = (
        see=("conclude", "identify", "evidence", "source"),
        aliases=("valeur", "statuts", "status", "confiance", "confidence", "proved",
                 "probable", "possible", "improbable", "retained", "proposed",
-                "rejected", "origin", "original", "derivative", "authored",
+                "rejected", "origin", "classification", "class", "original", "derivative",
+                "authored",
                 "qualité", "rôle", "rôles", "role", "roles")),
 
     # ------------------------------------------------------------- guides
@@ -522,7 +524,7 @@ TOPICS = (
        examples=(
            '@strasbourg = place "Strasbourg" type municipality',
            'source "Acte de naissance (exemple)" type "civil registration" '
-           'origin original:\n'
+           'classification original:\n'
            '    citation locator "acte n° 1234"\n'
            '            text "Frédéric Specht, né le 31 mai 1986 à Strasbourg":\n'
            '        mentions @m_naissance\n'
@@ -532,7 +534,7 @@ TOPICS = (
            '        @e_nom = evidence Name primary direct\n'
            '            @m_naissance as Holder, given "Frédéric", family "Specht"',
            'source "Acte de baptême (exemple)" type "parish register" '
-           'origin original:\n'
+           'classification original:\n'
            '    citation locator "registre 1986, folio 12":\n'
            '        mentions @m_bapteme\n'
            '        @e_naissance2 = evidence Birth secondary direct\n'
@@ -596,7 +598,8 @@ KEYWORD_DOC = {
     "conclude": "conclure sur une question", "identify": "relier mention et personne",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
     "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source ou d'une citation",
-    "of": "de (citation, source ou personne)", "type": "type", "origin": "original, copie ou travail d'auteur",
+    "of": "de (citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
+    "class": "classification (abréviation)",
     "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",
     "repository": "dépôt : lieu de conservation de la source", "repo": "dépôt (abréviation de repository)", "locator": "emplacement dans la source",
     "text": "transcription", "in": "lieu parent", "coords": "latitude longitude",

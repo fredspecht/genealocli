@@ -19,7 +19,7 @@ LABELS = {
     # information quality and evidence kind
     "primary": "primaire", "secondary": "secondaire", "undetermined": "indéterminée",
     "direct": "directe", "indirect": "indirecte",
-    # source origin
+    # source classification
     "original": "originale", "derivative": "dérivée", "authored": "rédigée",
     # fact types
     "Birth": "Naissance", "Baptism": "Baptême", "Marriage": "Mariage", "Death": "Décès",

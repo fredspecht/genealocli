@@ -82,7 +82,7 @@ CREATE TABLE source (
     reference   TEXT,
     repository  TEXT,               -- where the source is kept (archives, library)
     source_type TEXT,
-    origin      TEXT CHECK (origin IN ('original', 'derivative', 'authored')),
+    classification TEXT CHECK (classification IN ('original', 'derivative', 'authored')),
     url         TEXT
 );
 
