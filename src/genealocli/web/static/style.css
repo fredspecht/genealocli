@@ -7,6 +7,7 @@
   --dim: #75736c;
   --dim-soft: #a0a0a0;
   --faint: #d9d9d9;
+  --rule: #e8e8e8;
   --accent: #c96442;
   --ok: #2f7d4f;
   --err: #b3261e;
@@ -35,8 +36,9 @@
     --bg-soft: #2a2927;
     --fg: #e8e6df;
     --dim: #9b988f;
-  --dim-soft: #767676;
+    --dim-soft: #767676;
     --faint: #3d3b37;
+    --rule: #333230;
     --accent: #d97757;
     --ok: #6cc28d;
     --err: #f08a80;
@@ -63,6 +65,7 @@
   --dim: #9b988f;
   --dim-soft: #767676;
   --faint: #3d3b37;
+  --rule: #333230;
   --accent: #d97757;
   --ok: #6cc28d;
   --err: #f08a80;
@@ -422,3 +425,7 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: 14.5px/1.5 
 .offer-acts button:disabled { opacity: .5; cursor: default; }
 .offer button:focus-visible, .offer-opt:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .offer-done { font-size: 14px; border-left: 3px solid var(--faint); padding-left: .6rem; }
+/* source card: light rule between the header and the Citations section */
+.person.source > h4:first-of-type {
+  border-top: 1px solid var(--rule); margin-top: .7rem; padding-top: .7rem;
+}
