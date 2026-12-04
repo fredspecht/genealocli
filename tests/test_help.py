@@ -104,7 +104,7 @@ def test_completion_follows_the_grammar(base):
     assert sorted(_texts("list evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
     assert _texts("list citations of ", base) == ["S1", "S2"]
     assert _texts("list questions of ", base) == ["P1"]
-    assert _texts("show ", base) == ["S1", "S2", "C1", "C2", "P1"]
+    assert _texts("show ", base) == ["S1", "S2", "C1", "C2", "M1", "M2", "P1"]
     assert _texts("K9 = conclude Q1 retained ", base) == [
         "improbable", "possible", "probable", "proved"]
     assert "replaces" in _texts("link K1 ", base)
@@ -177,6 +177,8 @@ def test_completion_of_local_names_and_creation_blocks(base):
     # names of the session, offered where their kind is expected
     names = {"@fred": "P1", "@m": "M1"}
     texts = [i["text"] for i in complete("show @", 6, base, names=names)["items"]]
+    assert texts == ["@fred", "@m"]
+    texts = [i["text"] for i in complete("list questions of @", 19, base, names=names)["items"]]
     assert texts == ["@fred"]
 
 

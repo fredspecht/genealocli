@@ -68,7 +68,7 @@ function scrollDown() {
 
 // ------------------------------------------------------------------ codes
 
-/** A code that can be clicked: show a person, a source or a citation, or
+/** A code that can be clicked: show a person, a source, a citation or a mention, or
  *  insert any other code at the cursor. */
 function codeLink(code, text) {
   if (!code) return "";
@@ -84,7 +84,7 @@ function codeLink(code, text) {
 }
 
 function clickCommand(code, kind) {
-  if (kind === "person" || kind === "source" || kind === "citation") return `show ${code}`;
+  if (kind === "person" || kind === "source" || kind === "citation" || kind === "mention") return `show ${code}`;
   return null;
 }
 
@@ -508,6 +508,7 @@ function renderOne(r) {
     case "person": return renderPerson(r);
     case "citation": return renderCitation(r);
     case "source": return renderSource(r);
+    case "mention": return renderMention(r);
     case "help": return renderHelp(r);
     default: return el("pre", { class: "json" }, JSON.stringify(r, null, 2));
   }
@@ -878,6 +879,47 @@ function renderCitation(c) {
     if (e.note) box.append(el("div", { class: "sub" }, "note : ", e.note));
     card.append(box);
   }
+  return card;
+}
+
+/** Fiche of a mention: same look as the source card (white background,
+ *  grey field labels above their values). */
+function renderMention(m) {
+  const fields = [
+    ["citation", [codeLink(m.citation.code), m.citation.locator ? ` ${m.citation.locator}` : ""]],
+    ["source", [codeLink(m.source.code), ` ${m.source.title}`]],
+  ];
+  if (m.local_names.length) fields.push(["nom local", m.local_names.join(", ")]);
+  const card = el("div", { class: "person source mention" },
+    el("h3", {}, el("span", { class: "dim" }, "Mention"), codeLink(m.code),
+      m.name ? el("span", { class: "name" }, m.name) : el("span", { class: "dim" }, "(sans nom)")),
+    el("div", { class: "fields" }, fields.map(([k, v]) => el("div", { class: "field" },
+      el("div", { class: "field-label" }, k), el("div", { class: "field-value" }, v)))));
+
+  card.append(el("h4", {}, "Preuves"));
+  card.append(m.evidences.length ? el("ul", {}, m.evidences.map((e) => {
+    const date = period(e.date, e.end);
+    const facts = [];
+    if (date || e.written) facts.push(el("span", {},
+      date ? el("span", { class: "t-date" }, date) : null,
+      e.written ? el("span", { class: "dim" }, `${date ? " " : ""}(« ${e.written} »)`) : null));
+    if (e.place) facts.push(el("span", {}, e.place));
+    if (e.attributes.length) facts.push(el("span", {}, e.attributes.map((a) => a.value).join(" ")));
+    const factNode = el("span", { class: "facts" });
+    facts.forEach((f, i) => { if (i) factNode.append(", "); factNode.append(f); });
+    return el("li", {}, el("div", { class: "row" }, codeLink(e.code),
+      el("span", { class: "label" }, fr(e.fact_type)), factNode,
+      el("span", {}, "comme ", e.roles.map(fr).join(", ")),
+      el("span", { class: "dim" }, `${fr(e.quality)}, ${fr(e.kind)}`)));
+  })) : el("div", { class: "empty" }, NONE));
+
+  card.append(el("h4", {}, "Identifications"));
+  card.append(m.identifications.length ? el("ul", {}, m.identifications.map((i) => el("li", {},
+    el("div", { class: "row" }, codeLink(i.person),
+      i.name ? el("span", {}, i.name) : el("span", { class: "dim" }, "(aucun nom conclu)"),
+      badges(i.status, i.confidence)),
+    i.justification ? el("div", { class: "because" }, i.justification) : null)))
+    : el("div", { class: "empty" }, "(non identifiée)"));
   return card;
 }
 
