@@ -41,7 +41,7 @@ class GenealogyDslLexer(RegexLexer):
     tokens = {
         "root": [
             (r"^\.[a-z]+.*$", MetaCommand),                  # REPL commands (.help)
-            (r"(?im)^(?:pin|unpin)(?=[ \t]*$)", Keyword),     # console commands
+            (r"(?im)^(?:pin|unpin(?:[ \t]+all)?)(?=[ \t]*$)", Keyword),  # console commands
             (r"\s+", Whitespace),
             (r'"(?:[^"\\\n]|\\.)*"', String),
             (r'"[^\n]*', Error),                               # unterminated string

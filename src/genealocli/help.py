@@ -567,7 +567,8 @@ TOPICS = (
               '.json             bascule l\'affichage JSON des résultats\n'
               '.clear            efface l\'écran (console web)\n'
               'pin               épingle à droite le résultat de la dernière commande (console web)\n'
-              'unpin             retire toutes les épingles (console web)\n'
+              'unpin             retire la dernière épingle (console web)\n'
+              'unpin all         retire toutes les épingles (console web)\n'
               '.quit             quitte (Ctrl-D, console du terminal)',
        text="Entrée exécute une instruction d'une ligne. Une ligne qui finit par : "
             "(source \"…\": ou from S1:) ouvre un bloc : Entrée passe alors à la ligne, indentée, et "
@@ -579,7 +580,7 @@ TOPICS = (
             "cliquables, comme les exemples de l'aide, et on peut déposer un fichier "
             ".gen sur la page. pin copie le résultat de la dernière commande dans le "
             "panneau de droite : les épingles s'empilent, la plus récente en haut, "
-            "chacune a son bouton × et unpin les retire toutes. Une épingle est une copie "
+            "chacune a son bouton ×, unpin retire la dernière épinglée et unpin all les retire toutes. Une épingle est une copie "
             "figée : elle ne change pas si la base change ensuite.",
        examples=('help evidence', 'help dates', 'help example'),
        see=("example", "codes"),
@@ -636,7 +637,8 @@ KEYWORD_DOC = {
     "with": "with questions : questions créées avec la personne",
     "set": "set default questions : questions par défaut",
     "pin": "épingler à droite le résultat de la dernière commande (console web)",
-    "unpin": "retirer toutes les épingles du panneau droit (console web)",
+    "unpin": "retirer la dernière épingle du panneau droit (console web)",
+    "unpin all": "retirer toutes les épingles du panneau droit (console web)",
     "default": "les questions par défaut", "none": "aucune question",
 }
 
