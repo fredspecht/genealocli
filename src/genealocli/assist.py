@@ -191,6 +191,10 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     out = {"start": start, "word": word, "items": []}
     if _in_string(prefix) or (start > 0 and prefix[-1:].isalnum()):
         return out
+    if prefix.split() == ["unpin"] and "\n" not in prefix:     # unpin all
+        if "all".startswith(word.lower()) and word.lower() != "all":
+            out["items"] = [{"text": "all", "kind": "keyword", "meta": KEYWORD_DOC["unpin all"]}]
+        return out
     codes = _codes(conn) if codes is None else codes
     codes = {**codes, **_names(prefix, names, codes)}
     if not _valid_before(prefix):
@@ -264,7 +268,8 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
                       "meta": KEYWORD_DOC.get(k, "")})
     if not prefix.strip():       # console commands, alone on the first line
         items += [{"text": k, "kind": "keyword", "meta": KEYWORD_DOC.get(k, "")}
-                  for k in CONSOLE_COMMANDS if k.startswith(low) and k != low]
+                  for k in CONSOLE_COMMANDS if " " not in k and k.startswith(low) and k != low]
+
     out["items"] = items
     return out
 

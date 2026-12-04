@@ -166,11 +166,14 @@ const sigBar = $("#signature");
 
 /** The syntax of the statement being typed, under the input. */
 function showSignature(text, sig) {
-  const console_ = /^\s*(pin|unpin)\s*$/i.exec(text);
+  const console_ = /^\s*(pin|unpin(?:\s+all)?)\s*$/i.exec(text);
   if (console_) {
-    sigBar.replaceChildren(el("span", { class: "dim" }, console_[1].toLowerCase() === "pin"
-      ? "pin : épingle à droite le résultat de la dernière commande  · "
-      : "unpin : retire toutes les épingles du panneau droit  · "), helpLink("help console"));
+    const what = console_[1].toLowerCase().replace(/\s+/g, " ");
+    sigBar.replaceChildren(el("span", { class: "dim" }, {
+      "pin": "pin : épingle à droite le résultat de la dernière commande",
+      "unpin": "unpin : retire la dernière épingle  ·  unpin all : les retire toutes",
+      "unpin all": "unpin all : retire toutes les épingles du panneau droit",
+    }[what] + "  · "), helpLink("help console"));
     return;
   }
   if (/^\s*(help|aide|\?|\.help)\b/i.test(text)) {
@@ -441,7 +444,8 @@ async function execute(text, tokens, opts, entry, body, out) {
     if (res.client === "clear") { transcript.replaceChildren(); return; }
     if (res.client === "json") { toggleJson(); entry.remove(); return; }
     if (res.client === "pin") { out.replaceChildren(pin()); return; }
-    if (res.client === "unpin") { out.replaceChildren(unpinAll()); return; }
+    if (res.client === "unpin") { out.replaceChildren(unpinLast()); return; }
+    if (res.client === "unpin all") { out.replaceChildren(unpinAll()); return; }
     // What `pin` would put in the right panel: the last result without error.
     state.last = res.error || !res.results.length ? null
       : { res, cmd: body.cloneNode(true), loaded: res.loaded };
@@ -1014,6 +1018,18 @@ function pin() {
     "résultat de ", what, " épinglé à droite");
 }
 
+/** Removes the pin made last: the top card, as the newest is on top. */
+function unpinLast() {
+  const card = pinPanel.querySelector(".pin-card");
+  if (!card) return el("div", { class: "note" }, "aucune épingle à retirer.");
+  const what = card.querySelector(".pin-cmd").cloneNode(true);
+  card.remove();
+  state.pins--;
+  paintPins();
+  return el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "),
+    "épingle ", el("span", { class: "pin-what" }, ...what.childNodes), " retirée");
+}
+
 function unpinAll() {
   const n = state.pins;
   state.pins = 0;
@@ -1037,7 +1053,7 @@ function paintPins(added) {
     el("div", { class: "pins-head" },
       el("span", {}, n === 1 ? "1 résultat épinglé" : `${n} résultats épinglés · le plus récent en haut`),
       el("span", { class: "grow" }),
-      el("span", {}, el("b", {}, "unpin"), " : tout retirer")),
+      el("span", {}, el("b", {}, "unpin"), " : la dernière · ", el("b", {}, "unpin all"), " : tout")),
     ...cards);
   if (added) pinPanel.scrollTop = 0;
 }

@@ -295,14 +295,16 @@ KEYWORDS = frozenset("""
 """.split())
 
 # Console commands of the web console, outside the grammar: `pin` puts the
-# result of the last command in the right panel, `unpin` empties it.
-CONSOLE_COMMANDS = ("pin", "unpin")
+# result of the last command in the right panel, `unpin` removes the last
+# pin, `unpin all` removes them all.
+CONSOLE_COMMANDS = ("pin", "unpin", "unpin all")
 
 
 def console_command(text: str) -> Optional[str]:
-    """`pin` or `unpin` alone on a line (any case), else None."""
-    word = text.strip().lower()
-    return word if word in CONSOLE_COMMANDS else None
+    """`pin`, `unpin` or `unpin all` alone on a line (any case, any
+    spacing), else None. Returns the command with single spaces."""
+    words = " ".join(text.lower().split())
+    return words if words in CONSOLE_COMMANDS else None
 
 
 _TOP = {
