@@ -57,7 +57,7 @@ TOPICS = (
        text="Une source est le document lui-même. Les clauses sont facultatives et dans "
             "n'importe quel ordre. classification (ou son abréviation class) indique si "
             "c'est l'original, une copie ou une transcription (derivative), ou un travail "
-            "d'auteur (authored) ; elle remplace l'ancien mot-clé origin. repository (ou "
+            "d'auteur (authored). repository (ou "
             "son abréviation repo) indique le dépôt, le lieu physique où la source est "
             "conservée, par exemple « Archives départementales du Bas-Rhin ». reference (ou "
             "son abréviation ref) indique la cote de la source dans ce dépôt. Le code (S1, "
@@ -508,7 +508,7 @@ TOPICS = (
        see=("conclude", "identify", "evidence", "source"),
        aliases=("valeur", "statuts", "status", "confiance", "confidence", "proved",
                 "probable", "possible", "improbable", "retained", "proposed",
-                "rejected", "origin", "classification", "class", "original", "derivative",
+                "rejected", "classification", "class", "original", "derivative",
                 "authored",
                 "qualité", "rôle", "rôles", "role", "roles")),
 

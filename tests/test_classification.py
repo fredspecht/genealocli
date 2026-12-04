@@ -1,5 +1,5 @@
 """Classification of a source: `classification …` or its alias `class …`
-(formerly `origin`, renamed in grammar 0.13)."""
+(replaces `origin` in grammar 0.13, without backward compatibility)."""
 
 import sqlite3
 
@@ -31,11 +31,11 @@ def test_classification_only_once():
         parse('source "x" classification original class derivative')
 
 
-def test_former_origin_keyword_points_to_classification():
+def test_former_origin_keyword_is_a_plain_syntax_error():
     with pytest.raises(DslSyntaxError) as exc:
         parse('source "x" origin original')
-    assert "'origin' is now 'classification'" in exc.value.message
-    assert "'class'" in exc.value.message
+    assert exc.value.message == ("unexpected 'origin'; expected a clause: "
+                                 "type, classification, reference, repository, url")
 
 
 def test_classification_is_stored_and_shown(ex):

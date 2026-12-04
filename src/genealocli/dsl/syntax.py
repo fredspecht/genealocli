@@ -812,14 +812,8 @@ class _Parser:
             got["classification"] = cur.one_of(
                 CLASSIFICATIONS, "'original', 'derivative' or 'authored'")
 
-        def origin(tok):
-            # Former keyword (grammar 0.12 and before), renamed in 0.13.
-            self.err("'origin' is now 'classification' (short form: 'class'); write: "
-                     "classification original | derivative | authored", tok)
-
         handlers = {
             "type": self._string_clause(cur, got, "source_type", "a string after 'type'"),
-            "origin": origin,
             "url": self._string_clause(cur, got, "url", "a string after 'url'"),
         }
         # `class`, `ref` and `repo` are short aliases of `classification`,
