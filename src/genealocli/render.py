@@ -277,7 +277,8 @@ def _count(n: int, word: str) -> str:
 def _source(s: SourceSheet) -> list:
     out = [("class:title", "Source "), ("class:code", s.code), ("", f"  {s.title}\n")]
     details = [f"{k} {v}" for k, v in (("type", s.source_type), ("origine", fr(s.origin)),
-                                       ("référence", s.reference), ("url", s.url)) if v]
+                                       ("dépôt", s.repository), ("référence", s.reference),
+                                       ("url", s.url)) if v]
     if details:
         out.append(("class:dim", "  " + " \u00b7 ".join(details) + "\n"))
 

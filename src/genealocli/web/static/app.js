@@ -800,7 +800,8 @@ function renderPerson(d) {
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 function renderSource(s) {
-  const details = [["type", s.source_type], ["origine", fr(s.origin)], ["référence", s.reference]]
+  const details = [["type", s.source_type], ["origine", fr(s.origin)], ["dépôt", s.repository],
+    ["référence", s.reference]]
     .filter(([, v]) => v).map(([k, v]) => `${k} ${v}`);
   const card = el("div", { class: "person source" },
     el("h3", {}, el("span", { class: "dim" }, "Source"), codeLink(s.code),

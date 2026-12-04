@@ -18,7 +18,7 @@ place(id_place | code, label, place_type, latitude, longitude, #id_parent_place)
 ## Couche source
 
 ```
-source(id_source | code, title, reference, source_type, origin, url)
+source(id_source | code, title, reference, source_type, origin, url, repository)
 citation(id_citation | code, #id_source, locator, transcription)
 ```
 

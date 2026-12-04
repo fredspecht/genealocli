@@ -97,6 +97,7 @@ class SourceSheet:
     origin: Optional[str] = None
     reference: Optional[str] = None
     url: Optional[str] = None
+    repository: Optional[str] = None
     citations: list = field(default_factory=list)
     persons: list = field(default_factory=list)
     line: int = 0

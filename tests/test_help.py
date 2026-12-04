@@ -109,7 +109,7 @@ def test_completion_follows_the_grammar(base):
         "improbable", "possible", "probable", "proved"]
     assert "replaces" in _texts("link K1 ", base)
     assert "derives from" in _texts("link K1 ", base)
-    assert _texts('source "x" ', base) == ["origin", "reference", "type", "url"]
+    assert _texts('source "x" ', base) == ["origin", "reference", "repo", "repository", "type", "url"]
     assert _texts('source "x', base) == []          # inside a string
 
 

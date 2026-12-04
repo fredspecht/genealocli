@@ -54,6 +54,9 @@ def _upgrade(conn: sqlite3.Connection) -> None:
                      " DEFAULT 0 CHECK (default_question IN (0, 1))")
         conn.execute("UPDATE fact_type SET default_question = 1"
                      " WHERE label IN ('Name', 'Birth', 'Death')")
+    columns = [r[1] for r in conn.execute("PRAGMA table_info(source)")]
+    if "repository" not in columns:
+        conn.execute("ALTER TABLE source ADD COLUMN repository TEXT")
 
 
 def resolve(conn: sqlite3.Connection, code: str) -> Optional[tuple]:
