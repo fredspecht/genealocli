@@ -397,3 +397,17 @@ def test_show_citation_gives_the_source_url(ex):
     assert c.source == {"code": "S1", "title": "Register", "url": "https://archives.example/r1"}
     (c,) = run(ex, 'source "No url":\n    citation locator "p. 1"\n') and run(ex, "show C2")
     assert c.source["url"] is None
+
+
+def test_show_sheets_carry_the_chain_of_their_source(loaded):
+    run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
+    run(loaded, 'from C3:\n    mentions @x\n')
+    chain = {"source": {"code": "S3", "title": "Family bible (example)"},
+             "citations": [{"code": "C3", "locator": None, "mentions": [
+                 {"code": "M3", "name": None, "persons": [
+                     {"code": "P1", "name": "Frédéric Specht", "status": "proposed",
+                      "confidence": "possible"}]},
+                 {"code": "M4", "name": None, "persons": []}]}]}
+    for code in ("S3", "C3", "M3"):
+        (sheet,) = run(loaded, f"show {code}")
+        assert sheet.chain == chain and sheet.to_data()["chain"] == chain

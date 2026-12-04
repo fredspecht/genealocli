@@ -43,7 +43,7 @@ Même principe que la console du terminal (on tape des instructions du DSL en ba
 - coloration syntaxique pendant la saisie (le même lexer que le terminal) ;
 - complétion par Tab des mots-clés et des codes existants (menu quand il y a plusieurs choix, avec le type de chaque code) ;
 - historique partagé avec la console du terminal (`~/.genealocli_history`) ;
-- résultats dessinés, en français : tableaux pour `list`, fiches pour `show P1` (identifications, questions, conclusions avec statut et confiance, preuves pour et contre), `show S1` et `show C1` ;
+- résultats dessinés, en français : tableaux pour `list`, fiches pour `show P1` (identifications, questions, conclusions avec statut et confiance, preuves pour et contre), `show S1`, `show C1` et `show M1` (enchaînement source → citations → mentions → personnes dessiné en arbre, l'élément affiché surligné, les branches hors de son chemin repliées) ;
 - choix des questions d'une nouvelle personne : sous `created person P3` (sans clause `with questions`), une carte propose les types de faits à cocher (types par défaut cochés, libellés modifiables) et envoie les instructions `question … about P3` correspondantes ;
 - codes cliquables : une personne, une source ou une citation lance `show`, les autres codes s'insèrent dans la saisie ;
 - glisser-déposer d'un fichier `.gen` pour l'exécuter, `.load FICHIER`, `.json` (vue JSON brute), `.clear` ou Ctrl+L ;
