@@ -17,7 +17,8 @@
   <button id="json-toggle" class="btn" title="Raw JSON view of the results (.json)">json</button>
 </header>
 
-<main id="scroll">
+<div class="panels">
+<main id="scroll" class="panel panel-left">
   <div id="transcript" aria-live="polite"></div>
 
   <form id="prompt-form" autocomplete="off">
@@ -43,6 +44,9 @@
     </div>
   </form>
 </main>
+
+<aside id="right-panel" class="panel panel-right" aria-label="Panneau droit"></aside>
+</div>
 
 <div id="drop" hidden><div>Drop a <b>.gen</b> script to run it</div></div>
 <script src="app.js"></script>

@@ -65,8 +65,14 @@ button, textarea { font: inherit; color: inherit; }
 .btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 
 /* ---------------------------------------------------------------- page */
+/* two panels of equal width: the console on the left, the right one empty for now */
+.panels {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.panel { min-width: 0; overflow-y: auto; }
+.panel-right { border-left: 1px solid var(--faint); background: var(--bg); }
 main {
-  flex: 1; overflow-y: auto;
   padding: 1rem 1rem 0;
 }
 #transcript, #prompt-form { max-width: 980px; margin: 0 auto; }
