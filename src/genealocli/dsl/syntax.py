@@ -283,7 +283,7 @@ QUALIFIERS = ("about", "before", "after")
 KEYWORDS = frozenset("""
     source citation place from mention mentions evidence person question conclude
     identify retain reject propose link list show
-    of type classification class reference ref url repository repo locator text in coords
+    of type classification classif reference ref url repository repo locator text in coords
     as on until at note given family nickname occupation attribute
     primary secondary direct indirect
     about before after between and written
@@ -816,9 +816,9 @@ class _Parser:
             "type": self._string_clause(cur, got, "source_type", "a string after 'type'"),
             "url": self._string_clause(cur, got, "url", "a string after 'url'"),
         }
-        # `class`, `ref` and `repo` are short aliases of `classification`,
+        # `classif`, `ref` and `repo` are short aliases of `classification`,
         # `reference` and `repository`; one clause of each pair at most
-        handlers["classification"] = handlers["class"] = classification
+        handlers["classification"] = handlers["classif"] = classification
         handlers["reference"] = handlers["ref"] = self._string_clause(
             cur, got, "reference", "a string after 'reference'")
         handlers["repository"] = handlers["repo"] = self._string_clause(
