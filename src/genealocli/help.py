@@ -400,7 +400,7 @@ TOPICS = (
             "pour et contre. Les questions sont triées par type : Name, Birth, Baptism, "
             "Marriage, Death, Burial, puis les autres types ; à type égal, dans l'ordre "
             "de création. show S1 affiche la fiche d'une source : son titre, son type, "
-            "sa classification, son dépôt, sa référence, un lien « Consulter » vers son url, ses citations (référence, début du "
+            "sa classification, son dépôt, sa référence, un lien « Consulter » vers son url (dans la console web, un bouton « consulter ↗ » en haut à droite), ses citations (référence, début du "
             "texte, nombre de mentions et de preuves), puis les personnes identifiées par "
             "ses mentions (avec la mention, la citation, le statut et la confiance). "
             "show C1 affiche la fiche d'une citation : sa source, sa "
