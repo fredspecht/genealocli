@@ -117,7 +117,7 @@ def test_show_person(loaded):
     assert [e["code"] for e in k1["evidence"]] == ["E1", "E3"]
     assert k1["place"]["label"] == "Strasbourg"
     text = plain(render(d))
-    assert text.startswith("P1 Personne  Frédéric Specht\n") and "remplace K1" in text
+    assert text.startswith("P1  Frédéric Specht\n") and "remplace K1" in text
     assert "Names" not in text
     # question titles give the fact type only; status and confidence end the conclusion title
     assert "\n    Q1  Naissance\n" in text and "Birth of" not in text
@@ -166,7 +166,7 @@ def test_show_citation(loaded):
     assert e1["roles"] == [{"mention": "M1", "role": "Child"}]
     assert [k["code"] for k in e1["conclusions"]][:1] == ["K1"]
     text = plain(render(c))
-    assert text.startswith("C1 Citation  ")
+    assert text.startswith("C1  ")
     assert "M1  Frédéric Specht  identifiée à P1 [retenue, prouvée]" in text
     assert 'E1  Naissance  31/05/1986 (« 31 May 1986 »), Strasbourg  (primaire, directe)' in text
     assert "soutient K1 (Q1 Naissance)" in text and "rôles : M1 comme enfant" in text
@@ -183,7 +183,7 @@ def test_show_source(loaded):
     assert s.persons == [{"code": "P1", "name": "Frédéric Specht", "via": [
         {"mention": "M1", "citation": "C1", "status": "retained", "confidence": "proved"}]}]
     text = plain(render(s))
-    assert text.startswith("S1 Source  Civil birth record (example)\n")
+    assert text.startswith("S1  Civil birth record (example)\n")
     assert "type civil registration · classification originale" in text
     assert "C1  birth record (example)  (1 mention, 2 preuves)" in text
     assert "P1  Frédéric Specht  par M1 (C1) [retenue, prouvée]" in text
@@ -202,7 +202,7 @@ def test_show_mention(loaded):
     assert m.identifications[0]["person"] == "P1"
     assert m.identifications[0]["name"] == "Frédéric Specht"
     text = plain(render(m))
-    assert text.startswith("M2 Mention  Frédéric Specht  nom local @m_baptism\n")
+    assert text.startswith("M2  Frédéric Specht  nom local @m_baptism\n")
     assert "  Citation C2  baptism record (example)\n" in text
     assert "  Source S2  Baptism record (example)\n" in text
     assert "E5  Baptême  20/10/1986, Ittenheim  comme baptisé  (primaire, directe)" in text
@@ -215,7 +215,7 @@ def test_show_mention_without_name_or_identification(loaded):
     (m,) = run(loaded, "show @x")
     assert m.code == "M4" and m.name is None and m.local_names == ["@x"]
     text = plain(render(m))
-    assert text.startswith("M4 Mention  (sans nom)  nom local @x\n")
+    assert text.startswith("M4  (sans nom)  nom local @x\n")
     assert "  Citation C3\n" in text
     assert "Preuves\n    (aucune)" in text and "(non identifiée)" in text
     # in another session the mention has no local name

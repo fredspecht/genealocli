@@ -178,7 +178,7 @@ def _period(start, end) -> str:
 
 
 def _dossier(d: Dossier) -> list:
-    out = [("class:code", d.code), ("class:title", " Personne")]
+    out = [("class:code", d.code)]
     out += [("", f"  {d.name}\n")] if d.name else [("class:dim", "  (aucun nom conclu)\n")]
 
     out.append(("class:header", "  Identifications\n"))
@@ -251,7 +251,7 @@ def _evidence_date(e: dict) -> str:
 
 
 def _citation(c: CitationSheet) -> list:
-    out = [("class:code", c.code), ("class:title", " Citation")]
+    out = [("class:code", c.code)]
     out += [("", f"  {c.locator}\n")] if c.locator else [("", "\n")]
     out += [("class:header", "  Source "), ("class:code", c.source["code"]),
             ("", f"  {c.source['title']}\n")]
@@ -310,7 +310,7 @@ def _count(n: int, word: str) -> str:
 
 
 def _source(s: SourceSheet) -> list:
-    out = [("class:code", s.code), ("class:title", " Source"), ("", f"  {s.title}\n")]
+    out = [("class:code", s.code), ("", f"  {s.title}\n")]
     details = [f"{k} {v}" for k, v in (("type", s.source_type), ("classification", fr(s.classification)),
                                        ("dépôt", s.repository), ("référence", s.reference)) if v]
     if details or s.url:
@@ -349,7 +349,7 @@ def _source(s: SourceSheet) -> list:
 
 
 def _mention(m: MentionSheet) -> list:
-    out = [("class:code", m.code), ("class:title", " Mention")]
+    out = [("class:code", m.code)]
     out += [("", f"  {m.name}")] if m.name else [("class:dim", "  (sans nom)")]
     if m.local_names:
         out.append(("class:dim", "  nom local " + ", ".join(m.local_names)))
