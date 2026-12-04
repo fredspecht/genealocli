@@ -79,6 +79,7 @@ class CitationSheet:
     text: Optional[str] = None
     mentions: list = field(default_factory=list)
     evidences: list = field(default_factory=list)
+    chain: dict = field(default_factory=dict)        # MAQUETTE enchaînement
     line: int = 0
 
     def to_data(self) -> dict:
@@ -100,6 +101,7 @@ class SourceSheet:
     repository: Optional[str] = None
     citations: list = field(default_factory=list)
     persons: list = field(default_factory=list)
+    chain: dict = field(default_factory=dict)        # MAQUETTE enchaînement
     line: int = 0
 
     def to_data(self) -> dict:
@@ -119,6 +121,7 @@ class MentionSheet:
     local_names: list = field(default_factory=list)  # `@fred` names of the session
     evidences: list = field(default_factory=list)
     identifications: list = field(default_factory=list)
+    chain: dict = field(default_factory=dict)        # MAQUETTE enchaînement
     line: int = 0
 
     def to_data(self) -> dict:
