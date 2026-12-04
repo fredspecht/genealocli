@@ -835,6 +835,42 @@ function renderPerson(d) {
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
+/** Chain of a source, drawn as a tree: source, its citations, their mentions
+ *  and the persons each mention is identified with. The item of the sheet is
+ *  highlighted; on a citation or mention sheet, the branches off its path are
+ *  folded (greyed, with their number of mentions). */
+function chainNode(code, label, extra, cls = "") {
+  return el("div", { class: `tn ${cls}` },
+    codeLink(code), label ? el("span", { class: "tn-label" }, label) : null, extra || null);
+}
+
+function chainPersons(persons) {
+  if (!persons.length) return el("span", { class: "dim" }, "non identifiée");
+  return persons.map((p) => el("span", { class: `ch-person ${p.status}` }, codeLink(p.code), " ",
+    p.name || "(aucun nom conclu)",
+    p.status !== "retained" ? el("span", { class: "dim" }, ` (${fr(p.status)})`) : null));
+}
+
+function renderChain(chain, focus) {
+  const citations = el("ul", {});
+  for (const c of chain.citations) {
+    const onPath = focus.kind === "source" || c.code === focus.code || c.code === focus.citation;
+    const li = el("li", {}, chainNode(c.code, c.locator,
+      onPath ? null : el("span", { class: "dim" }, plural(c.mentions.length, "mention")),
+      c.code === focus.code ? "current" : onPath ? "" : "off"));
+    if (onPath && c.mentions.length) {
+      li.append(el("ul", {}, c.mentions.map((m) => el("li", {}, chainNode(m.code, m.name || "(sans nom)",
+        el("span", { class: "row" }, el("span", { class: "ch-arrow" }, "→"), chainPersons(m.persons)),
+        m.code === focus.code ? "current" : focus.kind === "mention" ? "off" : "")))));
+    }
+    citations.append(li);
+  }
+  return [el("h4", {}, "Enchaînement"),
+    el("ul", { class: "chain-tree" },
+      el("li", {}, chainNode(chain.source.code, chain.source.title), citations))];
+}
+
+
 function renderSource(s) {
   const fields = [["type", s.source_type], ["classification", fr(s.classification)], ["dépôt", s.repository],
     ["référence", s.reference]].filter(([, v]) => v).map(([k, v]) => cardField(k, v));
@@ -843,12 +879,7 @@ function renderSource(s) {
       el("span", { class: "name" }, s.title), s.url ? extButton(s.url) : null),
     fields.length ? el("div", { class: "fields" }, fields) : null);
 
-  card.append(el("h4", {}, "Citations"));
-  card.append(s.citations.length ? el("ul", {}, s.citations.map((c) => el("li", {},
-    el("div", { class: "row" }, codeLink(c.code), c.locator ? el("span", {}, c.locator) : null,
-      el("span", { class: "dim" }, `${plural(c.mentions, "mention")}, ${plural(c.evidences, "preuve")}`)),
-    c.text ? el("div", { class: "because excerpt" }, c.text) : null)))
-    : el("div", { class: "empty" }, NONE));
+  card.append(...renderChain(s.chain, { kind: "source", code: s.code }));
 
   card.append(el("h4", {}, "Personnes"));
   card.append(s.persons.length ? el("ul", {}, s.persons.map((p) => el("li", {},
@@ -866,9 +897,9 @@ function renderCitation(c) {
   const card = el("div", { class: "person citation sectioned" },
     el("h3", {}, codeLink(c.code),
       c.locator ? el("span", { class: "name" }, c.locator) : null,
-      c.source.url ? extButton(c.source.url) : null),
-    el("div", { class: "fields" }, cardField("source", [codeLink(c.source.code), ` ${c.source.title}`])));
+      c.source.url ? extButton(c.source.url) : null));
 
+  card.append(...renderChain(c.chain, { kind: "citation", code: c.code }));
   if (c.text) card.append(el("h4", {}, "Transcription"), el("div", { class: "transcription" }, c.text));
 
   card.append(el("h4", {}, "Mentions"));
@@ -916,15 +947,13 @@ function renderCitation(c) {
 /** Fiche of a mention: same look as the source card (white background,
  *  grey field labels above their values). */
 function renderMention(m) {
-  const fields = [
-    ["citation", [codeLink(m.citation.code), m.citation.locator ? ` ${m.citation.locator}` : ""]],
-    ["source", [codeLink(m.source.code), ` ${m.source.title}`]],
-  ];
-  if (m.local_names.length) fields.push(["nom local", m.local_names.join(", ")]);
   const card = el("div", { class: "person source mention" },
     el("h3", {}, codeLink(m.code),
       m.name ? el("span", { class: "name" }, m.name) : el("span", { class: "dim" }, "(sans nom)")),
-    el("div", { class: "fields" }, fields.map(([k, v]) => cardField(k, v))));
+    m.local_names.length
+      ? el("div", { class: "fields" }, cardField("nom local", m.local_names.join(", "))) : null);
+
+  card.append(...renderChain(m.chain, { kind: "mention", code: m.code, citation: m.citation.code }));
 
   card.append(el("h4", {}, "Preuves"));
   card.append(m.evidences.length ? el("ul", {}, m.evidences.map((e) => {

@@ -404,3 +404,19 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: 14.5px/1.5 
 .person.source > h4:first-of-type, .person.sectioned > h4:first-of-type {
   border-top: 1px solid var(--rule); margin-top: .7rem; padding-top: .7rem;
 }
+
+/* show S/C/M: chain source -> citations -> mentions -> persons, as a tree with grey lines */
+.chain-tree, .chain-tree ul { list-style: none; margin: 0; padding: 0; }
+.chain-tree ul { margin-left: .9rem; }
+.chain-tree ul > li { position: relative; padding: .1rem 0 .1rem 1.3rem; }
+.chain-tree ul > li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+  border-left: 1px solid var(--dim-soft); }
+.chain-tree ul > li:last-child::before { bottom: auto; height: .95em; }
+.chain-tree ul > li::after { content: ""; position: absolute; left: 0; top: .95em; width: 1rem;
+  border-top: 1px solid var(--dim-soft); }
+.tn { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap;
+  padding: .05rem .4rem; margin-left: -.4rem; border-radius: 5px; }
+.tn.current { background: var(--link-bg); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+.tn.off { opacity: .55; }
+.ch-arrow { color: var(--dim-soft); }
+.ch-person.proposed, .ch-person.rejected { color: var(--dim); }

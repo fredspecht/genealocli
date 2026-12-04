@@ -294,6 +294,7 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: str, code: str,
                 " WHERE ce.id_evidence = ? ORDER BY ce.stance DESC, k.code COLLATE code_order",
                 (eid,))],
         })
+    sheet.chain = _chain(conn, r[2])
     return sheet
 
 
@@ -346,8 +347,27 @@ def mention_sheet(conn: sqlite3.Connection, mention_id: str, code: str,
             " FROM identification i WHERE i.id_mention = ?"
             " ORDER BY i.status = 'retained' DESC, i.id_person COLLATE code_order", (mention_id,)):
         sheet.identifications.append({**dict(i), "name": _person_name(conn, i["person"])})
+    sheet.chain = _chain(conn, r[2])
     return sheet
 
+
+
+def _chain(conn, source_code: str) -> dict:
+    """Chain of a source for the web tree: its citations, their mentions and
+    the persons each mention is identified with (retained first)."""
+    title = conn.execute("SELECT title FROM source WHERE code = ?", (source_code,)).fetchone()[0]
+    cits = []
+    for c in conn.execute("SELECT code, locator FROM citation WHERE id_source = ?"
+                          " ORDER BY code COLLATE code_order", (source_code,)).fetchall():
+        ms = []
+        for (m,) in conn.execute("SELECT code FROM mention WHERE id_citation = ?"
+                                 " ORDER BY code COLLATE code_order", (c[0],)).fetchall():
+            ps = [{"code": i[0], "name": _person_name(conn, i[0]), "status": i[1], "confidence": i[2]}
+                  for i in conn.execute("SELECT id_person, status, confidence FROM identification"
+                                        " WHERE id_mention = ? ORDER BY status = 'retained' DESC", (m,))]
+            ms.append({"code": m, "name": _mention_name(conn, m), "persons": ps})
+        cits.append({"code": c[0], "locator": c[1], "mentions": ms})
+    return {"source": {"code": source_code, "title": title}, "citations": cits}
 
 # ---------------------------------------------------------------------------
 # show SOURCE
@@ -380,6 +400,7 @@ def source_sheet(conn: sqlite3.Connection, source_id: str, code: str,
         entry["via"].append({"mention": i["mention"], "citation": i["citation"],
                              "status": i["status"], "confidence": i["confidence"]})
     sheet.persons = list(persons.values())
+    sheet.chain = _chain(conn, code)
     return sheet
 
 
