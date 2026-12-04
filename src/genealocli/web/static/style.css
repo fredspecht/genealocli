@@ -1,4 +1,4 @@
-/* genealocli web console. Sober, Calibri, light and dark; laid out as a conversation. */
+/* genealocli web console. Sober, Calibri, light theme only; laid out as a conversation. */
 
 :root {
   --bg: #fff;
@@ -28,61 +28,6 @@
   /* Carlito has the metrics of Calibri, for systems without it */
   --font: Calibri, Carlito, "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #1f1e1d;
-    --bg-soft: #2a2927;
-    --fg: #e8e6df;
-    --dim: #9b988f;
-    --dim-soft: #767676;
-    --faint: #3d3b37;
-    --rule: #333230;
-    --accent: #d97757;
-    --ok: #6cc28d;
-    --err: #f08a80;
-    --err-bg: #3a2220;
-    --link-bg: rgba(217, 119, 87, .14);
-    --bubble: #353431;
-
-    --t-keyword: #79a6f2;
-    --t-status: #e07fd8;
-    --t-confidence: #f1b24a;
-    --t-code: #6cc28d;
-    --t-label: #5ec4cf;
-    --t-date: #f07b6f;
-    --t-string: #a9d25b;
-    --t-punct: #8f8c84;
-    --t-meta: #b9a3f5;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #1f1e1d;
-  --bg-soft: #2a2927;
-  --fg: #e8e6df;
-  --dim: #9b988f;
-  --dim-soft: #767676;
-  --faint: #3d3b37;
-  --rule: #333230;
-  --accent: #d97757;
-  --ok: #6cc28d;
-  --err: #f08a80;
-  --err-bg: #3a2220;
-  --link-bg: rgba(217, 119, 87, .14);
-  --bubble: #353431;
-
-  --t-keyword: #79a6f2;
-  --t-status: #e07fd8;
-  --t-confidence: #f1b24a;
-  --t-code: #6cc28d;
-  --t-label: #5ec4cf;
-  --t-date: #f07b6f;
-  --t-string: #a9d25b;
-  --t-punct: #8f8c84;
-  --t-meta: #b9a3f5;
-  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
