@@ -78,7 +78,7 @@ button, textarea { font: inherit; color: inherit; }
 .pins-head { display: flex; gap: .5rem; font-size: 13px; color: var(--dim); margin-bottom: .6rem; }
 .pins-head b { font-weight: 600; color: var(--t-keyword); }
 .pin-card {
-  background: var(--bg); border: 1px solid var(--faint); border-radius: 8px;
+  background: var(--bg);
   margin-bottom: 1rem;
 }
 .pin-top {
@@ -208,10 +208,13 @@ tr:hover td { background: var(--bg-soft); }
 .empty { color: var(--dim); }
 
 /* person dossier */
-/* no frame around a result: it sits directly in the conversation (and in its pin card) */
 .person {
+  border: 1px solid var(--faint); border-radius: 6px;
+  padding: .7rem 1rem .8rem;
   max-width: 900px;
 }
+/* pins have no frame: neither the card nor the result inside it */
+.pin-body .person { border: none; border-radius: 0; padding: 0; }
 .person h3 {
   margin: 0 0 .5rem; font-size: 17px; font-weight: 600;
   display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap;
