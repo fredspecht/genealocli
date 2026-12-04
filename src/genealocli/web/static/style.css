@@ -24,7 +24,6 @@
   --t-punct: #8f8c84;
   --t-meta: #7357c4;
 
-  --bubble: #ececec;          /* light grey of the command bubbles */
   /* Carlito has the metrics of Calibri, for systems without it */
   --font: Calibri, Carlito, "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
@@ -78,7 +77,7 @@ button, textarea { font: inherit; color: inherit; }
 .pins-head { display: flex; gap: .5rem; font-size: 13px; color: var(--dim); margin-bottom: .6rem; }
 .pins-head b { font-weight: 600; color: var(--t-keyword); }
 .pin-card {
-  background: var(--bg);
+  background: var(--bg); border: 1px solid var(--faint); border-radius: 8px;
   margin-bottom: 1rem;
 }
 .pin-top {
@@ -109,18 +108,20 @@ main {
 .welcome b { font-weight: 600; }
 .welcome .dim { margin-top: .4rem; }
 
-/* one command (bubble on the right) and its result (on the left) */
-.entry { margin-bottom: 1.4rem; display: flex; flex-direction: column; }
+/* one command and its result, presented like a pin card: the command on top,
+   a grey rule, then the result, all in a grey frame */
+.entry {
+  margin-bottom: 1rem;
+  border: 1px solid var(--faint); border-radius: 8px; background: var(--bg);
+}
 .cmd {
-  align-self: flex-end;
-  max-width: min(80%, 720px);
-  background: var(--bubble);
-  border-radius: 16px;
-  padding: .45rem .95rem;
+  padding: .3rem .8rem; border-bottom: 1px solid var(--rule);
+  font-size: 13px;
   white-space: pre-wrap; word-break: break-word;
 }
+.cmd:last-child { border-bottom: none; }
 .cmd.loaded { color: var(--dim); }
-.out { margin-top: .6rem; max-width: 100%; }
+.out { padding: .6rem .9rem; max-width: 100%; }
 .out > * + * { margin-top: .35rem; }
 .pending { color: var(--dim); }
 .pending::after { content: "…"; animation: blink 1s steps(2) infinite; }
@@ -208,13 +209,10 @@ tr:hover td { background: var(--bg-soft); }
 .empty { color: var(--dim); }
 
 /* person dossier */
+/* the frame is the card's (.entry, .pin-card), not the result's */
 .person {
-  border: 1px solid var(--faint); border-radius: 6px;
-  padding: .7rem 1rem .8rem;
   max-width: 900px;
 }
-/* pins have no frame: neither the card nor the result inside it */
-.pin-body .person { border: none; border-radius: 0; padding: 0; }
 .person h3 {
   margin: 0 0 .5rem; font-size: 17px; font-weight: 600;
   display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap;
@@ -370,7 +368,6 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: 14.5px/1.5 
   main { padding: .8rem 16px 0; }
   .bar { padding: .45rem 16px; }
   .hints span:nth-child(n+4) { display: none; }
-  .cmd { max-width: 92%; }
 }
 
 /* ---------------------------------------------------------------- questions of a new person */

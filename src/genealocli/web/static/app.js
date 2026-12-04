@@ -409,7 +409,7 @@ function submit() {
 
 async function run(text, tokens, opts = {}) {
   const entry = el("div", { class: "entry" });
-  // The command is a bubble on the right, its result below on the left.
+  // A card like the pins: the command on top, a grey rule, then its result.
   const cmd = el("div", { class: "cmd" + (opts.loaded ? " loaded" : "") });
   const body = el("span", { class: "body" });
   if (opts.loaded) body.append(el("span", { class: "dim" }, opts.loaded));
