@@ -902,17 +902,6 @@ function renderCitation(c) {
   card.append(...renderChain(c.chain, { kind: "citation", code: c.code }));
   if (c.text) card.append(el("h4", {}, "Transcription"), el("div", { class: "transcription" }, c.text));
 
-  card.append(el("h4", {}, "Mentions"));
-  card.append(c.mentions.length ? el("ul", {}, c.mentions.map((m) => el("li", {},
-    el("div", { class: "row" }, codeLink(m.code),
-      m.name ? el("span", {}, m.name) : el("span", { class: "dim" }, "(sans nom)"),
-      m.identifications.length
-        ? [el("span", { class: "dim" }, "identifiée à"),
-           ...m.identifications.map((i) => el("span", { class: "row" },
-             codeLink(i.person), badges(i.status, i.confidence)))]
-        : el("span", { class: "dim" }, "non identifiée")))))
-    : el("div", { class: "empty" }, NONE));
-
   card.append(el("h4", {}, "Preuves"));
   if (!c.evidences.length) card.append(el("div", { class: "empty" }, NONE));
   for (const e of c.evidences) {
