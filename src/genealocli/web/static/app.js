@@ -807,8 +807,9 @@ function renderSource(s) {
     el("h3", {}, el("span", { class: "dim" }, "Source"), codeLink(s.code),
       el("span", { class: "name" }, s.title)),
     details.length || s.url ? el("div", { class: "dim" }, details.join(" · "),
-      s.url ? [details.length ? " · url " : "url ",
-               el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.url)] : null)
+      s.url ? [details.length ? " · " : "",
+               el("a", { class: "ext-link", href: s.url, target: "_blank", rel: "noopener noreferrer",
+                         title: s.url }, "Consulter")] : null)
       : null);
 
   card.append(el("h4", {}, "Citations"));

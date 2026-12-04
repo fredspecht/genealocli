@@ -185,6 +185,7 @@ pre.example:hover, pre.example:focus { border-color: var(--accent); outline: non
 .example-wrap:hover .copy { opacity: 1; }
 a.help-link { color: var(--accent); text-decoration: none; cursor: pointer; }
 a.help-link:hover { text-decoration: underline; }
+a.ext-link { color: var(--accent); }
 .hint { color: var(--fg); margin-top: .35rem; font-size: 14px; }
 .hint div + div { color: var(--dim); }
 .signature {

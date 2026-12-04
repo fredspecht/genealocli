@@ -338,3 +338,21 @@ def test_mentions_only_in_a_citation_block(ex):
     with pytest.raises(DslError) as e:
         run(ex, 'source "A":\n    mentions @x')
     assert "only in a citation block" in e.value.message
+
+
+def test_show_source_url_is_a_consulter_link(loaded):
+    from genealocli.render import ESCAPE, without_links
+    run(loaded, 'S8 = source "Registre" type "parish register" url "https://archives.example/r?id=1\x1b"')
+    (s,) = run(loaded, "show S8")
+    frags = render(s)
+    assert ("class:link", "Consulter") in frags
+    escapes = [t for st, t in frags if st == ESCAPE]
+    assert escapes == ["\x1b]8;;https://archives.example/r?id=1\x1b\\", "\x1b]8;;\x1b\\"]
+    text = plain(frags)
+    assert "type parish register · https://archives.example/r?id=1\n" in text
+    assert "Consulter" not in text and "Consulter" not in plain(without_links(frags))
+
+
+def test_show_source_without_url_has_no_link(loaded):
+    (s,) = run(loaded, "show S1")
+    assert not any(st == "class:link" for st, _ in render(s))
