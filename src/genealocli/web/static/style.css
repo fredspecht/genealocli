@@ -243,22 +243,27 @@ a.ext-button .ext-arrow { font-size: 13px; }
 .because::before { content: "“"; }
 .because::after { content: "”"; }
 
-.question { margin: .35rem 0 .6rem; }
 .transcription { margin: .4rem 0 0; font-style: italic; }
 .transcription::before { content: "“"; }
 .transcription::after { content: "”"; }
 .evidence-item .label { font-weight: 600; }
 .excerpt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70ch; }
-.question > .row .label { font-weight: 600; }
+/* questions of a person (show P): one row per question */
+table.pq { width: 100%; margin-top: .3rem; }
+table.pq th { text-align: left; font-weight: normal; color: var(--dim-soft); font-size: 13px; padding: .2rem .8rem .2rem 0; border-bottom: 1px solid var(--rule); }
+table.pq td { vertical-align: top; padding: .45rem .8rem .45rem 0; border-bottom: 1px solid var(--rule); }
+table.pq td.pq-q, table.pq td.pq-others { white-space: nowrap; }
+table.pq td.pq-q .label { font-weight: 600; }
+table.pq td.pq-k { border-left: 2px solid var(--ok); padding-left: .6rem; }
+table.pq td.pq-k.none { border-left: 2px dashed var(--t-confidence); }
+.pq-nowrap { flex-wrap: nowrap; }
+.pq-none { color: var(--t-confidence); font-style: italic; }
+.pq-ev { color: var(--dim); margin-top: .15rem; }
+.because.pq-because { padding-left: 0; }
+.pq-pill { font-size: .82em; border-radius: .6em; padding: 0 .55em; border: 1px solid var(--faint); color: var(--dim); }
+.pq-pill.proposed { border-color: var(--t-status); color: var(--t-status); }
+.pq-arrow { color: var(--dim); margin-left: .2rem; }
 .tag { color: var(--t-label); }
-.conclusion {
-  margin: .3rem 0 .3rem 2ch;
-  padding-left: .8rem;
-  border-left: 2px solid var(--faint);
-}
-.conclusion.retained { border-left-color: var(--ok); }
-.conclusion.rejected { opacity: .7; }
-.conclusion.rejected .facts { text-decoration: line-through; text-decoration-color: var(--dim); }
 
 .badge {
   font-size: 13px; border-radius: 3px; padding: 0 .35rem;

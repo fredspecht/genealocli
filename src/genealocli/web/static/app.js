@@ -777,14 +777,6 @@ function renderTable(t) {
 const fr = (v) => (v === null || v === undefined ? v : state.labels[v] ?? v);
 const NONE = "(aucune)";
 const period = (start, end) => (start && end ? `${start} jusqu'à ${end}` : start || "");
-const roleList = (prefix, items, codeOf, roleOf) => {
-  const p = el("div", { class: "sub" }, prefix);
-  items.forEach((x, i) => {
-    if (i) p.append(", ");
-    p.append(codeLink(codeOf(x)), ` comme ${fr(roleOf(x))}`);
-  });
-  return p;
-};
 
 function badges(status, confidence) {
   return [
@@ -839,13 +831,50 @@ function renderPerson(d) {
     : el("div", { class: "empty" }, NONE));
 
   card.append(el("h4", {}, "Questions"));
-  if (!d.questions.length) card.append(el("div", { class: "empty" }, NONE));
-  for (const q of d.questions) {
-    card.append(el("div", { class: "question" },
-      el("div", { class: "row" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type))),
-      q.conclusions.map(renderConclusion)));
-  }
+  card.append(d.questions.length ? personQuestions(d.questions) : el("div", { class: "empty" }, NONE));
   return card;
+}
+
+/** Questions of a person, one row per question: the retained conclusion,
+ *  condensed (facts, confidence, evidence codes, reason), and only a count of
+ *  the other conclusions, with a link to the path of the question (show Q). */
+const OTHER_STATUS = [["proposed", "proposée", "proposées"], ["rejected", "écartée", "écartées"]];
+const codeList = (codes) => codes.flatMap((c, i) => (i ? [", ", codeLink(c)] : [codeLink(c)]));
+
+function personQuestions(questions) {
+  const retainedCell = (k) => {
+    if (!k) return el("td", { class: "pq-k none" }, el("span", { class: "pq-none" }, "aucune conclusion retenue"));
+    const facts = [];
+    if (k.start) facts.push(el("span", { class: "t-date" }, period(k.start, k.end)));
+    if (k.place) facts.push(el("span", {}, k.place.label));
+    if (k.attributes.length) facts.push(el("span", {}, k.attributes.map((a) => a.value).join(" ")));
+    const factNode = el("span", { class: "facts" });
+    facts.forEach((f, i) => { if (i) factNode.append(", "); factNode.append(f); });
+    const pro = k.evidence.filter((e) => e.stance === "supports").map((e) => e.code);
+    const con = k.evidence.filter((e) => e.stance !== "supports").map((e) => e.code);
+    return el("td", { class: "pq-k" },
+      el("div", { class: "row" }, codeLink(k.code), factNode, badges(null, k.confidence)),
+      pro.length || con.length ? el("div", { class: "pq-ev" },
+        pro.length ? ["soutenue par ", ...codeList(pro)] : null,
+        pro.length && con.length ? " · " : null,
+        con.length ? ["réfutée par ", ...codeList(con)] : null) : null,
+      k.because ? el("div", { class: "because pq-because" }, k.because) : null);
+  };
+  const othersCell = (q) => {
+    const pills = OTHER_STATUS.map(([s, one, many]) => {
+      const n = q.conclusions.filter((k) => k.status === s).length;
+      return n ? el("span", { class: `pq-pill ${s}` }, `${n} ${n > 1 ? many : one}`) : null;
+    }).filter(Boolean);
+    if (!pills.length) return el("td", { class: "pq-others dim" }, "—");
+    return el("td", { class: "pq-others" }, el("span", { class: "row pq-nowrap" }, pills,
+      el("span", {}, codeLink(q.code, "cheminement"), el("span", { class: "pq-arrow" }, "›"))));
+  };
+  return el("table", { class: "pq" },
+    el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion retenue"), el("th", {}, "autres conclusions"))),
+    el("tbody", {}, questions.map((q) => el("tr", {},
+      el("td", { class: "pq-q" }, el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type)))),
+      retainedCell(q.conclusions.find((k) => k.status === "retained")),
+      othersCell(q)))));
 }
 
 const SEX = { M: "masculin", F: "féminin" };
@@ -1310,38 +1339,6 @@ function renderQuestion(q) {
       el("span", {}, "trait épais : preuve principale"),
       el("span", {}, "grisé : conclusion écartée")));
   return card;
-}
-
-function renderConclusion(k) {
-  const facts = [];
-  if (k.start) facts.push(el("span", { class: "t-date" }, period(k.start, k.end)));
-  if (k.place) facts.push(el("span", {}, k.place.label, " ", el("span", { class: "dim" }, "("), codeLink(k.place.code), el("span", { class: "dim" }, ")")));
-  if (k.attributes.length) facts.push(el("span", {}, k.attributes.map((a) => a.value).join(" ")));
-  const factNode = el("span", { class: "facts" });
-  facts.forEach((f, i) => { if (i) factNode.append(", "); factNode.append(f); });
-
-  const box = el("div", { class: `conclusion ${k.status}` },
-    el("div", { class: "row" }, codeLink(k.code), factNode, badges(k.status, k.confidence)));
-  if (k.participants.length) {
-    box.append(roleList("participants : ", k.participants, (x) => x.person, (x) => x.role));
-  }
-  if (k.evidence.length) {
-    box.append(el("table", { class: "evidence" }, el("tbody", {}, k.evidence.map((e) => el("tr", {},
-      el("td", { class: `stance-${e.stance}`, title: e.stance }, e.stance === "supports" ? "+ soutenue par" : "− réfutée par"),
-      el("td", {}, codeLink(e.code)),
-      el("td", {}, fr(e.fact_type)),
-      el("td", { class: "dim" }, `${fr(e.quality)}, ${fr(e.kind)}`),
-      el("td", {}, [e.date, e.place].filter(Boolean).join(", ")),
-      el("td", { class: "dim", title: e.source_title }, codeLink(e.citation), " / ", codeLink(e.source)),
-    )))));
-  }
-  for (const l of k.links) {
-    const verb = l.type === "replaces" ? "remplace" : "découle de";
-    box.append(el("div", { class: "sub" }, `${verb} `, codeLink(l.target), l.reason ? ` : ${l.reason}` : ""));
-  }
-  if (k.note) box.append(el("div", { class: "sub" }, "note : ", k.note));
-  if (k.because) box.append(el("div", { class: "because" }, k.because));
-  return box;
 }
 
 // ------------------------------------------------------------------ pins
