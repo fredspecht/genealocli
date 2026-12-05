@@ -420,6 +420,7 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: 14.5px/1.5 
 .tn.current { background: var(--link-bg); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
 .tn.off { opacity: .55; }
 .ch-arrow { color: var(--dim-soft); }
+.ch-role { color: var(--dim); }
 .ch-person.proposed, .ch-person.rejected { color: var(--dim); }
 
 /* show P: family tree (parents, the person, unions and children), same lines as the chain */
