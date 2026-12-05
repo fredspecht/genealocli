@@ -1,7 +1,7 @@
 """Help on the DSL, in French: topics, index, keyword meanings, signatures.
 
-The help is data (`Topic`), so that the terminal renders it as text and the
-web console as HTML with clickable examples. Every example is checked by the
+The help is data (`Topic`), so that the web console renders it as HTML with
+clickable examples. Every example is checked by the
 tests: each one parses, and the full scenario (`help example`) runs on an
 empty base.
 """
@@ -247,7 +247,7 @@ TOPICS = (
               'set default questions none',
        text="Remplace la liste des types de faits dont person … with questions default "
             "crée une question. Le réglage est gardé dans la base (il vaut pour toutes "
-            "les sessions, terminal et web) ; au départ : Name, Birth, Death. La console "
+            "les sessions) ; au départ : Name, Birth, Death. La console "
             "web coche ces types d'office sous chaque personne créée sans la clause "
             "with questions. none vide la liste.",
        examples=(
@@ -401,10 +401,10 @@ TOPICS = (
             "pour et contre. Les questions sont triées par type : Name, Birth, Baptism, "
             "Marriage, Death, Burial, puis les autres types ; à type égal, dans l'ordre "
             "de création. show S1 affiche la fiche d'une source : son titre, son type, "
-            "sa classification, son dépôt, sa référence, un lien « Consulter » vers son url (dans la console web, un bouton « consulter ↗ » en haut à droite), ses citations (référence, début du "
+            "sa classification, son dépôt, sa référence, un bouton « consulter ↗ » en haut à droite qui ouvre son url, ses citations (référence, début du "
             "texte, nombre de mentions et de preuves), puis les personnes identifiées par "
             "ses mentions (avec la mention, la citation, le statut et la confiance). "
-            "show C1 affiche la fiche d'une citation : sa source (dans la console web, un "
+            "show C1 affiche la fiche d'une citation : sa source (un "
             "bouton « consulter ↗ » ouvre son url), sa référence et son texte, ses mentions (avec le nom écrit et les personnes "
             "identifiées), puis ses preuves (type, date jour en premier et telle qu'écrite, "
             "lieu, qualité, rôles des mentions) avec les conclusions qu'elles soutiennent "
@@ -567,18 +567,17 @@ TOPICS = (
        syntax='help [SUJET]      aide sur le DSL (aussi : aide, ?, .help)\n'
               '.load FICHIER     exécute un script\n'
               '.json             bascule l\'affichage JSON des résultats\n'
-              '.clear            efface l\'écran (console web)\n'
-              'pin               épingle à droite le résultat de la dernière commande (console web)\n'
-              'unpin             retire la dernière épingle (console web)\n'
-              'unpin all         retire toutes les épingles (console web)\n'
-              '.quit             quitte (Ctrl-D, console du terminal)',
+              '.clear            efface l\'écran (aussi Ctrl+L)\n'
+              'pin               épingle à droite le résultat de la dernière commande\n'
+              'unpin             retire la dernière épingle\n'
+              'unpin all         retire toutes les épingles',
        text="Entrée exécute une instruction d'une ligne. Une ligne qui finit par : "
             "(source \"…\": ou from S1:) ouvre un bloc : Entrée passe alors à la ligne, indentée, et "
-            "une ligne vide exécute le tout. Alt+Entrée (terminal) ou Maj+Entrée "
-            "(web) insère une ligne de continuation. Tab complète selon la position : "
+            "une ligne vide exécute le tout. Maj+Entrée "
+            "insère une ligne de continuation. Tab complète selon la position : "
             "mots-clés valides à cet endroit, codes et noms @ du bon type, types de faits et "
-            "rôles. La barre du bas rappelle la syntaxe de l'instruction en cours. "
-            "Haut et Bas parcourent l'historique. Dans la console web, les codes sont "
+            "rôles. La ligne sous la saisie rappelle la syntaxe de l'instruction en cours. "
+            "Haut et Bas parcourent l'historique. Les codes sont "
             "cliquables, comme les exemples de l'aide, et on peut déposer un fichier "
             ".gen sur la page. pin copie le résultat de la dernière commande dans le "
             "panneau de droite : les épingles s'empilent, la plus récente en haut, "
@@ -587,7 +586,7 @@ TOPICS = (
        examples=('help evidence', 'help dates', 'help example'),
        see=("example", "codes"),
        aliases=("aide", "help", "touches", "clavier", "commandes", "commande",
-                "raccourcis", "keys", "load", "json", "quit", "pin", "unpin", "épingler",
+                "raccourcis", "keys", "load", "json", "pin", "unpin", "épingler",
                 "épingle", "désépingler")),
 )
 
@@ -638,9 +637,9 @@ KEYWORD_DOC = {
     "questions": "questions", "evidences": "preuves",
     "with": "with questions : questions créées avec la personne",
     "set": "set default questions : questions par défaut",
-    "pin": "épingler à droite le résultat de la dernière commande (console web)",
-    "unpin": "retirer la dernière épingle du panneau droit (console web)",
-    "unpin all": "retirer toutes les épingles du panneau droit (console web)",
+    "pin": "épingler à droite le résultat de la dernière commande",
+    "unpin": "retirer la dernière épingle du panneau droit",
+    "unpin all": "retirer toutes les épingles du panneau droit",
     "default": "les questions par défaut", "none": "aucune question",
 }
 

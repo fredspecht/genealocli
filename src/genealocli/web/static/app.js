@@ -238,7 +238,7 @@ function newline() {
   setInput(value.slice(0, s) + ins + value.slice(input.selectionEnd), s + ins.length);
 }
 
-/** Same rule as the terminal: a block (line ending with ':') ends with an
+/** A block (line ending with ':') ends with an
  *  empty line; anything else runs at once. */
 function isComplete(text) {
   const lines = text.split("\n");

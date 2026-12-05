@@ -5,11 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "genealocli"
 version = "0.1.0"
-description = "Interactive console (terminal and web) for an evidence-centred genealogy DSL (SQLite)"
+description = "Web console for an evidence-centred genealogy DSL (SQLite)"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
-    "prompt_toolkit>=3.0",
     "pygments>=2.12",
 ]
 

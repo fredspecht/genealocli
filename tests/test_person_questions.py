@@ -8,7 +8,6 @@ from genealocli.assist import complete
 from genealocli.database import connect
 from genealocli.dsl.syntax import DslSyntaxError, Person, SetDefaultQuestions, parse
 from genealocli.executor import DslError, Executor
-from genealocli.render import plain, render
 from genealocli.web.server import Console
 
 CONTEXT = '''source "Mariage Muller-Roth":
@@ -99,7 +98,7 @@ def test_default_questions_and_setting(ex):
     assert created(res) == [("Q1", None, "Nom d'Anne Roth"), ("Q2", None, "Naissance d'Anne Roth"),
                             ("Q3", None, "Décès d'Anne Roth")]
     changed = list(ex.run("set default questions Burial, Name, Baptism"))[0]
-    assert plain(render(changed)) == "ok default questions: Name, Baptism, Burial\n"
+    assert changed.message == "default questions: Name, Baptism, Burial"
     res = list(ex.run("person with questions default"))
     assert [r[2] for r in created(res)] == ["Nom de P2", "Baptême de P2", "Inhumation de P2"]
     list(ex.run("set default questions none"))
@@ -124,10 +123,11 @@ def test_unknown_type_writes_nothing(ex):
         list(ex.run("set default questions Bith"))
 
 
-def test_render_shows_label():
+def test_created_question_gives_its_label():
     e = Executor(connect(":memory:"))
     res = list(e.run("person with questions Birth"))
-    assert plain(render(res[1])) == "created question Q1  Naissance de P1\n"
+    data = res[1].to_data()
+    assert (data["kind"], data["code"], data["label"]) == ("question", "Q1", "Naissance de P1")
 
 
 def test_old_base_gets_the_default_column(tmp_path):

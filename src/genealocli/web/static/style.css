@@ -336,7 +336,7 @@ kbd {
 #completions li[aria-selected="true"] { background: var(--link-bg); }
 #completions li[aria-selected="true"] .t { color: var(--accent); }
 
-/* syntax colours (same classes as the terminal) */
+/* syntax colours (token classes of highlight.py) */
 .t-keyword { color: var(--t-keyword); font-weight: 600; }
 .t-status { color: var(--t-status); font-weight: 600; }
 .t-confidence { color: var(--t-confidence); font-weight: 600; }

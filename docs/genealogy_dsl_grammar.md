@@ -109,7 +109,7 @@ Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`
 
 ## Règles sémantiques
 
-1. **Codes.** L'application attribue le code de chaque objet créé : préfixe puis numéro libre suivant (`S` source, `C` citation, `M` mention, `E` preuve, `P` personne, `Q` question, `K` conclusion, `L` lieu). Le code est affiché dans le message de création (`created mention M7 (@fred)`), dans la CLI comme dans la console web. On n'écrit donc pas de code à la création. Un code est unique dans toute la base, tous types confondus, ce qui permet à `from S1:` de reconnaître le type de l'objet par son seul code. La forme `CODE = ...` reste acceptée (import de données, par exemple) : le DSL refuse alors un code déjà pris.
+1. **Codes.** L'application attribue le code de chaque objet créé : préfixe puis numéro libre suivant (`S` source, `C` citation, `M` mention, `E` preuve, `P` personne, `Q` question, `K` conclusion, `L` lieu). Le code est affiché dans le message de création (`created mention M7 (@fred)`). On n'écrit donc pas de code à la création. Un code est unique dans toute la base, tous types confondus, ce qui permet à `from S1:` de reconnaître le type de l'objet par son seul code. La forme `CODE = ...` reste acceptée (import de données, par exemple) : le DSL refuse alors un code déjà pris.
 2. **Désigner un objet qui vient d'être créé.** Deux moyens, sans connaître son code :
    - **Bloc ouvert à la création.** Une source, une citation ou une question dont la création se termine par `:` ouvre directement son bloc : `source "Acte":` équivaut à créer la source puis écrire `from S4:` avec son code. Un bloc de citation peut s'ouvrir ainsi dans un bloc de source.
    - **Nom local.** `@fred = person` donne le nom `@fred` à la personne créée, `mentions @fred` à la mention créée. Le nom désigne l'objet partout où un code est attendu (`@fred as Child`, `person from @fred`, `from @acte:`, `show @p`). Il vit le temps du script ou de la session de la console, il n'est pas stocké en base : dans une autre session, on désigne l'objet par son code. Réutiliser un nom le fait désigner le nouvel objet. Un nom n'est lié que si l'instruction réussit.
@@ -129,26 +129,26 @@ Dans la grammaire, chaque `CODE` en position de référence (après `of`, `from`
 
    **`with questions`** crée en plus une question par type de fait cité, liée à la personne (`about`), dans la même instruction atomique : un type inconnu ou cité deux fois refuse toute l'instruction, personne comprise. Les questions sont créées dans l'ordre de tri des questions d'une personne (`Name`, `Birth`, `Baptism`, `Marriage`, `Death`, `Burial`, puis les autres), quel que soit l'ordre saisi. Libellé généré : type de fait en français, puis le nom tel qu'écrit dans la mention identifiée (preuve `Name`, rôle `Holder`), à défaut le code de la personne : « Naissance de Jean Muller », « Nom d'Anne Roth », « Décès de P3 ». Si la personne reçoit un nom local, chaque question reçoit ce nom suivi de `_` et du type en minuscules (`@jean_name`, `@jean_birth`), utilisable aussitôt (`from @jean_birth:`). Le message de création affiche chaque code, avec son nom et son libellé. `with questions default` crée les questions des types par défaut ; `with questions none` n'en crée aucune. **Sans la clause, aucune question n'est créée** (comportement antérieur, scripts inchangés) ; la console web propose alors, sous le message de création, une carte où cocher les types voulus (les types par défaut cochés d'office) : elle envoie des instructions `question TYPE "libellé" about P3` ordinaires. Pas de carte pour un script chargé par `.load`.
 
-   **`set default questions Name, Birth, Death`** remplace la liste des types par défaut ; `set default questions none` la vide. Le réglage est gardé dans la base (colonne `fact_type.default_question`), donc commun au terminal et à la console web et à toutes les sessions. Valeur initiale : `Name`, `Birth`, `Death`.
+   **`set default questions Name, Birth, Death`** remplace la liste des types par défaut ; `set default questions none` la vide. Le réglage est gardé dans la base (colonne `fact_type.default_question`), donc commun à toutes les sessions. Valeur initiale : `Name`, `Birth`, `Death`.
 9. **Changements de statut.** `retain K4` échoue si une autre conclusion de la même question est déjà retenue : il faut d'abord `reject` l'ancienne. `retain M2 as P1` agit sur une identification.
 10. **Liens.** `link K4 replaces K1` : la conclusion K4 remplace K1, et les deux doivent répondre à la même question. `derives from` n'a pas cette contrainte.
 11. **Attributs.** Leur rang est celui de l'ordre d'apparition dans l'instruction. `given`, `family`, `nickname` et `occupation` sont des raccourcis vers les types d'attributs de même nom ; `attribute NAME STRING` couvre les types ajoutés plus tard.
 12. **Exécution et erreurs.** Il n'y a ni transaction visible, ni retour en arrière à la demande. Chaque instruction est validée (syntaxe, codes, règles de gestion) puis écrite immédiatement dans la base. Une instruction est atomique : en interne, elle s'exécute dans une transaction courte, ce qui permet de vérifier la règle « au moins une preuve soutient chaque conclusion », puisque `conclude` écrit la conclusion et ses liens `supported by` ensemble. Un bloc `from` n'écrit rien en lui-même : chacun de ses éléments est une instruction. À la première erreur, signalée avec son numéro de ligne, le script s'arrête : les instructions déjà appliquées restent en place et l'instruction fautive n'écrit rien.
-13. **Requêtes.** Elles sont en lecture seule et peuvent figurer dans un script : elles voient l'état courant de la base, donc toutes les instructions déjà exécutées. Le résultat est structuré (lignes, ou arbre pour `show`) : la CLI l'affiche en texte, et l'IHM pourra le recevoir en JSON. Les lignes sont dans l'ordre de création.
+13. **Requêtes.** Elles sont en lecture seule et peuvent figurer dans un script : elles voient l'état courant de la base, donc toutes les instructions déjà exécutées. Le résultat est structuré (lignes, ou arbre pour `show`) : la console web le reçoit en JSON et le dessine. Les lignes sont dans l'ordre de création.
 14. **`list`.** `list sources` et `list places` donnent tous les objets du type. `list citations` donne toutes les citations, et `list citations of S1` celles d'une source : le code doit être celui d'une source. Le résultat est en français, comme celui de `show` : titres (`Sources`, `Lieux`, `Citations de S1`, `Questions de P1`, `Preuves de C1`…), colonnes et valeurs (types de fait, rôles, qualité, nature, classification, qualificatifs de date) ; les textes libres restent tels que saisis. Colonnes : sources : `code`, `titre`, `type`, `classification`, `dépôt` ; lieux : `code`, `libellé`, `type`, `dans` (lieu parent) ; citations : `code`, `source`, `référence`, `texte`. `list questions` donne toutes les questions, et `list questions of P1` celles liées à une personne (le code doit être celui d'une personne) : les questions qui la concernent (`about`) et celles dont une conclusion la fait participer, soit la même définition et le même ordre que la section Questions de `show` (par type de fait : `Name`, `Birth`, `Baptism`, `Marriage`, `Death`, `Burial`, puis les autres ; à type égal, ordre de création). `list questions` sans `of` garde l'ordre de création. Colonnes des questions : `code`, `type` (type de fait), `libellé`, `conclusions` (nombre), `retenue` (conclusion retenue, vide sinon). `list evidences` donne toutes les preuves ; `list evidences of C1`, `of S1` ou `of P1` les limite à une citation, à une source ou à une personne (le code doit être l'un de ces trois). Les preuves d'une personne sont celles où figure une mention identifiée à cette personne, sauf identification écartée (`rejected`) ; une colonne `rôle` donne alors son rôle. Colonnes des preuves : `code`, `type` (type de fait), `qualité`, `nature` (type de preuve), `date` (JJ/MM/AAAA, « jusqu'à » pour la date de fin), `lieu` (tel qu'écrit), `citation`.
 15. **`show`.** Fiche d'un objet. `show` accepte le code d'une personne, d'une source, d'une citation ou d'une mention (fiche d'une mention : nom écrit, nom local, citation et source, preuves avec son rôle, identifications) ; les autres types répondent par une erreur « not yet supported ». La fiche est en français, avec les correspondances suivantes pour les valeurs saisies en anglais : statuts `retained`/`proposed`/`rejected` → retenue, proposée, écartée ; confiance `proved`/`probable`/`possible`/`improbable` → prouvée, probable, possible, improbable ; qualité `primary`/`secondary`/`undetermined` → primaire, secondaire, indéterminée ; type de preuve `direct`/`indirect` → directe, indirecte ; classification `original`/`derivative`/`authored` → originale, dérivée, rédigée ; liens `replaces`/`derives from` → remplace, découle de ; types de fait et rôles de base traduits (Birth → Naissance, Child → enfant…). Les dates sont affichées jour en premier, avec les qualificatifs en français (vers, avant, après, entre … et …).
 
-    **`show P1`** : dossier complet d'une personne. Le dossier a pour titre le code de la personne suivi de son nom retenu (à défaut, le premier nom conclu). Il n'a pas de section propre aux noms : les noms apparaissent avec les autres questions, sous les questions de type `Name`. Dans la console web, le titre est suivi des champs naissance, baptême, décès et inhumation (date et lieu de la conclusion retenue de la première question de ce type, « — » à défaut). Il contient, dans cet ordre :
-    - les identifications : les mentions rattachées à la personne, avec la référence (`locator`) de leur citation, ou son code si elle n'en a pas, le titre de leur source, le statut, la confiance et la justification ; dans la console web, la référence et le titre ouvrent la fiche de la citation et de la source ;
+    **`show P1`** : dossier complet d'une personne. Le dossier a pour titre le code de la personne suivi de son nom retenu (à défaut, le premier nom conclu). Il n'a pas de section propre aux noms : les noms apparaissent avec les autres questions, sous les questions de type `Name`. Le titre est suivi des champs naissance, baptême, décès et inhumation (date et lieu de la conclusion retenue de la première question de ce type, « — » à défaut). Il contient, dans cet ordre :
+    - les identifications : les mentions rattachées à la personne, avec la référence (`locator`) de leur citation, ou son code si elle n'en a pas, le titre de leur source, le statut, la confiance et la justification ; la référence et le titre ouvrent la fiche de la citation et de la source ;
     - les questions qui concernent la personne ou dont une conclusion la fait participer, triées par type de fait (`Name`, `Birth`, `Baptism`, `Marriage`, `Death`, `Burial`, puis les autres types), et à type égal dans l'ordre de création ; chacune avec toutes ses conclusions (statut, confiance, dates, lieu, justification, liens `replaces` et `derives from`) ;
     - pour chaque conclusion, les preuves qui la soutiennent ou la réfutent (type, qualité, type de preuve, date et lieu tels qu'écrits), avec leur citation et leur source.
 
     **`show S1`** : fiche d'une source. Elle a pour titre le code de la source suivi de son titre, puis une ligne avec son type, sa classification, son dépôt, sa référence et son url (ceux qui sont renseignés). Elle contient, dans cet ordre :
-    - les citations de la source : code, référence (`locator`), nombre de mentions et de preuves, et le début du texte (80 caractères dans la CLI) ;
+    - les citations de la source : code, référence (`locator`), nombre de mentions et de preuves, et le début du texte ;
     - les personnes identifiées par les mentions de ses citations, avec leur nom retenu et, pour chaque mention, la citation, le statut et la confiance de l'identification (y compris les identifications proposées ou écartées).
 
     **`show C1`** : fiche d'une citation. Elle a pour titre le code de la citation suivi de sa référence (`locator`), et contient, dans cet ordre :
-    - la source (code et titre) et le texte de la citation (dans la console web, le texte forme une section « Transcription », et un bouton « consulter ↗ » ouvre l'url de la source) ;
+    - la source (code et titre) et le texte de la citation (le texte forme une section « Transcription », et un bouton « consulter ↗ » ouvre l'url de la source) ;
     - les mentions de la citation, avec le nom tel qu'écrit (preuve `Name` dont la mention est `Holder`) et les personnes auxquelles elles sont identifiées (statut, confiance), ou « not identified » ;
     - les preuves extraites de la citation : type, date (jour en premier, suivie de la forme `written` entre guillemets), lieu tel qu'écrit, attributs, qualité et type de preuve, rôles des mentions, note, puis les conclusions qu'elles soutiennent (`supports`) ou réfutent (`refutes`), avec leur question, leur statut et leur confiance.
 
@@ -288,61 +288,7 @@ show S1
 show C1
 ```
 
-Aperçu de ce que `show P1` affiche dans la CLI (exemple A) :
-
-```
-Personne P1  Frédéric Specht
-  Identifications
-    M1  birth record (example), Civil birth record (example)  [retenue, prouvée]
-        Person created from this mention.
-    M2  baptism record (example), Baptism record (example)  [retenue, probable]
-        Same name, birth date and place as the birth record; no document links the two records; a homonym is not excluded.
-  Questions
-    Q2  Nom
-      K2  Frédéric Specht  [retenue, prouvée]
-          participants : P1 comme titulaire
-          soutenue par E2 (Nom, primaire, directe, C1/S1), E4 (Nom, primaire, directe, C2/S2)
-          justification : Both records give the same name.
-    Q1  Naissance
-      K1  31/05/1986, Strasbourg (L1)  [retenue, prouvée]
-          participants : P1 comme enfant
-          soutenue par E1 (Naissance, primaire, directe, C1/S1, 31 May 1986, Strasbourg), E3 (Naissance, secondaire, directe, C2/S2, 31/05/1986, Strasbourg)
-          justification : The civil record states the birth explicitly; the baptism record confirms it.
-    Q3  Baptême
-      K3  20/10/1986, Ittenheim (L2)  [retenue, probable]
-          participants : P1 comme baptisé
-          soutenue par E5 (Baptême, primaire, directe, C2/S2, 20/10/1986, Ittenheim)
-          justification : Single record; relies on the probable identification of the baptism mention.
-```
-
-Aperçu de ce que `show S1` affiche dans la CLI (exemple A) :
-
-```
-Source S1  Civil birth record (example)
-  type civil registration · classification originale
-  Citations
-    C1  birth record (example)  (1 mention, 2 preuves)
-        « Frédéric Specht, born 31 May 1986 in Strasbourg »
-  Personnes
-    P1  Frédéric Specht  par M1 (C1) [retenue, prouvée]
-```
-
-Aperçu de ce que `show C1` affiche dans la CLI (exemple A) :
-
-```
-Citation C1  birth record (example)
-  Source S1  Civil birth record (example)
-  Texte  « Frédéric Specht, born 31 May 1986 in Strasbourg »
-  Mentions
-    M1  Frédéric Specht  identifiée à P1 [retenue, prouvée]
-  Preuves
-    E1  Naissance  31/05/1986 (« 31 May 1986 »), Strasbourg  (primaire, directe)
-        rôles : M1 comme enfant
-        soutient K1 (Q1 Naissance)  [retenue, prouvée]
-    E2  Nom  Frédéric Specht  (primaire, directe)
-        rôles : M1 comme titulaire
-        soutient K2 (Q2 Nom)  [retenue, prouvée]
-```
+Les fiches `show` sont dessinées par la console web (voir les captures du projet).
 
 ## Points ouverts
 
