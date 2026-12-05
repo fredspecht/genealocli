@@ -420,3 +420,10 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: 14.5px/1.5 
 .tn.off { opacity: .55; }
 .ch-arrow { color: var(--dim-soft); }
 .ch-person.proposed, .ch-person.rejected { color: var(--dim); }
+
+/* show P: family tree (parents, the person, unions and children), same lines as the chain */
+.fam-role { color: var(--dim-soft); font-size: 13px; }
+.fam-ring { color: var(--dim); }
+.fam-k { color: var(--dim-soft); font-size: 13px; }
+.fam-life { gap: .5rem; }
+.fam-tree .off { opacity: .55; }

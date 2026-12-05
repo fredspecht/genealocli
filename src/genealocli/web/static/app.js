@@ -796,10 +796,16 @@ const extButton = (url) => el("a", { class: "ext-button", href: url, target: "_b
  *  first question of each type, or "—". */
 const KEY_FACTS = [["Birth", "naissance"], ["Baptism", "baptême"], ["Death", "décès"], ["Burial", "inhumation"]];
 
-function keyFact(questions, type) {
+/** Roles of a relative: a conclusion where the person only has one of them
+ *  (the father in the birth of a child) is not a key fact of the person. */
+const RELATIVE_ROLES = new Set(["Father", "Mother", "Husband", "Wife", "Witness", "Godfather", "Godmother"]);
+
+function keyFact(questions, type, code) {
   for (const q of questions.filter((x) => x.fact_type === type)) {
     const k = q.conclusions.find((c) => c.status === "retained");
     if (!k) continue;
+    const mine = k.participants.filter((x) => x.person === code);
+    if (mine.length && mine.every((x) => RELATIVE_ROLES.has(x.role))) continue;
     const parts = [];
     if (k.start) parts.push(el("span", { class: "t-date" }, period(k.start, k.end)));
     if (k.place) parts.push(el("span", {}, k.place.label));
@@ -813,7 +819,9 @@ function renderPerson(d) {
   const card = el("div", { class: "person sectioned" },
     el("h3", {}, codeLink(d.code),
       d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)")),
-    el("div", { class: "fields" }, KEY_FACTS.map(([type, label]) => cardField(label, keyFact(d.questions, type)))));
+    el("div", { class: "fields" }, KEY_FACTS.map(([type, label]) => cardField(label, keyFact(d.questions, type, d.code)))));
+
+  card.append(...renderFamily(d));
 
   card.append(el("h4", {}, "Identifications"));
   card.append(d.identifications.length ? el("ul", {}, d.identifications.map((i) => el("li", {},
@@ -831,6 +839,61 @@ function renderPerson(d) {
       q.conclusions.map(renderConclusion)));
   }
   return card;
+}
+
+/** Family of a person, as a tree: parents, the person (highlighted), each
+ *  union (marriage date, spouse) and its children. The grey K codes are the
+ *  conclusions each link comes from; a link not retained is greyed. */
+function famLife(p) {
+  const parts = [];
+  if (p.birth) parts.push(el("span", { class: "t-date", title: fr(p.birth.type) }, (p.birth.type === "Birth" ? "° " : "bapt. ") + p.birth.date));
+  if (p.death) parts.push(el("span", { class: "t-date", title: fr(p.death.type) }, (p.death.type === "Death" ? "† " : "inh. ") + p.death.date));
+  return parts.length ? el("span", { class: "row fam-life" }, parts) : null;
+}
+
+const famCodes = (codes) => codes && codes.length ? el("span", { class: "fam-k" }, codes.join(", ")) : null;
+const famBadges = (x) => x && x.status && x.status !== "retained" ? badges(x.status, x.confidence) : null;
+const famOff = (x) => (x && x.status && x.status !== "retained" ? " off" : "");
+
+function renderFamily(d) {
+  const f = d.family || { parents: [], unions: [] };
+  const head = el("h4", {}, "Famille");
+  if (!f.parents.length && !f.unions.length) return [head, el("div", { class: "empty" }, NONE)];
+
+  const me = el("li", {}, el("div", { class: "tn current" }, codeLink(d.code),
+    el("span", {}, d.name || "(aucun nom conclu)")));
+  if (f.unions.length) {
+    me.append(el("ul", {}, f.unions.map((u) => {
+      const m = u.marriage;
+      const s = u.spouse;
+      const li = el("li", {}, el("div", { class: "tn" + famOff(m) },
+        el("span", { class: "fam-ring", title: "union" }, "⚭"),
+        m && m.date ? el("span", { class: "t-date" }, m.date) : null,
+        !m ? el("span", { class: "dim" }, "sans mariage connu") : null,
+        s ? [codeLink(s.code), el("span", {}, s.name || "(aucun nom conclu)"), famLife(s)]
+          : el("span", { class: "dim" }, "autre parent inconnu"),
+        famBadges(m), m ? famCodes([m.code]) : null));
+      if (u.children.length) {
+        li.append(el("ul", {}, u.children.map((c) => el("li", {},
+          el("div", { class: "tn" + famOff(c) }, codeLink(c.code), el("span", {}, c.name || "(aucun nom conclu)"),
+            famLife(c), famBadges(c), famCodes(c.conclusions))))));
+      }
+      return li;
+    })));
+  }
+
+  let root;
+  if (f.parents.length) {
+    root = el("li", {}, el("div", { class: "tn" }, el("span", { class: "fam-role" }, "parents"),
+      f.parents.flatMap((p, i) => [i ? el("span", { class: "fam-ring" }, "×") : null,
+        el("span", { class: "row" + famOff(p) }, codeLink(p.code), el("span", {}, p.name || "(aucun nom conclu)"),
+          famBadges(p), famCodes(p.conclusions))])));
+    root.append(el("ul", {}, me));
+  } else {
+    root = el("li", {}, el("div", { class: "tn" }, el("span", { class: "fam-role" }, "parents"),
+      el("span", { class: "dim" }, "inconnus")), el("ul", {}, me));
+  }
+  return [head, el("ul", { class: "chain-tree fam-tree" }, root)];
 }
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;

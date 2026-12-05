@@ -384,3 +384,43 @@ def test_show_sheets_carry_the_chain_of_their_source(loaded):
     for code in ("S3", "C3", "M3"):
         (sheet,) = run(loaded, f"show {code}")
         assert sheet.chain == chain and sheet.to_data()["chain"] == chain
+
+
+def test_show_person_gives_the_family(ex):
+    run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
+    (d,) = run(ex, "show P1")
+    f = d.family
+    assert [(p["role"], p["code"], p["conclusions"]) for p in f["parents"]] == [
+        ("Father", "P2", ["K4", "K5"]), ("Mother", "P3", ["K4", "K5"])]
+    first, second = f["unions"]
+    assert first["spouse"]["code"] == "P4" and first["spouse"]["role"] == "Wife"
+    assert first["spouse"]["death"] == {"type": "Burial", "date": "14/02/1785", "conclusion": "K14"}
+    assert first["marriage"]["code"] == "K7" and first["marriage"]["date"] == "17/11/1778"
+    assert [c["code"] for c in first["children"]] == ["P5", "P6", "P7"]
+    assert first["children"][0]["birth"]["date"] == "02/09/1779"
+    assert second["spouse"]["code"] == "P8"
+    proposed = second["children"][1]
+    assert proposed["code"] == "P10" and proposed["status"] == "proposed"
+    assert proposed["confidence"] == "possible"
+    assert d.to_data()["family"] == f
+
+
+def test_family_of_a_parent_without_marriage_and_of_a_child(ex):
+    run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
+    (michel,) = run(ex, "show P2")
+    (u,) = michel.family["unions"]
+    assert michel.family["parents"] == []
+    assert u["marriage"] is None and u["spouse"]["code"] == "P3"
+    assert [c["code"] for c in u["children"]] == ["P1"]
+    (child,) = run(ex, "show P5")
+    assert [p["code"] for p in child.family["parents"]] == ["P1", "P4"]
+    assert child.family["unions"] == []
+
+
+def test_rejected_conclusions_give_no_family_link(ex):
+    run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
+    run(ex, "reject K16")
+    (d,) = run(ex, "show P1")
+    second = d.family["unions"][1]
+    assert second["marriage"] is None
+    assert [c["code"] for c in second["children"]] == ["P9", "P10"]

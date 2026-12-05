@@ -114,7 +114,7 @@ src/genealocli/
   web/server.py   console web : serveur HTTP et API JSON
   web/static/     page de la console web (HTML, CSS, JavaScript)
   cli.py          point d'entrée : lance le serveur web
-examples/         exemples A, B et D de la grammaire
+examples/         exemples A, B et D de la grammaire ; e_famille.gen : une famille (parents, deux unions, enfants)
 tests/            pytest
 ```
 
