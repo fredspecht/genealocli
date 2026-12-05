@@ -131,7 +131,7 @@ TOPICS = (
            'source "Registre paroissial d\'Ittenheim":\n'
            '    citation locator "folio 12" text "baptisé le 20 octobre 1986":\n'
            '        mentions @m\n'
-           '        evidence Baptism primary direct @m as Baptized, on 1986-10-20',
+           '        evidence Baptism primary direct @m as Baptized, on 20/10/1986',
            'list citations of S1',
        ),
        see=("source", "from", "mention", "evidence"),
@@ -173,10 +173,10 @@ TOPICS = (
            '    citation locator "acte n° 1234":\n'
            '        mentions @m\n'
            '        evidence Birth primary direct\n'
-           '            @m as Child, on 1986-05-31, at "Strasbourg"',
+           '            @m as Child, on 31/05/1986, at "Strasbourg"',
            'from Q1:\n'
            '    conclude retained proved\n'
-           '        P1 as Child, on 1986-05-31, at L1\n'
+           '        P1 as Child, on 31/05/1986, at L1\n'
            '        supported by E1',
        ),
        see=("citation", "evidence", "conclude", "console"),
@@ -234,13 +234,13 @@ TOPICS = (
            'from C1:\n'
            '    mentions @fred\n'
            '    evidence Birth primary direct\n'
-           '        @fred as Child, on 1986-05-31 written "31 mai 1986", at "Strasbourg"\n'
+           '        @fred as Child, on 31/05/1986 written "31 mai 1986", at "Strasbourg"\n'
            '    evidence Name primary direct\n'
            '        @fred as Holder, given "Frédéric", family "Specht"',
            'from C2:\n'
            '    mentions @jean, @marie\n'
            '    evidence Marriage primary direct\n'
-           '        @jean as Husband, @marie as Wife, on 1955-06-18, at "Ittenheim"',
+           '        @jean as Husband, @marie as Wife, on 18/06/1955, at "Ittenheim"',
        ),
        see=("mention", "dates", "attributes", "values", "conclude"),
        aliases=("preuve", "preuves", "fait", "faits", "naissance", "baptême",
@@ -323,7 +323,7 @@ TOPICS = (
             "from QUESTION:) ou avec conclude QUESTION.",
        examples=(
            'question Birth "Naissance de Frédéric Specht" about P1:\n'
-           '    conclude retained proved P1 as Child, on 1986-05-31 supported by E1',
+           '    conclude retained proved P1 as Child, on 31/05/1986 supported by E1',
            'question Marriage "Mariage de Jean et Marie" about P2, P3',
        ),
        see=("conclude", "from", "list", "values"),
@@ -351,12 +351,12 @@ TOPICS = (
        examples=(
            'from Q1:\n'
            '    conclude retained proved\n'
-           '        P1 as Child, on 1986-05-31, at L1\n'
+           '        P1 as Child, on 31/05/1986, at L1\n'
            '        supported by E1, E3\n'
            '        because "L\'acte de naissance l\'indique ; le baptême le confirme."',
            'conclude Q2 retained proved P1 as Holder, '
            'given "Frédéric", family "Specht" supported by E2',
-           'conclude Q1 proposed possible P1 as Child, on 1986-05-30\n'
+           'conclude Q1 proposed possible P1 as Child, on 30/05/1986\n'
            '    supported by E6 refuted by E1 because "Source dérivée ; contredit K1."',
        ),
        see=("question", "retain", "link", "dates", "attributes", "values"),
@@ -463,31 +463,36 @@ TOPICS = (
     # ------------------------------------------------------------- shared
     _T("dates", "dates : écrire une date", "Éléments communs",
        "dates exactes, approximatives, intervalles, calendriers julien et républicain",
-       signature='on [about|before|after] AAAA[-MM[-JJ]] [(julian|republican)] '
+       signature='on [about|before|after] [[JJ/]MM/]AAAA [(julian|republican)] '
                  '[written "…"]   ·   on between AAAA and AAAA',
        syntax='on DATE   until DATE\n'
               '\n'
-              'DATE = [about | before | after] ISO\n'
-              '     | between ISO and ISO\n'
+              'DATE = [about | before | after] JOUR\n'
+              '     | between JOUR and JOUR\n'
               '       puis [(gregorian | julian | republican)] [written "texte"]\n'
-              'ISO  = AAAA | AAAA-MM | AAAA-MM-JJ',
-       text="on donne la date (ou le début), until la fin. Les dates s'écrivent au "
-            "format ISO, avec la précision connue : année, mois ou jour. about, "
+              'JOUR = JJ/MM/AAAA | MM/AAAA | AAAA\n'
+              '     | AAAA-MM-JJ | AAAA-MM          (ISO, aussi accepté)',
+       text="on donne la date (ou le début), until la fin. Les dates s'écrivent jour "
+            "en premier, comme à l'affichage (31/05/1986, 05/1850, 1850), ou au format "
+            "ISO (1986-05-31, 1850-05), avec la précision connue : année, mois ou jour. "
+            "Jour et mois s'écrivent sur un ou deux chiffres (5/3/1850), l'année "
+            "toujours sur quatre (12/03/50 est refusé). about, "
             "before, after et between expriment l'incertitude. Le calendrier se met "
-            "entre parenthèses (grégorien par défaut) ; en républicain, 0002-01-12 "
+            "entre parenthèses (grégorien par défaut) ; en républicain, 12/01/0002 "
             "est le 12 vendémiaire an II et le mois 13 désigne les jours "
             "complémentaires. written garde la date telle qu'écrite, dans une preuve "
             "seulement. show affiche les dates jour en premier et en français : "
             "31/05/1986, 05/1850, vers 1850, avant 03/1900, entre 05/1850 et 08/1850, "
             "11/02/1700 (julien), 12/01/an II en républicain.",
        examples=(
-           'on 1986-05-31',
-           'on 1850-03',
+           'on 31/05/1986',
+           'on 03/1850',
            'on about 1850',
-           'on before 1900-03',
+           'on before 03/1900',
            'on between 1850 and 1860',
-           'on 1700-02-11 (julian)',
-           'on 0002-01-12 (republican) written "12 vendémiaire an II"',
+           'on 11/02/1700 (julian)',
+           'on 12/01/0002 (republican) written "12 vendémiaire an II"',
+           'on 1986-05-31',
        ),
        see=("evidence", "conclude"),
        aliases=("date", "on", "until", "written", "about", "before", "after",
@@ -608,7 +613,7 @@ TOPICS = (
             "pas encore permis dans les conclusions.",
        examples=('from C3:\n    evidence Death primary direct @pierre as Deceased, '
                  '@marie as Declarant,\n        @marie as Daughter of @pierre, '
-                 '@anne as Widow of @pierre, on 1802-01-04',
+                 '@anne as Widow of @pierre, on 04/01/1802',
                  'from C2:\n    evidence Baptism primary direct @joseph as Baptized, '
                  '@jean as Godfather,\n        @jean as Uncle of @joseph'),
        see=("evidence", "roles", "show"),
@@ -634,7 +639,7 @@ TOPICS = (
            '            text "Frédéric Specht, né le 31 mai 1986 à Strasbourg":\n'
            '        mentions @m_naissance\n'
            '        @e_naissance = evidence Birth primary direct\n'
-           '            @m_naissance as Child, on 1986-05-31 written "31 mai 1986", '
+           '            @m_naissance as Child, on 31/05/1986 written "31 mai 1986", '
            'at "Strasbourg"\n'
            '        @e_nom = evidence Name primary direct\n'
            '            @m_naissance as Holder, given "Frédéric", family "Specht"',
@@ -643,12 +648,12 @@ TOPICS = (
            '    citation locator "registre 1986, folio 12":\n'
            '        mentions @m_bapteme\n'
            '        @e_naissance2 = evidence Birth secondary direct\n'
-           '            @m_bapteme as Child, on 1986-05-31, at "Strasbourg"',
+           '            @m_bapteme as Child, on 31/05/1986, at "Strasbourg"',
            '@fred = person from @m_naissance proved "Créée à partir de l\'acte de naissance."',
            'identify @m_bapteme as @fred retained probable "Même nom, même date de naissance."',
            'question Birth "Naissance de Frédéric Specht" about @fred:\n'
            '    conclude retained proved\n'
-           '        @fred as Child, on 1986-05-31, at @strasbourg\n'
+           '        @fred as Child, on 31/05/1986, at @strasbourg\n'
            '        supported by @e_naissance, @e_naissance2\n'
            '        because "L\'acte de naissance l\'indique ; le baptême le confirme."',
            'question Name "Nom de Frédéric Specht" about @fred:\n'

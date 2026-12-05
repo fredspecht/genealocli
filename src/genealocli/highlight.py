@@ -29,7 +29,8 @@ _CALENDARS = ("gregorian", "julian", "republican")
 _LEVEL_WORDS = set(STATUSES) | set(CONFIDENCES)
 _PLAIN_KEYWORDS = sorted(KEYWORDS - _LEVEL_WORDS - set(_DATE_WORDS) - set(_QUALIFIERS)
                          - set(_CALENDARS) - {"and"}, key=len, reverse=True)
-_ISO = r"-?\d{4}(?:-\d{1,2}(?:-\d{1,2})?)?(?![\d.])"
+_ISO = r"-?\d{4}(?:-\d{1,2}(?:-\d{1,2})?)?(?![\d./])"
+_DMY = r"(?:\d{1,2}/)?\d{1,2}/\d{4}(?![\d./-])"     # DD/MM/YYYY, MM/YYYY
 
 
 class GenealogyDslLexer(RegexLexer):
@@ -46,6 +47,7 @@ class GenealogyDslLexer(RegexLexer):
             (r'"(?:[^"\\\n]|\\.)*"', String),
             (r'"[^\n]*', Error),                               # unterminated string
             (r"@[A-Za-z][A-Za-z0-9_-]*", Code),                # local names (@fred)
+            (_DMY, Date),
             (_ISO, Date),
             (r"-?\d+(?:\.\d+)?", Number),
             (r"(\()(\s*)((?i:gregorian|julian|republican))(\s*)(\))",

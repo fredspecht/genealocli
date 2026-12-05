@@ -6,7 +6,8 @@ recursive-descent parser, no third-party dependency (Python >= 3.9).
 What this layer checks
   * the syntax of every statement and clause (see genealogy_dsl_grammar.md);
   * indentation: `from CODE:` blocks and continuation lines;
-  * the shape of dates (YYYY, YYYY-MM, YYYY-MM-DD), calendars and qualifiers;
+  * the shape of dates (YYYY, YYYY-MM, YYYY-MM-DD, MM/YYYY, DD/MM/YYYY),
+    calendars and qualifiers;
   * the rules that depend on the statement alone: an evidence has at least one
     `CODE as ROLE` clause, a conclusion has a `supported by` clause, no
     single-valued clause is repeated, `written` is only used on evidence dates.
@@ -361,13 +362,16 @@ _TOKEN_RE = re.compile(
     r"""
     (?P<WS>[ \t]+)
   | (?P<WORD>@?[A-Za-z][A-Za-z0-9_-]*)
-  | (?P<NUM>-?[0-9][0-9.\-]*)
+  | (?P<NUM>-?[0-9][0-9.\-/]*)
   | (?P<STRING>"(?:[^"\\]|\\.)*")
   | (?P<SYM>[=:,()])
     """,
     re.VERBOSE,
 )
 _ISO_RE = re.compile(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?")
+# Day first, as dates are displayed: DD/MM/YYYY or MM/YYYY (day and month on
+# one or two digits, year always on four, as in ISO).
+_DMY_RE = re.compile(r"(?:(\d{1,2})/)?(\d{1,2})/(\d{4})")
 _NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
 
 
@@ -795,18 +799,22 @@ class _Parser:
     # ---- dates ----------------------------------------------------------------
 
     def _iso(self, cur: _Cursor) -> IsoDate:
-        what = "an ISO date (YYYY, YYYY-MM or YYYY-MM-DD)"
+        what = "a date (DD/MM/YYYY, MM/YYYY, YYYY, YYYY-MM or YYYY-MM-DD)"
         tok = cur.peek()
         if tok is None:
             cur.fail_end(what)
         if tok.kind != "NUM":
             cur.unexpected(what, tok)
         m = _ISO_RE.fullmatch(tok.raw)
-        if m is None:
-            self.err(f"invalid date '{tok.raw}'; expected ISO format YYYY, "
-                     "YYYY-MM or YYYY-MM-DD", tok)
+        if m is not None:
+            year, month, day = m.groups()
+        else:
+            m = _DMY_RE.fullmatch(tok.raw)
+            if m is None:
+                self.err(f"invalid date '{tok.raw}'; expected DD/MM/YYYY, MM/YYYY, "
+                         "YYYY, YYYY-MM or YYYY-MM-DD (year on four digits)", tok)
+            day, month, year = m.groups()
         cur.next()
-        year, month, day = m.groups()
         return IsoDate(int(year), int(month) if month else None,
                        int(day) if day else None)
 
