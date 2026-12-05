@@ -8,7 +8,8 @@ import pytest
 from genealocli.database import connect
 from genealocli.executor import DslError, Executor
 from genealocli.fr import fr
-from genealocli.results import CitationSheet, Created, Dossier, EvidenceSheet, MentionSheet, SourceSheet, Table
+from genealocli.results import (CitationSheet, Created, Dossier, EvidenceSheet, MentionSheet, QuestionSheet,
+                                SourceSheet, Table)
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -174,6 +175,33 @@ def test_show_evidence(loaded):
     assert e.roles == [{"mention": "M1", "role": "Child"}]
     assert [k["code"] for k in e.conclusions][:1] == ["K1"]
     assert e.to_data()["result"] == "evidence"
+
+
+def test_show_question(loaded):
+    run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
+    run(loaded, "from Q1:\n    conclude proposed possible P1 as Child, on 1986-05-29 supported by E1 refuted by E6\n"
+                "link K5 derives from K3")
+    (q,) = run(loaded, "show q1")
+    assert isinstance(q, QuestionSheet) and q.code == "Q1" and q.fact_type == "Birth"
+    assert q.persons == [{"code": "P1", "name": "Frédéric Specht"}]
+    # retained, then proposed, then rejected; code order within a status
+    assert [(k["code"], k["status"]) for k in q.conclusions] == [
+        ("K4", "retained"), ("K5", "proposed"), ("K1", "rejected")]
+    k1 = q.conclusions[2]
+    assert [(e["code"], e["stance"], e["main"]) for e in k1["evidence"]] == [
+        ("E1", "supports", True), ("E3", "supports", False)]
+    assert k1["linked_by"] == [{"type": "replaces", "source": "K4",
+                                "reason": "Re-examination of the registers."}]
+    k5 = q.conclusions[1]
+    assert [(e["code"], e["stance"]) for e in k5["evidence"]] == [("E1", "supports"), ("E6", "refutes")]
+    # each evidence once, in the order of the flow, with its citation and source
+    assert [e["code"] for e in q.evidences] == ["E6", "E1", "E3"]
+    assert q.evidences[1]["citation"] == {"code": "C1", "locator": "birth record (example)"}
+    assert q.evidences[1]["source"] == {"code": "S1", "title": "Civil birth record (example)"}
+    assert q.mentions["M1"]["persons"][0]["code"] == "P1"
+    # a conclusion of another question named by a link
+    assert [(k["code"], k["question"], k["fact_type"]) for k in q.linked] == [("K3", "Q3", "Baptism")]
+    assert q.to_data()["result"] == "question"
 
 
 def test_show_source(loaded):

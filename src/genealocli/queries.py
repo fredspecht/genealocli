@@ -10,7 +10,8 @@ from typing import Optional
 
 from .dates import format_stored
 from .fr import fr
-from .results import CitationSheet, Dossier, EvidenceSheet, MentionSheet, SourceSheet, Table
+from .results import (CitationSheet, Dossier, EvidenceSheet, MentionSheet, QuestionSheet,
+                      SourceSheet, Table)
 from .relations import FAMILY_KINDS, INVERSE, RELATIONS, kind_label
 from .roles import OWN_ROLES, PARENT_KINSHIPS, SPOUSE_KINSHIPS
 
@@ -737,6 +738,87 @@ def _chain(conn, source_code: str) -> dict:
             ms.append({"code": m, "name": _mention_name(conn, m), "sex": sex, "persons": ps})
         cits.append({"code": c[0], "locator": c[1], "mentions": ms})
     return {"source": {"code": source_code, "title": title}, "citations": cits}
+
+# ---------------------------------------------------------------------------
+# show QUESTION
+# ---------------------------------------------------------------------------
+
+_STATUS_ORDER = {"retained": 0, "proposed": 1, "rejected": 2}
+
+
+def _persons_of_mention(conn, mention_id: str) -> list:
+    return [{"code": i[0], "name": _person_name(conn, i[0]), "status": i[1], "confidence": i[2]}
+            for i in conn.execute(
+                "SELECT id_person, status, confidence FROM identification WHERE id_mention = ?"
+                " ORDER BY status = 'retained' DESC, status = 'proposed' DESC,"
+                " id_person COLLATE code_order", (mention_id,))]
+
+
+def _conclusion_summary(conn, conclusion_id: str) -> dict:
+    r = conn.execute(
+        "SELECT k.code, k.status, k.confidence, q.code AS question, ft.label AS fact_type,"
+        " pl.label AS place FROM conclusion k JOIN question q ON q.code = k.id_question"
+        " JOIN fact_type ft ON ft.id_fact_type = q.id_fact_type"
+        " LEFT JOIN place pl ON pl.code = k.id_place WHERE k.code = ?", (conclusion_id,)).fetchone()
+    dates = _dates(conn, "id_conclusion", conclusion_id, "fr")
+    return {**dict(r), "start": dates.get("start", {}).get("text"),
+            "end": dates.get("end", {}).get("text")}
+
+
+def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
+                   line: int = 0) -> QuestionSheet:
+    """The path of a research: the question, its competing conclusions (the
+    retained one first), the evidences that support or refute them, their
+    citations and sources, the mentions of each evidence and their persons,
+    and the links between conclusions (also those of other questions)."""
+    r = conn.execute("SELECT q.label, ft.label FROM question q JOIN fact_type ft USING (id_fact_type)"
+                     " WHERE q.code = ?", (question_id,)).fetchone()
+    sheet = QuestionSheet(code, r[0], r[1], line=line)
+    sheet.persons = [{"code": p[0], "name": _person_name(conn, p[0])} for p in conn.execute(
+        "SELECT id_person FROM question_person WHERE id_question = ?"
+        " ORDER BY id_person COLLATE code_order", (question_id,))]
+
+    conclusions = _conclusions_for(conn, question_id)
+    conclusions.sort(key=lambda k: _STATUS_ORDER.get(k["status"], 3))  # stable: code order kept
+    own = {k["code"] for k in conclusions}
+    others = []
+    for k in conclusions:
+        main = conn.execute("SELECT id_main_evidence FROM conclusion WHERE code = ?",
+                            (k["code"],)).fetchone()[0]
+        for e in k["evidence"]:
+            e["main"] = e["code"] == main
+        # the main evidence first, then the other supporting ones, then the refuting ones
+        k["evidence"].sort(key=lambda e: (not e["main"], e["stance"] != "supports"))
+        k["linked_by"] = [{"type": l[0], "source": l[1], "reason": l[2]} for l in conn.execute(
+            "SELECT link_type, id_conclusion_from, reason FROM conclusion_link"
+            " WHERE id_conclusion_to = ? ORDER BY id_conclusion_from COLLATE code_order",
+            (k["code"],))]
+        for c in [l["target"] for l in k["links"]] + [l["source"] for l in k["linked_by"]]:
+            if c not in own and c not in others:
+                others.append(c)
+    sheet.conclusions = conclusions
+    sheet.linked = [_conclusion_summary(conn, c) for c in others]
+
+    seen = []
+    for k in conclusions:
+        for e in k["evidence"]:
+            if e["code"] not in seen:
+                seen.append(e["code"])
+    for eid in seen:
+        (e,) = _evidences(conn, "e.code = ?", eid)
+        c = conn.execute("SELECT c.locator, s.code, s.title FROM citation c"
+                         " JOIN source s ON s.code = c.id_source WHERE c.code = ?",
+                         (e["citation"],)).fetchone()
+        e["citation"] = {"code": e["citation"], "locator": c[0]}
+        e["source"] = {"code": c[1], "title": c[2]}
+        sheet.evidences.append(e)
+        for m in [x["mention"] for x in e["roles"]] + [x["mention"] for x in e["relations"]]:
+            if m not in sheet.mentions:
+                sex = conn.execute("SELECT sex FROM mention WHERE code = ?", (m,)).fetchone()[0]
+                sheet.mentions[m] = {"name": _mention_name(conn, m), "sex": sex,
+                                     "persons": _persons_of_mention(conn, m)}
+    return sheet
+
 
 # ---------------------------------------------------------------------------
 # show SOURCE

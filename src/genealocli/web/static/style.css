@@ -439,3 +439,45 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: 14.5px/1.5 
 table.rels td, table.fam-others td { padding: .25rem .9rem .25rem 0; vertical-align: middle; }
 table.fam-others { margin-top: .4rem; }
 table.fam-others tr.off { opacity: .55; }
+
+/* show Q: the path of a research as a flow in five columns, joined by curves */
+.person.question-sheet { max-width: none; }
+.flow-wrap { overflow-x: auto; padding-bottom: .3rem; }
+.flow {
+  position: relative; display: grid; gap: 0 28px; margin-top: .3rem;
+  grid-template-columns: .55fr 1fr 1fr .9fr 1.2fr;
+  min-width: 900px;
+}
+.fl-svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.fl-col { min-width: 0; }
+.fl-title { margin-bottom: .45rem; font-size: 12px; font-weight: 600; color: var(--dim-soft);
+  text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+.fl-node { position: relative; z-index: 1; margin-bottom: .7rem; padding: .35rem .55rem;
+  border: 1px solid var(--faint); border-radius: 7px; background: var(--bg);
+  font-size: 14.5px; line-height: 1.35; }
+.fl-node.fl-q { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.fl-node.retained { border-color: var(--ok); box-shadow: inset 3px 0 0 var(--ok); }
+.fl-node.rejected { opacity: .6; }
+.fl-node.fl-ext { border-style: dashed; }
+/* inline flow, not flex: a long label wraps after the code instead of pushing it alone on a line */
+.fl-l1 > * + * { margin-left: .4rem; }
+.fl-node .fl-l1 + .fl-l1 { margin-top: .15rem; }
+.fl-l2 { color: var(--dim); font-size: 13.5px; }
+.fl-why { color: var(--dim); font-size: 13.5px; font-style: italic; margin-top: .15rem; }
+.fl-node .badge { font-size: 12px; }
+.fl-mention + .fl-mention { margin-top: .3rem; }
+.fl-persons { padding-left: 1.2rem; }
+.fl-svg path { fill: none; }
+.fl-line { stroke: var(--dim-soft); stroke-width: 1.2; }
+.fl-supports { stroke: var(--ok); stroke-width: 1.5; }
+.fl-refutes { stroke: var(--err); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.fl-supports.main, .fl-refutes.main { stroke-width: 3; }
+.fl-svg .off { opacity: .45; }
+.fl-link { stroke: var(--t-meta); stroke-width: 1.6; }
+.fl-svg .fl-link-head { fill: var(--t-meta); }
+.fl-link-label { fill: var(--t-meta); font-size: 12.5px; font-family: var(--font); text-anchor: end; }
+.fl-legend { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin-top: .4rem; font-size: 13px; color: var(--dim); }
+.fl-key { display: inline-block; width: 26px; height: 0; margin-right: .35rem; vertical-align: middle; border-top: 2px solid; }
+.fl-key.supports { border-color: var(--ok); }
+.fl-key.refutes { border-color: var(--err); border-top-style: dashed; }
+.fl-key.link { border-color: var(--t-meta); }

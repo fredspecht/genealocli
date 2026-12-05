@@ -168,6 +168,26 @@ class EvidenceSheet:
         return {"result": "evidence", **data}
 
 
+@dataclass
+class QuestionSheet:
+    """Sheet returned by `show Q1`: the path of a research, drawn as a flow
+    question -> conclusions -> evidences -> citations -> mentions -> persons."""
+    code: str
+    label: str = ""
+    fact_type: str = ""
+    persons: list = field(default_factory=list)      # code, name
+    conclusions: list = field(default_factory=list)  # retained first; evidence with stance and main
+    linked: list = field(default_factory=list)       # conclusions of other questions in the links
+    evidences: list = field(default_factory=list)    # in the order of the flow, with citation and source
+    mentions: dict = field(default_factory=dict)     # mention code -> name, sex, persons
+    line: int = 0
+
+    def to_data(self) -> dict:
+        data = asdict(self)
+        data.pop("line")
+        return {"result": "question", **data}
+
+
 class DslError(Exception):
     """Semantic error (unknown code, rule of the model...) with its line."""
 
