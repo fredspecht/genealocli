@@ -917,14 +917,13 @@ function renderFamily(d) {
 
   let root;
   if (f.parents.length) {
-    root = el("li", {}, el("div", { class: "tn" }, el("span", { class: "fam-role" }, "parents"),
+    root = el("li", {}, el("div", { class: "tn" },
       f.parents.flatMap((p, i) => [i ? el("span", { class: "fam-ring" }, "×") : null,
         el("span", { class: "row" + famOff(p) }, codeLink(p.code), el("span", {}, p.name || "(aucun nom conclu)"),
           famBadges(p), famCodes(p))])));
     root.append(el("ul", {}, me, siblings));
   } else {
-    root = el("li", {}, el("div", { class: "tn" }, el("span", { class: "fam-role" }, "parents"),
-      el("span", { class: "dim" }, "inconnus")), el("ul", {}, me, siblings));
+    root = el("li", {}, el("div", { class: "tn" }, el("span", { class: "dim" }, "parents inconnus")), el("ul", {}, me, siblings));
   }
   return [head, el("ul", { class: "chain-tree fam-tree" }, root), ...(others ? [others] : [])];
 }
