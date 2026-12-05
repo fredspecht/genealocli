@@ -119,7 +119,7 @@ def test_completion_in_blocks(base):
     assert _texts("from Q1:\n    ", base) == ["conclude"]
     assert "Birth" in _texts("from C1:\n    E9 = evidence ", base)
     roles = _texts("from C1:\n    E9 = evidence Birth M1 as ", base)
-    assert "Child" in roles and '"Baptized person"' in roles
+    assert "Child" in roles and "Baptized" not in roles and "Godfather" not in roles
     after = _texts("from C1:\n    E9 = evidence Birth ", base)
     assert "M1" in after and "primary" in after and "P1" not in after
 

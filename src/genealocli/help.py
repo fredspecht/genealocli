@@ -41,6 +41,21 @@ GROUPS = (
 
 _T = Topic
 
+
+def _roles_syntax() -> str:
+    """Roles allowed by fact type, from roles.py, with their French label."""
+    from .fr import fr
+    from .roles import FACT_TYPE_ROLES
+    import textwrap
+    width = max(len(t) for t in FACT_TYPE_ROLES) + 1
+    lines = []
+    for t, roles in FACT_TYPE_ROLES.items():
+        items = ", ".join(f"{r} ({fr(r)})".replace(" ", "\u00a0") for r in roles)
+        lines.append(textwrap.fill(items, 76, initial_indent=f"{t:<{width}}: ",
+                                   subsequent_indent=" " * (width + 2),
+                                   break_on_hyphens=False).replace("\u00a0", " "))
+    return "\n".join(lines)
+
 TOPICS = (
     # ------------------------------------------------------------- source layer
     _T("source", "source : créer une source", "Couche source",
@@ -95,7 +110,7 @@ TOPICS = (
            'source "Registre paroissial d\'Ittenheim":\n'
            '    citation locator "folio 12" text "baptisé le 20 octobre 1986":\n'
            '        mentions @m\n'
-           '        evidence Baptism primary direct @m as "Baptized person", on 1986-10-20',
+           '        evidence Baptism primary direct @m as Baptized, on 1986-10-20',
            'list citations of S1',
        ),
        see=("source", "from", "mention", "evidence"),
@@ -509,15 +524,40 @@ TOPICS = (
               'calendrier     : gregorian | julian | republican',
        text="Le statut dit si une conclusion ou une identification est retenue, "
             "proposée ou écartée. La confiance est une échelle ordinale, de prouvé à "
-            "improbable. Les types de faits, rôles et types d'attributs sont des "
-            "listes de la base : Tab les propose pendant la saisie.",
+            "improbable. Les types de faits, rôles (voir help roles) et types "
+            "d'attributs sont des listes de la base : Tab les propose pendant la saisie.",
        examples=('conclude Q1 retained probable P1 as Child supported by E1',),
        see=("conclude", "identify", "evidence", "source"),
        aliases=("valeur", "statuts", "status", "confiance", "confidence", "proved",
                 "probable", "possible", "improbable", "retained", "proposed",
                 "rejected", "classification", "classif", "original", "derivative",
                 "authored",
-                "qualité", "rôle", "rôles", "role", "roles")),
+                "qualité")),
+
+    _T("roles", "rôles : qui fait quoi dans un fait", "Éléments communs",
+       "les rôles permis pour chaque type de fait, et ce qu'ils disent de la famille",
+       syntax=_roles_syntax(),
+       text="Le rôle dit ce qu'une mention (dans une preuve) ou une personne (dans "
+            "une conclusion) est dans le fait. La liste est fermée : un rôle qui "
+            "n'est pas permis pour le type de fait est refusé, avec la liste des "
+            "rôles permis (pour une conclusion, le type est celui de la question). "
+            "Tab ne propose que les rôles du fait en cours. Les rôles de parenté "
+            "construisent la section Famille de la fiche d'une personne : Father "
+            "et Mother sont les parents de l'enfant (Child), du baptisé (Baptized) "
+            "ou du défunt (Deceased) ; HusbandFather, HusbandMother, WifeFather et "
+            "WifeMother sont les parents des époux ; Husband et Wife d'un mariage, "
+            "Deceased et Spouse d'un décès ou d'une inhumation forment un couple. "
+            "Witness, Godfather, Godmother, Declarant, Officiant et Holder ne "
+            "créent aucun lien familial.",
+       examples=('from C1:\n    evidence Baptism primary direct M1 as Baptized, '
+                 'M2 as Father, M3 as Mother, M4 as Godfather',
+                 'from C1:\n    evidence Marriage primary direct M1 as Husband, '
+                 'M2 as Wife, M3 as HusbandFather, M4 as WifeMother'),
+       see=("evidence", "conclude", "values"),
+       aliases=("rôle", "rôles", "role", "roles", "parenté", "famille", "Child", "Baptized",
+                "Father", "Mother", "Husband", "Wife", "Deceased", "Spouse", "Witness",
+                "Godfather", "Godmother", "Holder", "Declarant", "Officiant",
+                "parrain", "marraine", "témoin", "officiant", "déclarant")),
 
     # ------------------------------------------------------------- guides
     _T("example", "exemple complet : d'une source à une conclusion", "Guides",

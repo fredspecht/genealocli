@@ -4,7 +4,7 @@ Dérivé du MCD en deux parties (preuves / conclusions). Script correspondant : 
 
 Notation : les attributs avant la barre `|` forment la clé primaire ; `#` désigne une clé étrangère.
 
-Schéma version 3 (`PRAGMA user_version = 3`) : le `code` (`S1`, `P12`…) est la clé primaire des huit tables que le DSL nomme. Les clés étrangères vers ces tables gardent leur nom (`id_source`, `id_citation`…) mais contiennent le code de l'objet (texte).
+Schéma version 4 (`PRAGMA user_version = 4`) : les rôles ont un sens de parenté (`role.kinship`) et chaque type de fait ses rôles permis (`fact_type_role`), deux référentiels écrits par l'application à chaque ouverture depuis `roles.py`. Depuis la version 3 : le `code` (`S1`, `P12`…) est la clé primaire des huit tables que le DSL nomme. Les clés étrangères vers ces tables gardent leur nom (`id_source`, `id_citation`…) mais contiennent le code de l'objet (texte).
 
 ## Référentiels
 
@@ -12,7 +12,8 @@ Schéma version 3 (`PRAGMA user_version = 3`) : le `code` (`S1`, `P12`…) est l
 fact_type(id_fact_type | label, default_question)
 attribute_type(id_attribute_type | label)
 calendar(id_calendar | label)
-role(id_role | label)
+role(id_role | label, kinship)
+fact_type_role(#id_fact_type, #id_role |)
 confidence_level(code | label, rank)
 place(code | label, place_type, latitude, longitude, #id_parent_place)
 ```
@@ -68,6 +69,7 @@ genealogical_date(id_date | #id_calendar, #id_evidence, #id_conclusion, bound,
 - **`involvement.id_citation`** est une colonne technique. Les deux clés étrangères composites imposent que la preuve et la mention viennent de la même citation.
 - **Au moins une preuve qui soutient chaque conclusion.** `conclusion.id_main_evidence` et `main_stance` (figé à `supports`) forment une clé étrangère composite différée vers `conclusion_evidence`. Elle est vérifiée au `COMMIT`.
 - **Le type d'une conclusion** est celui de sa question (pas de colonne de type dans `conclusion`).
+- **Rôles par type de fait.** `fact_type_role` liste les rôles permis pour chaque type de fait ; la règle est vérifiée par le DSL (dans `involvement` et `participation`), pas par la base. `role.kinship` (`principal`, `father`, `mother`, `husband`, `wife`, `husband_father`, `husband_mother`, `wife_father`, `wife_mother`, `spouse`, ou vide) sert à déduire la famille. Une base en version 3 reçoit la colonne et la table à l'ouverture, et le rôle `Baptized person` y est renommé `Baptized`.
 
 ## Règles garanties par le schéma
 

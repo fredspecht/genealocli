@@ -796,16 +796,14 @@ const extButton = (url) => el("a", { class: "ext-button", href: url, target: "_b
  *  first question of each type, or "—". */
 const KEY_FACTS = [["Birth", "naissance"], ["Baptism", "baptême"], ["Death", "décès"], ["Burial", "inhumation"]];
 
-/** Roles of a relative: a conclusion where the person only has one of them
- *  (the father in the birth of a child) is not a key fact of the person. */
-const RELATIVE_ROLES = new Set(["Father", "Mother", "Husband", "Wife", "Witness", "Godfather", "Godmother"]);
-
+/** A conclusion where the person has no role of their own (`own`: only the
+ *  father in the birth of a child, a witness...) is not a key fact of theirs. */
 function keyFact(questions, type, code) {
   for (const q of questions.filter((x) => x.fact_type === type)) {
     const k = q.conclusions.find((c) => c.status === "retained");
     if (!k) continue;
     const mine = k.participants.filter((x) => x.person === code);
-    if (mine.length && mine.every((x) => RELATIVE_ROLES.has(x.role))) continue;
+    if (mine.length && !mine.some((x) => x.own)) continue;
     const parts = [];
     if (k.start) parts.push(el("span", { class: "t-date" }, period(k.start, k.end)));
     if (k.place) parts.push(el("span", {}, k.place.label));
