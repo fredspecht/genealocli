@@ -92,8 +92,7 @@ class CitationSheet:
 
 @dataclass
 class SourceSheet:
-    """Tree returned by `show S1`: a source, its citations and the persons
-    identified through its mentions."""
+    """Sheet returned by `show S1`: a source, its citations and the chain tree."""
     code: str
     title: str
     source_type: Optional[str] = None
@@ -102,7 +101,6 @@ class SourceSheet:
     url: Optional[str] = None
     repository: Optional[str] = None
     citations: list = field(default_factory=list)
-    persons: list = field(default_factory=list)
     chain: dict = field(default_factory=dict)        # source -> citations -> mentions -> persons
     line: int = 0
 

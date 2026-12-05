@@ -183,8 +183,6 @@ def test_show_source(loaded):
     assert s.citations == [{"code": "C1", "locator": "birth record (example)",
                             "text": "Frédéric Specht, born 31 May 1986 in Strasbourg",
                             "mentions": 1, "evidences": 2}]
-    assert s.persons == [{"code": "P1", "name": "Frédéric Specht", "via": [
-        {"mention": "M1", "citation": "C1", "status": "retained", "confidence": "proved"}]}]
     assert s.to_data()["result"] == "source"
 
 

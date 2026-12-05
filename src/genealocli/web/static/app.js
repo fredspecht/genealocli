@@ -1007,15 +1007,6 @@ function renderSource(s) {
 
   card.append(...renderChain(s.chain, { kind: "source", code: s.code }));
 
-  card.append(el("h4", {}, "Personnes"));
-  card.append(s.persons.length ? el("ul", {}, s.persons.map((p) => el("li", {},
-    el("div", { class: "row" }, codeLink(p.code),
-      p.name ? el("span", {}, p.name) : el("span", { class: "dim" }, "(aucun nom conclu)"),
-      el("span", { class: "dim" }, "par"),
-      p.via.map((v) => el("span", { class: "row" }, codeLink(v.mention),
-        el("span", { class: "dim" }, "(", codeLink(v.citation), ")"),
-        badges(v.status, v.confidence)))))))
-    : el("div", { class: "empty" }, NONE));
   return card;
 }
 

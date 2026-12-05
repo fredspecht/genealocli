@@ -89,7 +89,7 @@ def test_run_source(console):
     mention = console.run("show M1")["results"][0]
     assert mention["result"] == "mention" and mention["citation"]["code"] == "C1"
     assert sheet["result"] == "source" and sheet["citations"][0]["code"] == "C1"
-    assert sheet["persons"][0]["code"] == "P1"
+    assert "persons" not in sheet
 
 
 def test_errors_keep_results_before(console):

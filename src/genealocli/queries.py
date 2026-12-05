@@ -754,21 +754,6 @@ def source_sheet(conn: sqlite3.Connection, source_id: str, code: str,
             " FROM citation c WHERE c.id_source = ? ORDER BY c.code COLLATE code_order", (source_id,)):
         sheet.citations.append({"code": c[0], "locator": c[1], "text": c[2],
                                 "mentions": c[3], "evidences": c[4]})
-    persons: dict = {}
-    for i in conn.execute(
-            "SELECT i.id_person, i.id_person AS person, m.code AS mention, c.code AS citation,"
-            " i.status, i.confidence FROM identification i"
-            " JOIN mention m ON m.code = i.id_mention"
-            " JOIN citation c ON c.code = m.id_citation"
-            " WHERE c.id_source = ?"
-            " ORDER BY i.id_person COLLATE code_order, m.code COLLATE code_order", (source_id,)):
-        entry = persons.get(i["id_person"])
-        if entry is None:
-            entry = persons[i["id_person"]] = {
-                "code": i["person"], "name": _person_name(conn, i["id_person"]), "via": []}
-        entry["via"].append({"mention": i["mention"], "citation": i["citation"],
-                             "status": i["status"], "confidence": i["confidence"]})
-    sheet.persons = list(persons.values())
     sheet.chain = _chain(conn, code)
     return sheet
 
