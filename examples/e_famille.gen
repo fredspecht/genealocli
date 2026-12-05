@@ -109,3 +109,13 @@ question Name "Nom de Catherine Specht" about @catherine2:
     conclude retained proved @catherine2 as Holder, given "Catherine", family "Specht" supported by @n9_catherine2
 question Birth "Naissance de Catherine Specht" about @catherine2:
     conclude proposed possible @catherine2 as Child, @jean as Father, @cath as Mother, on 1790-02-01, at @itt supported by @e9
+from @src:
+    citation locator "f° 44 r°, acte n° 15" text "Baptême de Thérèse":
+        mentions @m10_therese, @m10_jean, @m10_cath
+        @e10 = evidence Baptism primary direct @m10_therese as Baptized, @m10_jean as Father, @m10_cath as Mother, on 1792-08-30, at "Ittenheim"
+        @n10_therese = evidence Name primary direct @m10_therese as Holder, given "Thérèse", family "Specht"
+@therese = person from @m10_therese proved
+identify @m10_jean as @jean retained probable "Même nom, même paroisse."
+identify @m10_cath as @cath retained probable "Même nom, même paroisse."
+question Name "Nom de Thérèse Specht" about @therese:
+    conclude retained proved @therese as Holder, given "Thérèse", family "Specht" supported by @n10_therese
