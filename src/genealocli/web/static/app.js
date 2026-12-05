@@ -829,7 +829,7 @@ function renderPerson(d) {
 
   card.append(...renderFamily(d));
 
-  card.append(el("h4", {}, "Identifications"));
+  card.append(el("h4", {}, "Mentions"));
   card.append(d.identifications.length ? el("ul", {}, d.identifications.map((i) => el("li", {},
     el("div", { class: "row" }, codeLink(i.mention),
       el("span", {}, codeLink(i.citation, i.locator || i.citation), ", ", codeLink(i.source, i.title)),
