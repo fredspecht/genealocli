@@ -175,9 +175,7 @@ TOPICS = (
            '        evidence Birth primary direct\n'
            '            @m as Child, on 31/05/1986, at "Strasbourg"',
            'from Q1:\n'
-           '    conclude retained proved\n'
-           '        P1 as Child, on 31/05/1986, at L1\n'
-           '        supported by E1',
+           '    conclude retained proved supported by E1',
        ),
        see=("citation", "evidence", "conclude", "console"),
        aliases=("bloc", "block", "blocs", "indentation")),
@@ -323,45 +321,57 @@ TOPICS = (
             "from QUESTION:) ou avec conclude QUESTION.",
        examples=(
            'question Birth "Naissance de Frédéric Specht" about P1:\n'
-           '    conclude retained proved P1 as Child, on 31/05/1986 supported by E1',
+           '    conclude retained proved supported by E1',
            'question Marriage "Mariage de Jean et Marie" about P2, P3',
        ),
        see=("conclude", "from", "list", "values"),
        aliases=("questions", "recherche", "problème")),
 
     _T("conclude", "conclude : conclure sur une question", "Couche conclusion",
-       "la réponse du chercheur à une question, appuyée sur des preuves",
-       signature="[@nom =] conclude [QUESTION] [STATUT] CONFIANCE PERSONNE as ROLE "
-                 "[on DATE] [at LIEU] supported by PREUVE {, PREUVE} [because \"…\"]",
-       syntax='[@nom =] conclude QUESTION [STATUT] CONFIANCE clauses…\n'
+       "la réponse du chercheur à une question, reprise de sa preuve principale",
+       signature="[@nom =] conclude [QUESTION] [STATUT] CONFIANCE [clauses…] "
+                 "supported by PREUVE {, PREUVE} [because \"…\"]",
+       syntax='[@nom =] conclude QUESTION [STATUT] CONFIANCE [clauses…] supported by PREUVE…\n'
               'dans le bloc d\'une question (sans code de question) :\n'
-              '    [@nom =] conclude [STATUT] CONFIANCE clauses…\n'
+              '    [@nom =] conclude [STATUT] CONFIANCE [clauses…] supported by PREUVE…\n'
               '\n'
-              'clauses :  PERSONNE as ROLE   on DATE   until DATE   at LIEU\n'
+              'clauses facultatives, reprises de la preuve principale si absentes :\n'
+              '           PERSONNE as ROLE   on DATE   until DATE   at LIEU\n'
               '           given/family/nickname/occupation "…"   attribute TYPE "…"\n'
-              '           note "…"   supported by PREUVE {, PREUVE}   (obligatoire)\n'
-              '           refuted by PREUVE {, PREUVE}   because "justification"',
+              'autres :   note "…"   refuted by PREUVE {, PREUVE}   because "justification"',
        text="Une conclusion répond à une question : elle reprend un fait sous forme "
             "structurée (personnes et rôles, date, lieu normalisé, attributs). "
             "supported by est obligatoire, la première preuve listée est la preuve "
             "principale ; refuted by liste les preuves contraires. La confiance est "
             "obligatoire, le statut vaut proposed s'il est omis, et une question n'a "
-            "qu'une conclusion retenue. Ici at désigne un lieu normalisé (code L…), "
-            "pas un texte.",
+            "qu'une conclusion retenue. "
+            "Ce que la conclusion n'écrit pas est repris de la preuve principale : "
+            "chaque mention devient la personne de son identification retenue, avec "
+            "son rôle ; la date ; le lieu normalisé dont le nom est celui du lieu écrit "
+            "dans la preuve ; les attributs (prénom, nom…). Une clause écrite remplace "
+            "toute sa catégorie : avec on, la date n'est pas reprise, mais les personnes "
+            "et le lieu le sont. Si la preuve a un autre type de fait que la question "
+            "(une naissance conclue d'un baptême), seules les personnes sont reprises, "
+            "par leur parenté (baptisé devient enfant ; parrain et témoins sont laissés) : "
+            "date et lieu s'écrivent. Les valeurs sont copiées. Une mention principale "
+            "(enfant, baptisé, défunt, époux, épouse, titulaire) sans identification "
+            "retenue est une erreur ; une autre mention non identifiée, ou un lieu "
+            "écrit sans lieu normalisé de même nom, est laissé de côté et signalé. Le "
+            "message de création dit ce qui a été repris. Ici at désigne un lieu "
+            "normalisé (code L…), pas un texte.",
        examples=(
            'from Q1:\n'
-           '    conclude retained proved\n'
-           '        P1 as Child, on 31/05/1986, at L1\n'
-           '        supported by E1, E3\n'
+           '    conclude retained proved supported by E1, E3\n'
            '        because "L\'acte de naissance l\'indique ; le baptême le confirme."',
-           'conclude Q2 retained proved P1 as Holder, '
-           'given "Frédéric", family "Specht" supported by E2',
+           'conclude Q2 retained proved supported by E2',
+           'question Birth "Naissance de Jean Specht" about P3:\n'
+           '    conclude retained proved on 11/03/1755, at L1 supported by E7',
            'conclude Q1 proposed possible P1 as Child, on 30/05/1986\n'
            '    supported by E6 refuted by E1 because "Source dérivée ; contredit K1."',
        ),
        see=("question", "retain", "link", "dates", "attributes", "values"),
        aliases=("conclusion", "conclusions", "conclure", "supported", "refuted",
-                "because")),
+                "because", "reprise")),
 
     # ------------------------------------------------------------- revision
     _T("retain", "retain, reject, propose : changer un statut", "Révision",
@@ -652,13 +662,10 @@ TOPICS = (
            '@fred = person from @m_naissance proved "Créée à partir de l\'acte de naissance."',
            'identify @m_bapteme as @fred retained probable "Même nom, même date de naissance."',
            'question Birth "Naissance de Frédéric Specht" about @fred:\n'
-           '    conclude retained proved\n'
-           '        @fred as Child, on 31/05/1986, at @strasbourg\n'
-           '        supported by @e_naissance, @e_naissance2\n'
+           '    conclude retained proved supported by @e_naissance, @e_naissance2\n'
            '        because "L\'acte de naissance l\'indique ; le baptême le confirme."',
            'question Name "Nom de Frédéric Specht" about @fred:\n'
-           '    conclude retained proved @fred as Holder, given "Frédéric", '
-           'family "Specht" supported by @e_nom',
+           '    conclude retained proved supported by @e_nom',
            'show @fred',
        ),
        see=("source", "evidence", "person", "conclude", "show"),

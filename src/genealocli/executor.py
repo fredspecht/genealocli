@@ -23,8 +23,9 @@ from .dsl.syntax import (
     Source, StatusChange,
     parse,
 )
+from .fr import fr
 from .results import Changed, Created, DslError
-from .roles import FACT_TYPE_ROLES
+from .roles import FACT_TYPE_ROLES, OWN_ROLES
 
 ATTRIBUTE_LABELS = {
     "given": "Given name",
@@ -32,6 +33,9 @@ ATTRIBUTE_LABELS = {
     "nickname": "Nickname",
     "occupation": "Occupation",
 }
+# French words of the attribute types, in the creation message of a conclusion.
+ATTRIBUTE_FR = {"Given name": "prénom", "Family name": "nom", "Nickname": "surnom",
+                "Occupation": "profession"}
 
 
 # Fields of the statement nodes that hold a reference to an existing object
@@ -567,6 +571,12 @@ class Executor:
         fact = self._one("SELECT id_fact_type FROM question WHERE code = ?", (qid,))[0]
         participants = [(self._ref(r.code, "person", n.line),
                          self._role_id(fact, r.role, n.line)) for r in n.participations]
+        # What is not written is taken from the main evidence (rule 5 bis).
+        inherit = self._inherit(supports[0], fact, n, participants, place)
+        if inherit["participants"] is not None:
+            participants = inherit["participants"]
+        if inherit["place"] is not None:
+            place = inherit["place"]
         code, gen = self._new_code("conclusion", n.code, n.line)
         with self._tx(n.line):
             kid = code
@@ -586,7 +596,111 @@ class Executor:
             self._insert_attributes("conclusion", kid, n.attributes, n.line)
             self._insert_date(n.start, "start", n.line, conclusion=kid)
             self._insert_date(n.end, "end", n.line, conclusion=kid)
-        return Created("conclusion", code, n.line, gen)
+            if inherit["dates"]:
+                self.conn.execute(
+                    "INSERT INTO genealogical_date (id_calendar, id_conclusion, bound, year,"
+                    " month, day, qualifier, julian_day_min, julian_day_max)"
+                    " SELECT id_calendar, ?, bound, year, month, day, qualifier,"
+                    " julian_day_min, julian_day_max FROM genealogical_date"
+                    " WHERE id_evidence = ?", (kid, supports[0]))
+            if inherit["attributes"]:
+                self.conn.execute(
+                    "INSERT INTO conclusion_attribute (id_conclusion, rank, id_attribute_type,"
+                    " value) SELECT ?, rank, id_attribute_type, value FROM evidence_attribute"
+                    " WHERE id_evidence = ?", (kid, supports[0]))
+        return Created("conclusion", code, n.line, gen,
+                       inherited=(f"repris de {supports[0]} : " + " ; ".join(inherit["taken"])
+                                  if inherit["taken"] else None),
+                       skipped=inherit["skipped"] or None)
+
+    def _inherit(self, evidence: str, fact: int, n: Conclude, written_participants,
+                 written_place) -> dict:
+        """What a conclusion takes from its main evidence. Each category
+        (participants, date, place, attributes) is taken whole, unless the
+        statement writes at least one clause of it. Same fact type: everything;
+        other fact type: the participants only, through the kinship of their
+        roles. Values are copied (the conclusion does not follow later changes).
+        `taken` and `skipped` are the French lines shown in the creation message."""
+        ev_fact, place_text = self._one(
+            "SELECT id_fact_type, place_text FROM evidence WHERE code = ?", (evidence,))
+        same = ev_fact == fact
+        out = {"participants": None, "place": None, "dates": False, "attributes": False,
+               "taken": [], "skipped": []}
+        if not written_participants:
+            out["participants"] = self._inherit_participants(evidence, fact, same, n.line, out)
+        if not same:
+            return out
+        if n.start is None and n.end is None:
+            dates = queries._dates(self.conn, "id_evidence", evidence, "fr")
+            if dates:
+                out["dates"] = True
+                text = dates["start"]["text"] if "start" in dates else ""
+                if "end" in dates:
+                    text += f"{' ' if text else ''}jusqu'à {dates['end']['text']}"
+                out["taken"].append(text)
+        if written_place is None and place_text:
+            rows = self.conn.execute(
+                "SELECT code, label FROM place WHERE label = ? COLLATE NOCASE ORDER BY code",
+                (place_text.strip(),)).fetchall()
+            if len(rows) == 1:
+                out["place"] = rows[0][0]
+                out["taken"].append(f"{rows[0][1]} ({rows[0][0]})")
+            else:
+                why = "aucun lieu de ce nom" if not rows else \
+                    "plusieurs lieux de ce nom : " + ", ".join(r[0] for r in rows)
+                out["skipped"].append(f"lieu « {place_text} » non repris ({why}) : "
+                                      "ajoutez at LIEU")
+        if not n.attributes:
+            attrs = queries._attributes(self.conn, "evidence", evidence)
+            if attrs:
+                out["attributes"] = True
+                out["taken"].append(", ".join(f"{ATTRIBUTE_FR.get(a['type'], a['type'])} « {a['value']} »"
+                                              for a in attrs))
+        return out
+
+    def _inherit_participants(self, evidence: str, fact: int, same: bool, line: int,
+                              out: dict) -> list:
+        rows = self.conn.execute(
+            "SELECT i.id_mention, r.id_role, r.label, r.kinship FROM involvement i"
+            " JOIN role r USING (id_role) WHERE i.id_evidence = ?"
+            " ORDER BY i.rowid", (evidence,)).fetchall()
+        allowed = {r[0]: (r[1], r[2]) for r in self.conn.execute(
+            "SELECT r.id_role, r.label, r.kinship FROM fact_type_role f JOIN role r USING (id_role)"
+            " WHERE f.id_fact_type = ? ORDER BY r.id_role", (fact,))}
+        participants, shown = [], []
+        for mention, role_id, label, kinship in rows:
+            if same:
+                target = role_id
+            elif role_id in allowed and (kinship or label in OWN_ROLES):
+                target = role_id
+            else:
+                target = next((i for i, (_, k) in allowed.items() if kinship and k == kinship),
+                              None)
+            if target is None:
+                fact_label = self._one("SELECT label FROM fact_type WHERE id_fact_type = ?",
+                                       (fact,))[0]
+                out["skipped"].append(f"{mention} ({fr(label).lower()}) non repris : "
+                                      f"pas de rôle équivalent pour {fr(fact_label)}")
+                continue
+            target_label = allowed[target][0] if target in allowed else label
+            person = self._retained_identification(mention)
+            if person is None:
+                if target_label in OWN_ROLES:
+                    self._error(f"mention {mention} ({label}) of evidence {evidence} has no "
+                                f"retained identification: first write 'identify {mention} as "
+                                f"PERSON retained ...', or write the participants "
+                                f"('PERSON as {target_label}')", line)
+                out["skipped"].append(f"{mention} ({fr(label).lower()}) non repris : "
+                                      f"aucune identification retenue (identify {mention} as …)")
+                continue
+            pid = person[0]
+            participants.append((pid, target))
+            who = queries._person_name(self.conn, pid) or queries.mention_name_of(self.conn, pid)
+            role_fr = fr(target_label).lower()
+            shown.append(f"{who} ({pid}, {role_fr})" if who else f"{pid} ({role_fr})")
+        if shown:
+            out["taken"].insert(0, ", ".join(shown))
+        return participants
 
     # ------------------------------------------------------------------ revision
 

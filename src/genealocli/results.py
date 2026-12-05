@@ -22,9 +22,16 @@ class Created:
     # A person created without `with questions`: the web console offers to
     # choose its questions.
     offer_questions: bool = False
+    # A conclusion: what it took from its main evidence, and what it could
+    # not take (French lines, rule 5 bis).
+    inherited: Optional[str] = None
+    skipped: Optional[list] = None
 
     def to_data(self) -> dict:
         data = {"result": "created", **asdict(self)}
+        for key in ("inherited", "skipped"):
+            if data[key] is None:
+                del data[key]
         if data["label"] is None:
             del data["label"]
         if not data["offer_questions"]:

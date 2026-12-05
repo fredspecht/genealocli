@@ -29,18 +29,18 @@ identify @d_anne as @anne retained probable
 identify @d_marie as @marie retained probable
 identify @d_jean as @jean retained probable
 question Name "Nom de Pierre Specht" about @pierre:
-    conclude retained proved @pierre as Holder, given "Pierre", family "Specht" supported by @nd1
+    conclude retained proved supported by @nd1
 question Name "Nom de Marie Specht" about @marie:
-    conclude retained proved @marie as Holder, given "Marie", family "Specht" supported by @nb
+    conclude retained proved supported by @nb
 question Name "Nom de Joseph Specht" about @joseph:
-    conclude retained proved @joseph as Holder, given "Joseph", family "Specht" supported by @nj
+    conclude retained proved supported by @nj
 question Name "Nom de Jean Specht" about @jean:
-    conclude retained proved @jean as Holder, given "Jean", family "Specht" supported by @nj2
+    conclude retained proved supported by @nj2
 question Name "Nom de Anne Muller" about @anne:
-    conclude retained proved @anne as Holder, given "Anne", family "Muller" supported by @nd3
+    conclude retained proved supported by @nd3
 question Baptism "Baptême de Marie" about @marie:
-    conclude retained proved @marie as Baptized, @pierre as Father, @anne as Mother, on 1760-03-12, at @itt supported by @eb
+    conclude retained proved supported by @eb
 question Baptism "Baptême de Joseph" about @joseph:
-    conclude retained proved @joseph as Baptized, @pierre as Father, @anne as Mother, on 1763-07-02, at @itt supported by @ej
+    conclude retained proved supported by @ej
 question Death "Décès de Pierre Specht" about @pierre:
-    conclude retained proved @pierre as Deceased, @anne as Spouse, on 1802-01-04, at @itt supported by @ed
+    conclude retained proved supported by @ed

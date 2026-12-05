@@ -498,6 +498,12 @@ function renderResults(res) {
   for (const r of res.results) {
     if (r.result === "created") {
       created.push(r);
+      // A conclusion: what it took from its main evidence, under its line.
+      if (r.inherited || r.skipped) {
+        flush();
+        if (r.inherited) nodes.push(el("div", { class: "line-inherit" }, linkify(r.inherited)));
+        for (const s of r.skipped || []) nodes.push(el("div", { class: "line-inherit line-skipped" }, "⚠ ", linkify(s)));
+      }
       // A new person: offer to create its questions, under its creation line.
       if (r.offer) { flush(); nodes.push(renderOffer(r.offer)); }
       continue;

@@ -48,8 +48,8 @@ q1 = a.statements[6]
 check("A question opens its block", isinstance(q1.head, Question) and q1.head.about == ("@fred",))
 k1 = q1.items[0]
 check("A conclude", isinstance(k1, Conclude) and k1.question is None and k1.status == "retained"
-      and k1.place == "@strasbourg" and k1.supported_by == ("@e_birth", "@e_birth2")
-      and k1.participations == (RoleRef("@fred", "Child"),) and k1.because.startswith("The civil"))
+      and k1.place is None and k1.start is None and k1.supported_by == ("@e_birth", "@e_birth2")
+      and k1.participations == () and k1.because.startswith("The civil"))
 
 b = parse(B)
 check("B parses", len(b.statements) == 3)
