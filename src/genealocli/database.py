@@ -182,10 +182,13 @@ def _migrate_to_code_keys(conn: sqlite3.Connection, path: str) -> None:
 
 def resolve(conn: sqlite3.Connection, code: str) -> Optional[tuple]:
     """Returns (table, code) for a code, whatever its table, or None.
-    The code is the primary key of its table."""
+    The code is the primary key of its table. The lookup ignores case
+    (`c1` finds C1) and returns the code as stored."""
     for table in CODED_TABLES:
-        if conn.execute(f"SELECT 1 FROM {table} WHERE code = ?", (code,)).fetchone():
-            return table, code
+        row = conn.execute(f"SELECT code FROM {table} WHERE code = ? COLLATE NOCASE",
+                           (code,)).fetchone()
+        if row:
+            return table, row[0]
     return None
 
 

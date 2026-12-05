@@ -300,6 +300,12 @@ KEYWORDS = frozenset("""
 CONSOLE_COMMANDS = ("pin", "unpin", "unpin all")
 
 
+def normalize_code(word: str) -> str:
+    """Codes are case-insensitive: `show c1` is `show C1`. They are stored
+    and compared in upper case. Local names (`@fred`) are left as typed."""
+    return word if word.startswith("@") else word.upper()
+
+
 def console_command(text: str) -> Optional[str]:
     """`pin`, `unpin` or `unpin all` alone on a line (any case, any
     spacing), else None. Returns the command with single spaces."""
@@ -464,7 +470,7 @@ class _Cursor:
         if tok.value.lower() in KEYWORDS:
             self.p.err(f"unexpected reserved word '{tok.raw}'; expected {what}", tok)
         self.i += 1
-        return tok.value
+        return normalize_code(tok.value)
 
     def name(self, what: str = "a name") -> str:
         tok = self.peek()
@@ -656,7 +662,7 @@ class _Parser:
             if first.value.lower() in KEYWORDS:
                 self.err(f"'{first.raw}' is a reserved word and cannot be used "
                          "as a code", first)
-            code = first.value
+            code = normalize_code(first.value)
             cur.next()
             cur.next()
         tok = cur.peek()
