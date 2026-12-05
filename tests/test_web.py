@@ -167,3 +167,15 @@ def test_http_refuses_foreign_requests(server):
     with pytest.raises(urllib.error.HTTPError) as exc:
         urllib.request.urlopen(server + "/../pyproject.toml")
     assert exc.value.code == 404
+
+
+def test_show_source_without_citations(server):
+    """show S of a source without citations: the chain holds no citation and
+    the console shows a message instead of a tree reduced to the source."""
+    _post(server + "/api/run", {"text": 'source "Registre vide"'})
+    res = _post(server + "/api/run", {"text": "show S3"})["results"][0]
+    assert res["chain"] == {"source": {"code": "S3", "title": "Registre vide"}, "citations": []}
+    with urllib.request.urlopen(server + "/app.js") as r:
+        js = r.read().decode("utf-8")
+    assert "Aucune citation liée à cette source." in js
+    assert "!chain.citations.length" in js

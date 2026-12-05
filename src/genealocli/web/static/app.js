@@ -970,6 +970,8 @@ function chainEvidences(mention, evidences) {
   return items.length ? el("ul", {}, items) : null;
 }
 
+const NO_CITATION = "Aucune citation liée à cette source.";
+
 function renderChain(chain, focus, evidences) {
   // show S: the tree stops at the citations (no mentions, no counts) and its
   // section is titled "Citations".
@@ -992,6 +994,10 @@ function renderChain(chain, focus, evidences) {
     citations.append(li);
   }
   const title = onSource ? "Citations" : focus.kind === "citation" ? "Mentions & preuves" : "Enchaînement";
+  // show S of a source without citations: a message, not a tree reduced to
+  // the source line.
+  if (onSource && !chain.citations.length)
+    return [el("h4", {}, title), el("div", { class: "empty" }, NO_CITATION)];
   return [el("h4", {}, title),
     el("ul", { class: "chain-tree" },
       el("li", {}, chainNode(chain.source.code, chain.source.title), citations))];
