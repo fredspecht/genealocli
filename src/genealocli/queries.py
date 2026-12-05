@@ -246,9 +246,9 @@ def _life(conn, person_id: str) -> dict:
     return {"birth": first(("Birth", "Baptism")), "death": first(("Death", "Burial"))}
 
 
-def _day(conn, conclusion_id: Optional[str]) -> float:
+def _day(conn, conclusion_id: Optional[str], column: str = "id_conclusion") -> float:
     r = conn.execute("SELECT julian_day_min FROM genealogical_date"
-                     " WHERE id_conclusion = ? AND bound = 'start'", (conclusion_id,)).fetchone()
+                     f" WHERE {column} = ? AND bound = 'start'", (conclusion_id,)).fetchone()
     return r[0] if r and r[0] is not None else float("inf")
 
 
@@ -257,15 +257,27 @@ def _relative(conn, person_id: str) -> dict:
 
 
 def _link(entry: dict, k: dict) -> None:
-    """Adds a conclusion to a derived link; the best status is kept."""
+    """Adds a conclusion or an evidence to a derived link; the best status of
+    its conclusions is kept (None: the link rests on evidence only)."""
+    if k["from"] == "evidence":
+        if k["code"] not in entry["evidence"]:
+            entry["evidence"].append(k["code"])
+        return
     entry["conclusions"].append(k["code"])
     if _STATUS_RANK.get(k["status"], 9) < _STATUS_RANK.get(entry.get("status"), 9):
         entry["status"], entry["confidence"] = k["status"], k["confidence"]
 
 
-def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
-    """Parents, and unions (spouse, marriage, children) of a person."""
-    concl = {}
+def _new_link(extra: dict) -> dict:
+    return {**extra, "conclusions": [], "evidence": [], "status": None}
+
+
+def _family_facts(conn, person_id: str) -> list:
+    """The facts that can give family links to a person: the conclusions that
+    are not rejected where the person takes part, then the evidences where a
+    mention is identified with the person (identification not rejected), the
+    mentions standing for the persons they are identified with."""
+    facts = {}
     for r in conn.execute(
             "SELECT k.code, k.status, k.confidence, ft.label AS fact_type,"
             " pa.id_person, ro.label AS role, ro.kinship, pl.label AS place"
@@ -277,12 +289,37 @@ def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
             " AND k.code IN (SELECT id_conclusion FROM participation WHERE id_person = ?)"
             " ORDER BY pa.id_person COLLATE code_order",
             (person_id,)):
-        k = concl.setdefault(r["code"], {"code": r["code"], "status": r["status"],
-                                         "confidence": r["confidence"], "type": r["fact_type"],
-                                         "place": r["place"], "kin": {}, "role": {}})
+        k = facts.setdefault(r["code"], {"from": "conclusion", "code": r["code"],
+                                         "status": r["status"], "confidence": r["confidence"],
+                                         "type": r["fact_type"], "place": r["place"],
+                                         "kin": {}, "role": {}})
         k["kin"].setdefault(r["kinship"], []).append(r["id_person"])
         k["role"][(r["kinship"], r["id_person"])] = r["role"]
+    concluded = sorted(facts.values(), key=lambda x: (_STATUS_RANK.get(x["status"], 9),
+                                                      _code_key(x["code"])))
+    evidences = {}
+    for r in conn.execute(
+            "SELECT e.code, ft.label AS fact_type, e.place_text, ro.label AS role, ro.kinship,"
+            " i.id_person FROM evidence e JOIN fact_type ft USING (id_fact_type)"
+            " JOIN involvement inv ON inv.id_evidence = e.code JOIN role ro USING (id_role)"
+            " JOIN identification i ON i.id_mention = inv.id_mention AND i.status <> 'rejected'"
+            " WHERE ro.kinship IS NOT NULL AND e.code IN ("
+            "   SELECT inv2.id_evidence FROM involvement inv2 JOIN identification i2"
+            "   ON i2.id_mention = inv2.id_mention"
+            "   WHERE i2.id_person = ? AND i2.status <> 'rejected')"
+            " ORDER BY i.id_person COLLATE code_order", (person_id,)):
+        k = evidences.setdefault(r["code"], {"from": "evidence", "code": r["code"], "status": None,
+                                             "confidence": None, "type": r["fact_type"],
+                                             "place": r["place_text"], "kin": {}, "role": {}})
+        if r["id_person"] not in k["kin"].setdefault(r["kinship"], []):
+            k["kin"][r["kinship"]].append(r["id_person"])
+        k["role"][(r["kinship"], r["id_person"])] = r["role"]
+    return concluded + sorted(evidences.values(), key=lambda x: _code_key(x["code"]))
 
+
+def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
+    """Parents, and unions (spouse, marriage, children) of a person. Each
+    link lists the conclusions and the evidences that give it."""
     parents, unions = {}, {}
 
     def union(spouse):
@@ -291,14 +328,18 @@ def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
                               "marriage": None, "children": {}}
         return unions[spouse]
 
-    for k in sorted(concl.values(), key=lambda x: (_STATUS_RANK.get(x["status"], 9), x["code"])):
+    for k in _family_facts(conn, person_id):
         kin = k["kin"]
         for parent_kin, (child_kin, side) in PARENT_KINSHIPS.items():
             for child in kin.get(child_kin, []):
                 for p in kin.get(parent_kin, []):
+                    if p == child:
+                        continue
                     if child == person_id:
-                        entry = parents.setdefault((side, p), {**_relative(conn, p), "role": side,
-                                                               "conclusions": [], "status": None})
+                        entry = parents.get((side, p))
+                        if entry is None:
+                            entry = parents[(side, p)] = _new_link({**_relative(conn, p),
+                                                                    "role": side})
                         _link(entry, k)
                     elif p == person_id:
                         others = [o for pk, (ck, _) in PARENT_KINSHIPS.items() if ck == child_kin
@@ -306,8 +347,7 @@ def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
                         u = union(others[0] if others else None)
                         entry = u["children"].get(child)
                         if entry is None:
-                            entry = u["children"][child] = {**_relative(conn, child),
-                                                            "conclusions": [], "status": None}
+                            entry = u["children"][child] = _new_link(_relative(conn, child))
                         _link(entry, k)
         for a, b in SPOUSE_KINSHIPS:
             for mine, theirs in ((a, b), (b, a)):
@@ -317,11 +357,16 @@ def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
                     if p == person_id:
                         continue
                     u = union(p)
-                    u["spouse"]["role"] = k["role"][(theirs, p)]
-                    if k["type"] == "Marriage" and u["marriage"] is None:
-                        u["marriage"] = {"code": k["code"], "status": k["status"],
-                                         "confidence": k["confidence"], "place": k["place"],
-                                         "date": (_dates(conn, "id_conclusion", k["code"], "fr")
+                    u["spouse"].setdefault("role", k["role"][(theirs, p)])
+                    m = u["marriage"]
+                    if k["type"] != "Marriage" or (m and m["from"] == "conclusion"):
+                        continue
+                    if m is None or k["from"] == "conclusion":
+                        column = "id_conclusion" if k["from"] == "conclusion" else "id_evidence"
+                        u["marriage"] = {"code": k["code"], "from": k["from"],
+                                         "status": k["status"], "confidence": k["confidence"],
+                                         "place": k["place"],
+                                         "date": (_dates(conn, column, k["code"], "fr")
                                                   .get("start", {}).get("text"))}
 
     def born(c):
@@ -331,7 +376,8 @@ def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
     for u in unions.values():
         children = sorted(u["children"].values(), key=lambda c: (born(c), _code_key(c["code"])))
         first = min([born(c) for c in children], default=float("inf"))
-        when = _day(conn, u["marriage"]["code"]) if u["marriage"] else first
+        m = u["marriage"]
+        when = _day(conn, m["code"], "id_" + m["from"]) if m else first
         out_unions.append(({**u, "children": children}, (u["spouse"] is None, when)))
     out_unions.sort(key=lambda x: x[1])
     order = {r: i for i, r in enumerate(PARENT_SIDES)}

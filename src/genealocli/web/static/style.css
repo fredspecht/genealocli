@@ -264,6 +264,7 @@ a.ext-button .ext-arrow { font-size: 13px; }
 }
 .badge.status { color: var(--t-status); }
 .badge.confidence { color: var(--t-confidence); }
+.badge.evidence-only { color: var(--dim); font-style: italic; }
 .facts { color: var(--fg); }
 
 .evidence { margin: .2rem 0 0 2ch; font-size: 14.5px; }

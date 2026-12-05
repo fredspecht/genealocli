@@ -849,9 +849,20 @@ function famLife(p) {
   return parts.length ? el("span", { class: "row fam-life" }, parts) : null;
 }
 
-const famCodes = (codes) => codes && codes.length ? el("span", { class: "fam-k" }, codes.join(", ")) : null;
-const famBadges = (x) => x && x.status && x.status !== "retained" ? badges(x.status, x.confidence) : null;
-const famOff = (x) => (x && x.status && x.status !== "retained" ? " off" : "");
+/** A link rests on conclusions (codes K, greyed when only proposed) or, with
+ *  no conclusion, on evidence only (codes E, greyed, "preuve seule"). */
+const famOnlyEvidence = (x) => x && !x.status && ((x.evidence && x.evidence.length) || x.from === "evidence");
+const famCodes = (x) => {
+  // a marriage is one conclusion or evidence; a relative lists those of the link
+  const codes = !x ? [] : !x.conclusions ? [x.code]
+    : (x.conclusions.length ? x.conclusions : x.evidence);
+  return codes.length ? el("span", { class: "fam-k" }, codes.join(", ")) : null;
+};
+const famBadges = (x) => famOnlyEvidence(x)
+  ? el("span", { class: "badge evidence-only", title: "lien lu dans une preuve, sans conclusion" }, "preuve seule")
+  : x && x.status && x.status !== "retained" ? badges(x.status, x.confidence) : null;
+const famOff = (x) => (famOnlyEvidence(x) ? " off evidence-only"
+  : x && x.status && x.status !== "retained" ? " off" : "");
 
 function renderFamily(d) {
   const f = d.family || { parents: [], unions: [] };
@@ -870,11 +881,11 @@ function renderFamily(d) {
         !m ? el("span", { class: "dim" }, "sans mariage connu") : null,
         s ? [codeLink(s.code), el("span", {}, s.name || "(aucun nom conclu)"), famLife(s)]
           : el("span", { class: "dim" }, "autre parent inconnu"),
-        famBadges(m), m ? famCodes([m.code]) : null));
+        famBadges(m), famCodes(m)));
       if (u.children.length) {
         li.append(el("ul", {}, u.children.map((c) => el("li", {},
           el("div", { class: "tn" + famOff(c) }, codeLink(c.code), el("span", {}, c.name || "(aucun nom conclu)"),
-            famLife(c), famBadges(c), famCodes(c.conclusions))))));
+            famLife(c), famBadges(c), famCodes(c))))));
       }
       return li;
     })));
@@ -885,7 +896,7 @@ function renderFamily(d) {
     root = el("li", {}, el("div", { class: "tn" }, el("span", { class: "fam-role" }, "parents"),
       f.parents.flatMap((p, i) => [i ? el("span", { class: "fam-ring" }, "×") : null,
         el("span", { class: "row" + famOff(p) }, codeLink(p.code), el("span", {}, p.name || "(aucun nom conclu)"),
-          famBadges(p), famCodes(p.conclusions))])));
+          famBadges(p), famCodes(p))])));
     root.append(el("ul", {}, me));
   } else {
     root = el("li", {}, el("div", { class: "tn" }, el("span", { class: "fam-role" }, "parents"),

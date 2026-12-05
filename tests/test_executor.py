@@ -422,5 +422,25 @@ def test_rejected_conclusions_give_no_family_link(ex):
     run(ex, "reject K16")
     (d,) = run(ex, "show P1")
     second = d.family["unions"][1]
-    assert second["marriage"] is None
-    assert [c["code"] for c in second["children"]] == ["P9", "P10"]
+    # the conclusion is rejected, the evidence still states the marriage
+    assert second["marriage"]["from"] == "evidence" and second["marriage"]["status"] is None
+    assert [c["code"] for c in second["children"]] == ["P9", "P10", "P11"]
+
+
+def test_family_links_read_in_evidence_without_conclusion(ex):
+    run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
+    (therese,) = run(ex, "show P11")
+    assert [(p["role"], p["code"], p["conclusions"], p["evidence"], p["status"])
+            for p in therese.family["parents"]] == [
+        ("Father", "P1", [], ["E20"], None), ("Mother", "P8", [], ["E20"], None)]
+    (jean,) = run(ex, "show P1")
+    last = jean.family["unions"][1]["children"][-1]
+    assert (last["code"], last["conclusions"], last["evidence"]) == ("P11", [], ["E20"])
+    # a link also concluded lists its evidence, its status comes from the conclusions
+    first = jean.family["unions"][0]["children"][0]
+    assert first["conclusions"] == ["K9"] and first["evidence"] == ["E7"]
+    assert first["status"] == "retained"
+    # a rejected identification gives no link
+    run(ex, "identify M25 as P1 rejected possible")
+    (therese,) = run(ex, "show P11")
+    assert [p["code"] for p in therese.family["parents"]] == ["P8"]
