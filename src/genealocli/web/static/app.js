@@ -832,7 +832,7 @@ function renderPerson(d) {
   card.append(el("h4", {}, "Mentions"));
   card.append(d.identifications.length ? el("ul", {}, d.identifications.map((i) => el("li", {},
     el("div", { class: "row" }, codeLink(i.mention),
-      el("span", {}, codeLink(i.citation, i.locator || i.citation), ", ", codeLink(i.source, i.title)),
+      el("span", {}, codeLink(i.citation, i.locator || i.citation)),
       badges(i.status, i.confidence)),
     i.justification ? el("div", { class: "because" }, i.justification) : null)))
     : el("div", { class: "empty" }, NONE));
