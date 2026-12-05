@@ -546,15 +546,19 @@ TOPICS = (
             "Tab ne propose que les rôles du fait en cours. Les rôles de parenté "
             "construisent la section Famille de la fiche d'une personne : Father "
             "et Mother sont les parents de l'enfant (Child), du baptisé (Baptized) "
-            "ou du défunt (Deceased) ; HusbandFather, HusbandMother, WifeFather et "
-            "WifeMother sont les parents des époux ; Husband et Wife d'un mariage, "
-            "Deceased et Spouse d'un décès ou d'une inhumation forment un couple. "
+            "ou du défunt (Deceased) ; dans un décès ou une inhumation, Child est un "
+            "enfant du défunt, qui devient son parent ; HusbandFather, HusbandMother, "
+            "WifeFather et WifeMother sont les parents des époux ; Husband et Wife "
+            "d'un mariage, Deceased et Spouse d'un décès ou d'une inhumation forment "
+            "un couple. "
             "Witness, Godfather, Godmother, Declarant, Officiant et Holder ne "
             "créent aucun lien familial.",
        examples=('from C1:\n    evidence Baptism primary direct M1 as Baptized, '
                  'M2 as Father, M3 as Mother, M4 as Godfather',
                  'from C1:\n    evidence Marriage primary direct M1 as Husband, '
-                 'M2 as Wife, M3 as HusbandFather, M4 as WifeMother'),
+                 'M2 as Wife, M3 as HusbandFather, M4 as WifeMother',
+                 'from C1:\n    evidence Death primary direct M1 as Deceased, '
+                 'M2 as Spouse, M3 as Child'),
        see=("evidence", "conclude", "values"),
        aliases=("rôle", "rôles", "role", "roles", "parenté", "famille", "Child", "Baptized",
                 "Father", "Mother", "Husband", "Wife", "Deceased", "Spouse", "Witness",

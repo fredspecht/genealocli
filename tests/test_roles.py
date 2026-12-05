@@ -9,7 +9,7 @@ from genealocli.assist import complete
 from genealocli.database import connect
 from genealocli.dsl.syntax import RoleRef, parse
 from genealocli.executor import DslError, Executor
-from genealocli.roles import FACT_TYPE_ROLES, ROLES
+from genealocli.roles import FACT_TYPE_ROLES, ROLES, kinship
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -33,10 +33,12 @@ def ex():
 
 def test_reference_tables_follow_the_list(ex):
     conn = ex.conn
-    assert dict(conn.execute("SELECT label, kinship FROM role")) == ROLES
-    pairs = set(tuple(r) for r in conn.execute("SELECT ft.label, ro.label FROM fact_type_role"
+    assert {r[0] for r in conn.execute("SELECT label FROM role")} == set(ROLES)
+    rows = set(tuple(r) for r in conn.execute("SELECT ft.label, ro.label, x.kinship"
+                             " FROM fact_type_role x"
                              " JOIN fact_type ft USING (id_fact_type) JOIN role ro USING (id_role)"))
-    assert pairs == {(t, r) for t, rs in FACT_TYPE_ROLES.items() for r in rs}
+    assert rows == {(t, r, kinship(t, r)) for t, rs in FACT_TYPE_ROLES.items() for r in rs}
+    assert ("Birth", "Child", "principal") in rows and ("Death", "Child", "child") in rows
 
 
 def test_role_not_allowed_for_the_fact_type_of_an_evidence(ex):
@@ -75,18 +77,41 @@ def test_version_3_base_is_upgraded(tmp_path):
     raw = sqlite3.connect(path)       # back to version 3
     raw.execute("UPDATE role SET label = 'Baptized person' WHERE label = 'Baptized'")
     raw.execute("DROP TABLE fact_type_role")
-    raw.execute("ALTER TABLE role DROP COLUMN kinship")
     raw.execute("DELETE FROM role WHERE label IN ('Spouse', 'Declarant', 'Officiant',"
                 " 'HusbandFather', 'HusbandMother', 'WifeFather', 'WifeMother')")
     raw.execute("PRAGMA user_version = 3")
     raw.commit()
     raw.close()
     conn = connect(str(path))
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
-    assert [tuple(r) for r in conn.execute("SELECT ro.label, ro.kinship FROM involvement JOIN role ro USING (id_role)"
-                        )] == [("Baptized", "principal")]
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
+    assert [tuple(r) for r in conn.execute(
+        "SELECT ro.label, x.kinship FROM involvement JOIN role ro USING (id_role)"
+        " JOIN fact_type_role x USING (id_role) JOIN fact_type ft USING (id_fact_type)"
+        " WHERE ft.label = 'Baptism'")] == [("Baptized", "principal")]
     assert conn.execute("SELECT COUNT(*) FROM fact_type_role").fetchone()[0] == \
         sum(len(r) for r in FACT_TYPE_ROLES.values())
+
+
+def test_version_4_base_is_upgraded(tmp_path):
+    path = tmp_path / "base.db"
+    connect(str(path)).close()
+    raw = sqlite3.connect(path)       # back to version 4: kinship on the role
+    raw.execute("ALTER TABLE fact_type_role DROP COLUMN kinship")
+    raw.execute("ALTER TABLE role ADD COLUMN kinship TEXT")
+    raw.execute("UPDATE role SET kinship = 'principal' WHERE label = 'Child'")
+    raw.execute("DELETE FROM fact_type_role WHERE id_role = (SELECT id_role FROM role"
+                " WHERE label = 'Child') AND id_fact_type IN (SELECT id_fact_type"
+                " FROM fact_type WHERE label IN ('Death', 'Burial'))")
+    raw.execute("PRAGMA user_version = 4")
+    raw.commit()
+    raw.close()
+    conn = connect(str(path))
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
+    assert "kinship" not in [r[1] for r in conn.execute("PRAGMA table_info(role)")]
+    assert dict(conn.execute(
+        "SELECT ft.label, x.kinship FROM fact_type_role x JOIN fact_type ft USING (id_fact_type)"
+        " JOIN role ro USING (id_role) WHERE ro.label = 'Child'")) == {
+        "Birth": "principal", "Death": "child", "Burial": "child"}
 
 
 FAMILY = """\
@@ -149,8 +174,63 @@ def test_completion_offers_the_roles_of_the_fact_type(base):
     assert _texts("from C1:\n    evidence Baptism M1 as ", base) == [
         "Baptized", "Father", "Godfather", "Godmother", "Mother", "Officiant", "Witness"]
     assert _texts("from C1:\n    evidence Name M1 as ", base) == ["Holder"]
+    assert "Child" in _texts("from C1:\n    evidence Death M1 as ", base)
     # conclusion: the fact type of the question (Q3 is a Baptism)
     assert "Baptized" in _texts("from Q3:\n    conclude possible P1 as ", base)
     assert "Child" not in _texts("from Q3:\n    conclude possible P1 as ", base)
     assert _texts("conclude Q2 possible P1 as ", base) == ["Holder"]
     assert "HusbandFather" in _texts('question Marriage "m":\n    conclude possible P1 as ', base)
+
+
+DEATH_CHILDREN = """\
+@mother = person
+@father = person
+@son = person
+@daughter = person
+source "Register":
+    citation locator "f. 1":
+        mentions @mb, @mbf, @mbm
+        @eb = evidence Birth @mb as Child, @mbf as Father, @mbm as Mother
+        mentions @md, @mds, @mdc
+        @ed = evidence Death @md as Deceased, @mds as Child, @mdc as Child
+question Birth "b":
+    conclude retained proved @son as Child, @father as Father, @mother as Mother supported by @eb
+question Death "d":
+    conclude retained proved @mother as Deceased, @son as Child supported by @ed
+"""
+
+
+def test_children_named_at_a_death():
+    ex = Executor(connect(":memory:"))
+    run(ex, DEATH_CHILDREN)
+    run(ex, "identify M4 as P1 retained proved\nidentify M6 as P4 retained proved")
+    (mother,) = run(ex, "show P1")
+    union, alone = mother.family["unions"]     # the son is not listed twice
+    assert union["spouse"]["code"] == "P2"
+    (son,) = union["children"]
+    assert son["code"] == "P3" and son["conclusions"] == ["K1", "K2"]
+    assert alone["spouse"] is None
+    (daughter,) = alone["children"]
+    assert daughter["code"] == "P4" and daughter["conclusions"] == [] \
+        and daughter["evidence"] == ["E2"]
+    # the deceased is a parent of the children; the mother is one link
+    (son,) = run(ex, "show P3")
+    assert [(p["role"], p["code"]) for p in son.family["parents"]] == [
+        ("Father", "P2"), ("Mother", "P1")]
+    assert son.family["parents"][1]["conclusions"] == ["K1", "K2"]
+    (daughter,) = run(ex, "show P4")
+    assert [(p["role"], p["code"]) for p in daughter.family["parents"]] == [("Parent", "P1")]
+    # the death of the mother is not the son's own death
+    d = next(q for q in son.questions if q["fact_type"] == "Death")
+    assert d["conclusions"][0]["participants"] == [
+        {"person": "P1", "role": "Deceased", "own": True},
+        {"person": "P3", "role": "Child", "own": False}]
+    assert son.family["parents"][1]["death"] is None
+
+
+def test_child_is_allowed_at_a_death_and_a_burial_only(ex):
+    run(ex, "from C1:\n    evidence Death M1 as Deceased, M2 as Child")
+    run(ex, "from C1:\n    evidence Burial M1 as Deceased, M2 as Child")
+    with pytest.raises(DslError) as err:
+        run(ex, "from C1:\n    evidence Marriage M1 as Child")
+    assert "role Child is not allowed for Marriage" in str(err.value)

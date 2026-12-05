@@ -119,3 +119,13 @@ identify @m10_jean as @jean retained probable "Même nom, même paroisse."
 identify @m10_cath as @cath retained probable "Même nom, même paroisse."
 question Name "Nom de Thérèse Specht" about @therese:
     conclude retained proved @therese as Holder, given "Thérèse", family "Specht" supported by @n10_therese
+from @src:
+    citation locator "f° 112 r°, acte n° 4" text "Décès de Jean Specht, déclaré par ses fils Michel et Georges":
+        mentions @m11_jean, @m11_cath, @m11_michel2, @m11_georges
+        @e11 = evidence Death primary direct @m11_jean as Deceased, @m11_cath as Spouse, @m11_michel2 as Child, @m11_georges as Child, on 1812-01-23, at "Ittenheim"
+identify @m11_jean as @jean retained probable "Même nom, même paroisse, âge concordant."
+identify @m11_cath as @cath retained probable "Même nom, même paroisse."
+identify @m11_michel2 as @michel2 retained probable "Fils déclarant, même nom."
+identify @m11_georges as @georges retained probable "Fils déclarant, même nom."
+question Death "Décès de Jean Specht" about @jean:
+    conclude retained proved @jean as Deceased, @cath as Spouse, @michel2 as Child, @georges as Child, on 1812-01-23, at @itt supported by @e11

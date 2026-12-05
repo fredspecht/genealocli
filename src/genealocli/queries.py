@@ -11,7 +11,7 @@ from typing import Optional
 from .dates import format_stored
 from .fr import fr
 from .results import CitationSheet, Dossier, EvidenceSheet, MentionSheet, SourceSheet, Table
-from .roles import OWN_ROLES, PARENT_KINSHIPS, SPOUSE_KINSHIPS
+from .roles import PARENT_KINSHIPS, SPOUSE_KINSHIPS, is_own
 
 
 # Questions linked to a person (shared by `list questions of P` and `show P`):
@@ -185,9 +185,11 @@ def _conclusions_for(conn, question_id: str) -> list:
             "SELECT cl.link_type, k2.code, cl.reason FROM conclusion_link cl"
             " JOIN conclusion k2 ON k2.code = cl.id_conclusion_to"
             " WHERE cl.id_conclusion_from = ?", (kid,))]
-        participants = [{"person": p[0], "role": p[1], "own": p[1] in OWN_ROLES} for p in conn.execute(
-            "SELECT pa.id_person, ro.label FROM participation pa"
-            " JOIN role ro USING (id_role) WHERE pa.id_conclusion = ?"
+        participants = [{"person": p[0], "role": p[1], "own": is_own(p[2], p[1])} for p in conn.execute(
+            "SELECT pa.id_person, ro.label, ft.label FROM participation pa"
+            " JOIN role ro USING (id_role) JOIN conclusion k ON k.code = pa.id_conclusion"
+            " JOIN question q ON q.code = k.id_question JOIN fact_type ft USING (id_fact_type)"
+            " WHERE pa.id_conclusion = ?"
             " ORDER BY pa.id_person COLLATE code_order",
             (kid,))]
         out.append({
@@ -219,11 +221,12 @@ def _person_name(conn, person_id: str) -> Optional[str]:
 # Family of a person, derived from the conclusions that are not rejected,
 # through the kinship of the roles (roles.py): a parent role (Father, Mother,
 # HusbandFather...) gives a parent of the person of its child role (principal,
-# husband, wife), in any fact type; Husband and Wife of a marriage, Deceased
+# husband, wife), in any fact type; the deceased of a death or a burial is a
+# parent of the children (Child) named in it; Husband and Wife of a marriage, Deceased
 # and Spouse of a death or a burial make a couple. The children are grouped by
 # their other parent: one union per spouse.
 _STATUS_RANK = {"retained": 0, "proposed": 1}
-PARENT_SIDES = ("Father", "Mother")
+PARENT_SIDES = ("Father", "Mother", "Parent")
 
 
 def _life(conn, person_id: str) -> dict:
@@ -234,9 +237,11 @@ def _life(conn, person_id: str) -> dict:
             r = conn.execute(
                 "SELECT k.code FROM conclusion k JOIN question q ON q.code = k.id_question"
                 " JOIN fact_type ft USING (id_fact_type)"
-                " JOIN participation pa ON pa.id_conclusion = k.code JOIN role ro USING (id_role)"
+                " JOIN participation pa ON pa.id_conclusion = k.code"
+                " JOIN fact_type_role x ON x.id_fact_type = ft.id_fact_type"
+                " AND x.id_role = pa.id_role"
                 " WHERE ft.label = ? AND k.status = 'retained' AND pa.id_person = ?"
-                " AND ro.kinship = 'principal'"
+                " AND x.kinship = 'principal'"
                 " ORDER BY k.code COLLATE code_order LIMIT 1", (t, person_id)).fetchone()
             if r:
                 d = _dates(conn, "id_conclusion", r[0], "fr").get("start")
@@ -268,6 +273,18 @@ def _link(entry: dict, k: dict) -> None:
         entry["status"], entry["confidence"] = k["status"], k["confidence"]
 
 
+def _merge(entry: dict, other: dict) -> None:
+    """Adds the conclusions and evidences of a link to another one."""
+    for code in other["conclusions"]:
+        if code not in entry["conclusions"]:
+            entry["conclusions"].append(code)
+    for code in other["evidence"]:
+        if code not in entry["evidence"]:
+            entry["evidence"].append(code)
+    if _STATUS_RANK.get(other["status"], 9) < _STATUS_RANK.get(entry["status"], 9):
+        entry["status"], entry["confidence"] = other["status"], other["confidence"]
+
+
 def _new_link(extra: dict) -> dict:
     return {**extra, "conclusions": [], "evidence": [], "status": None}
 
@@ -280,12 +297,13 @@ def _family_facts(conn, person_id: str) -> list:
     facts = {}
     for r in conn.execute(
             "SELECT k.code, k.status, k.confidence, ft.label AS fact_type,"
-            " pa.id_person, ro.label AS role, ro.kinship, pl.label AS place"
+            " pa.id_person, ro.label AS role, x.kinship, pl.label AS place"
             " FROM conclusion k JOIN question q ON q.code = k.id_question"
             " JOIN fact_type ft USING (id_fact_type)"
             " JOIN participation pa ON pa.id_conclusion = k.code JOIN role ro USING (id_role)"
+            " JOIN fact_type_role x ON x.id_fact_type = ft.id_fact_type AND x.id_role = ro.id_role"
             " LEFT JOIN place pl ON pl.code = k.id_place"
-            " WHERE k.status <> 'rejected' AND ro.kinship IS NOT NULL"
+            " WHERE k.status <> 'rejected' AND x.kinship IS NOT NULL"
             " AND k.code IN (SELECT id_conclusion FROM participation WHERE id_person = ?)"
             " ORDER BY pa.id_person COLLATE code_order",
             (person_id,)):
@@ -299,11 +317,12 @@ def _family_facts(conn, person_id: str) -> list:
                                                       _code_key(x["code"])))
     evidences = {}
     for r in conn.execute(
-            "SELECT e.code, ft.label AS fact_type, e.place_text, ro.label AS role, ro.kinship,"
+            "SELECT e.code, ft.label AS fact_type, e.place_text, ro.label AS role, x.kinship,"
             " i.id_person FROM evidence e JOIN fact_type ft USING (id_fact_type)"
             " JOIN involvement inv ON inv.id_evidence = e.code JOIN role ro USING (id_role)"
+            " JOIN fact_type_role x ON x.id_fact_type = ft.id_fact_type AND x.id_role = ro.id_role"
             " JOIN identification i ON i.id_mention = inv.id_mention AND i.status <> 'rejected'"
-            " WHERE ro.kinship IS NOT NULL AND e.code IN ("
+            " WHERE x.kinship IS NOT NULL AND e.code IN ("
             "   SELECT inv2.id_evidence FROM involvement inv2 JOIN identification i2"
             "   ON i2.id_mention = inv2.id_mention"
             "   WHERE i2.id_person = ? AND i2.status <> 'rejected')"
@@ -368,6 +387,21 @@ def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
                                          "place": k["place"],
                                          "date": (_dates(conn, column, k["code"], "fr")
                                                   .get("start", {}).get("text"))}
+
+    # A parent known only as the deceased of a death ("Parent") who is also
+    # the father or the mother: one link. A child of a death (union without
+    # a known spouse) who is also a child of a union: listed under it.
+    for (side, p) in [x for x in parents if x[0] == "Parent"]:
+        same = next((x for x in parents if x[1] == p and x[0] != "Parent"), None)
+        if same:
+            _merge(parents[same], parents.pop((side, p)))
+    if None in unions:
+        alone = unions[None]["children"]
+        for spouse, u in unions.items():
+            for c in [c for c in alone if spouse is not None and c in u["children"]]:
+                _merge(u["children"][c], alone.pop(c))
+        if not alone and unions[None]["marriage"] is None:
+            del unions[None]
 
     def born(c):
         return _day(conn, c["birth"]["conclusion"]) if c.get("birth") else float("inf")

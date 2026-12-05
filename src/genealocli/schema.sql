@@ -25,7 +25,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -49,19 +49,20 @@ CREATE TABLE calendar (
 );
 
 -- Roles: closed list, written by roles.py at each opening of the base.
--- kinship: meaning of the role for the family (NULL: no family link).
 CREATE TABLE role (
     id_role INTEGER PRIMARY KEY,
-    label   TEXT NOT NULL UNIQUE,
-    kinship TEXT CHECK (kinship IN ('principal', 'father', 'mother', 'husband', 'wife',
-                                    'husband_father', 'husband_mother', 'wife_father',
-                                    'wife_mother', 'spouse'))
+    label   TEXT NOT NULL UNIQUE
 );
 
 -- Roles allowed for each fact type (in evidences and conclusions).
+-- kinship: meaning of the role in this fact type for the family (NULL: no
+-- family link); Child is the principal at a birth, a child at a death.
 CREATE TABLE fact_type_role (
     id_fact_type INTEGER NOT NULL REFERENCES fact_type (id_fact_type),
     id_role      INTEGER NOT NULL REFERENCES role (id_role),
+    kinship      TEXT CHECK (kinship IN ('principal', 'child', 'father', 'mother', 'husband',
+                                         'wife', 'husband_father', 'husband_mother',
+                                         'wife_father', 'wife_mother', 'spouse')),
     PRIMARY KEY (id_fact_type, id_role)
 );
 
@@ -368,7 +369,7 @@ INSERT INTO fact_type (label) VALUES
 UPDATE fact_type SET default_question = 1 WHERE label IN ('Name', 'Birth', 'Death');
 
 -- The first roles, in their historical order; roles.sync (roles.py) adds
--- the others, their kinship and the table fact_type_role.
+-- the others and the table fact_type_role (with the kinships).
 INSERT INTO role (label) VALUES
     ('Child'), ('Father'), ('Mother'), ('Husband'), ('Wife'), ('Deceased'),
     ('Witness'), ('Godfather'), ('Godmother'), ('Holder'), ('Baptized');
