@@ -571,16 +571,17 @@ class Executor:
                 return queries.list_evidences(self.conn, None, None, None, n.line)
             tables = ("citation", "source", "person")
             of_id = self._ref(n.of, tables, n.line)
-            return queries.list_evidences(self.conn, resolve(self.conn, n.of)[0],
-                                          of_id, n.of, n.line)
+            return queries.list_evidences(self.conn, resolve(self.conn, of_id)[0],
+                                          of_id, of_id, n.line)
         table = "person" if n.what == "questions" else "source"
         of_id = self._ref(n.of, table, n.line) if n.of else None
-        return queries.list_query(self.conn, n.what, of_id, n.of, n.line)
+        return queries.list_query(self.conn, n.what, of_id, of_id, n.line)
 
     def _show(self, n: Show, owner):
         found = resolve(self.conn, n.code)
         if found is None:
             self._error(f"unknown code {n.code}", n.line)
+        n = dataclasses.replace(n, code=found[1])
         if found[0] == "citation":
             return queries.citation_sheet(self.conn, found[1], n.code, n.line)
         if found[0] == "source":

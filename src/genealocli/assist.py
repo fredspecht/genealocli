@@ -15,7 +15,7 @@ import sqlite3
 from typing import Optional
 
 from .database import CODED_TABLES
-from .dsl.syntax import CONSOLE_COMMANDS, KEYWORDS, DslSyntaxError, parse
+from .dsl.syntax import CONSOLE_COMMANDS, KEYWORDS, DslSyntaxError, normalize_code, parse
 from .help import KEYWORD_DOC, KIND_LABEL, STATEMENT_TOPIC, TOPIC_BY_NAME
 from .results import DslError
 
@@ -246,14 +246,14 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
             kinds = (kinds or ()) + (("mention",) if stmt == "evidence" else ("person",))
         role_kinds = set(kinds[len(base_kinds):]) if role_pos and kinds else set()
         for code, kind in codes.items():
-            if code.startswith(word) and code != word and (kinds is None or kind in kinds):
+            if _code_match(code, word) and (kinds is None or kind in kinds):
                 meta = KIND_LABEL.get(kind, kind)
                 items.append({"text": code, "kind": kind,
                               "meta": meta + (" (puis as ROLE)" if kind in role_kinds else "")})
 
     owner = _block_owner(prefix)
     if owner is not None:
-        kind = owner[2:] if owner.startswith("@:") else codes.get(owner)
+        kind = owner[2:] if owner.startswith("@:") else codes.get(normalize_code(owner))
         allowed = _BLOCK_ITEMS.get(kind)
         if allowed is not None:
             keywords = [k for k in keywords if k in allowed]
@@ -305,12 +305,20 @@ def _valid_before(prefix: str) -> bool:
     return True
 
 
+def _code_match(code: str, word: str) -> bool:
+    """A code completes the word being typed, case ignored (`p` offers P1);
+    a local name (@fred) keeps its case."""
+    if not code.startswith("@"):
+        code, word = code.upper(), word.upper()
+    return code.startswith(word) and code != word
+
+
 def _fallback(out: dict, word: str, codes: dict) -> dict:
     if not word:
         return out
     low = word.lower()
     items = [{"text": c, "kind": k, "meta": KIND_LABEL.get(k, k)}
-             for c, k in codes.items() if c.startswith(word) and c != word]
+             for c, k in codes.items() if _code_match(c, word)]
     items += [{"text": k, "kind": "keyword", "meta": KEYWORD_DOC.get(k, "")}
               for k in sorted(KEYWORDS) if k.startswith(low) and k != low]
     out["items"] = items

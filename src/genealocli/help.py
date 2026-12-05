@@ -489,7 +489,9 @@ TOPICS = (
             "(@fred = person, mentions @fred) utilisable à la place d'un code (@fred as Child, "
             "person from @fred, from @acte:). Un nom vit le temps du script ou de la "
             "session de la console ; ensuite, on utilise le code affiché, unique dans "
-            "toute la base. La forme CODE = … reste acceptée pour imposer un code.",
+            "toute la base. La forme CODE = … reste acceptée pour imposer un code. "
+            "Les codes ignorent la casse : show c1 équivaut à show C1 (ils sont "
+            "enregistrés en majuscules) ; les noms locaux @nom gardent la leur.",
        examples=('source "Registre paroissial"',
                  '@acte = source "Registre paroissial"\nfrom @acte:\n'
                  '    citation locator "folio 12"'),

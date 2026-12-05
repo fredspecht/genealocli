@@ -76,7 +76,7 @@ def test_lists_sort_p2_before_p10():
     run(ex, "\n".join(f'source "Source {i}"' for i in range(1, 12)))
     run(ex, 'zz = source "Saisie à la main"')
     (table,) = run(ex, "list sources")
-    assert [r[0] for r in table.rows] == [f"S{i}" for i in range(1, 12)] + ["zz"]
+    assert [r[0] for r in table.rows] == [f"S{i}" for i in range(1, 12)] + ["ZZ"]
     from genealocli.database import all_codes
     assert all_codes(ex.conn)[:3] == ["S1", "S2", "S3"]
 
