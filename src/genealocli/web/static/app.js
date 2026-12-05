@@ -991,7 +991,8 @@ function renderChain(chain, focus, evidences) {
     }
     citations.append(li);
   }
-  return [el("h4", {}, onSource ? "Citations" : "Enchaînement"),
+  const title = onSource ? "Citations" : focus.kind === "citation" ? "Mentions & preuves" : "Enchaînement";
+  return [el("h4", {}, title),
     el("ul", { class: "chain-tree" },
       el("li", {}, chainNode(chain.source.code, chain.source.title), citations))];
 }
