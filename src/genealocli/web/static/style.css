@@ -459,7 +459,8 @@ table.fam-others tr.off { opacity: .55; }
 .fl-node.retained { border-color: var(--ok); box-shadow: inset 3px 0 0 var(--ok); }
 .fl-node.rejected { opacity: .6; }
 .fl-node.fl-ext { border-style: dashed; }
-.fl-l1 { display: flex; gap: .45rem; align-items: baseline; flex-wrap: wrap; }
+/* inline flow, not flex: a long label wraps after the code instead of pushing it alone on a line */
+.fl-l1 > * + * { margin-left: .4rem; }
 .fl-node .fl-l1 + .fl-l1 { margin-top: .15rem; }
 .fl-l2 { color: var(--dim); font-size: 13.5px; }
 .fl-why { color: var(--dim); font-size: 13.5px; font-style: italic; margin-top: .15rem; }

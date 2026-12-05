@@ -1205,7 +1205,7 @@ function renderQuestion(q) {
     el("div", { class: "fl-l1" }, badges(k.status, k.confidence)),
     k.because ? el("div", { class: "fl-why" }, k.because) : null);
   const linkedNode = (k) => node(k.code, "fl-k fl-ext",
-    el("div", { class: "fl-l1" }, codeLink(k.code), el("span", { class: "dim" }, "question"), codeLink(k.question), fr(k.fact_type)),
+    el("div", { class: "fl-l1" }, codeLink(k.code), el("span", { class: "dim" }, "question"), codeLink(k.question), el("span", {}, fr(k.fact_type))),
     el("div", { class: "fl-l1" }, conclusionFacts(k)),
     el("div", { class: "fl-l1" }, badges(k.status, k.confidence)));
 
@@ -1228,12 +1228,12 @@ function renderQuestion(q) {
     citations.set(e.citation.code, c);
   }
   const cNode = (c) => node(c.code, "fl-c",
-    el("div", { class: "fl-l1" }, codeLink(c.code), c.locator || el("span", { class: "dim" }, "(sans référence)")),
+    el("div", { class: "fl-l1" }, codeLink(c.code), c.locator ? el("span", {}, c.locator) : el("span", { class: "dim" }, "(sans référence)")),
     el("div", { class: "fl-l2" }, codeLink(c.source.code), " ", c.source.title));
   const mNode = (c) => node(`m-${c.code}`, "fl-m", [...c.mentions].map(([code, roles]) => {
     const m = q.mentions[code] || { name: null, persons: [] };
     return el("div", { class: "fl-mention" },
-      el("div", { class: "fl-l1" }, codeLink(code), m.name || el("span", { class: "dim" }, "(sans nom)"),
+      el("div", { class: "fl-l1" }, codeLink(code), el("span", { class: m.name ? null : "dim" }, m.name || "(sans nom)"),
         roles.length ? el("span", { class: "ch-role" }, roles.map(fr).join(", ")) : null),
       el("div", { class: "fl-l1 fl-persons" }, el("span", { class: "ch-arrow" }, "→"), chainPersons(m.persons)));
   }));
