@@ -104,7 +104,8 @@ def test_completion_follows_the_grammar(base):
     assert sorted(_texts("list evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
     assert _texts("list citations of ", base) == ["S1", "S2"]
     assert _texts("list questions of ", base) == ["P1"]
-    assert _texts("show ", base) == ["S1", "S2", "C1", "C2", "M1", "M2", "P1"]
+    assert _texts("show ", base) == ["S1", "S2", "C1", "C2", "M1", "M2",
+                                       "E1", "E2", "E3", "E4", "E5", "P1"]
     assert _texts("K9 = conclude Q1 retained ", base) == [
         "improbable", "possible", "probable", "proved"]
     assert "replaces" in _texts("link K1 ", base)

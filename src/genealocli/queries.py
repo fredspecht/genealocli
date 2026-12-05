@@ -10,7 +10,7 @@ from typing import Optional
 
 from .dates import format_stored
 from .fr import fr
-from .results import CitationSheet, Dossier, MentionSheet, SourceSheet, Table
+from .results import CitationSheet, Dossier, EvidenceSheet, MentionSheet, SourceSheet, Table
 from .roles import OWN_ROLES, PARENT_KINSHIPS, SPOUSE_KINSHIPS
 
 
@@ -443,20 +443,29 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: str, code: str,
                 " ORDER BY i.status = 'retained' DESC, i.id_person COLLATE code_order", (m[0],))],
         })
 
-    for e in conn.execute(
-            "SELECT e.code, ft.label AS fact_type, e.information_quality,"
-            " e.evidence_kind, e.place_text, e.description FROM evidence e"
-            " JOIN fact_type ft USING (id_fact_type) WHERE e.id_citation = ?"
-            " ORDER BY e.code COLLATE code_order", (citation_id,)).fetchall():
+    sheet.evidences = _evidences(conn, "e.id_citation = ?", citation_id)
+    sheet.chain = _chain(conn, r[2])
+    return sheet
+
+
+_EVIDENCE_SQL = ("SELECT e.code, ft.label AS fact_type, e.information_quality,"
+                 " e.evidence_kind, e.place_text, e.description, e.id_citation FROM evidence e"
+                 " JOIN fact_type ft USING (id_fact_type) WHERE {} ORDER BY e.code COLLATE code_order")
+
+
+def _evidences(conn, where: str, value: str) -> list:
+    """Evidences (fact, dates, place, roles of the mentions, conclusions)."""
+    out = []
+    for e in conn.execute(_EVIDENCE_SQL.format(where), (value,)).fetchall():
         eid = e["code"]
         dates = _dates(conn, "id_evidence", eid, "fr")
         start, end = dates.get("start", {}), dates.get("end", {})
-        sheet.evidences.append({
+        out.append({
             "code": e["code"], "fact_type": e["fact_type"],
             "quality": e["information_quality"], "kind": e["evidence_kind"],
             "date": start.get("text"), "written": start.get("written"),
             "end": end.get("text"),
-            "place": e["place_text"], "note": e["description"],
+            "place": e["place_text"], "note": e["description"], "citation": e["id_citation"],
             "attributes": _attributes(conn, "evidence", eid),
             "roles": [{"mention": x[0], "role": x[1]} for x in conn.execute(
                 "SELECT i.id_mention, ro.label FROM involvement i"
@@ -472,7 +481,29 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: str, code: str,
                 " WHERE ce.id_evidence = ? ORDER BY ce.stance DESC, k.code COLLATE code_order",
                 (eid,))],
         })
-    sheet.chain = _chain(conn, r[2])
+    return out
+
+
+# ---------------------------------------------------------------------------
+# show EVIDENCE
+# ---------------------------------------------------------------------------
+
+def evidence_sheet(conn: sqlite3.Connection, evidence_id: str, code: str,
+                   line: int = 0) -> EvidenceSheet:
+    (entry,) = _evidences(conn, "e.code = ?", evidence_id)
+    r = conn.execute(
+        "SELECT c.code, c.locator, c.transcription, s.code, s.title, s.url FROM citation c"
+        " JOIN source s ON s.code = c.id_source WHERE c.code = ?", (entry["citation"],)).fetchone()
+    sheet = EvidenceSheet(code, **{k: v for k, v in entry.items() if k not in ("code", "citation")},
+                          citation={"code": r[0], "locator": r[1], "text": r[2]},
+                          source={"code": r[3], "title": r[4], "url": r[5]}, line=line)
+    sheet.chain = _chain(conn, r[3])
+    # The other evidences of the citation, folded in the tree.
+    for c in sheet.chain["citations"]:
+        if c["code"] == r[0]:
+            c["evidences"] = [{k: e[k] for k in ("code", "fact_type", "date", "end", "written",
+                                                 "place", "attributes")}
+                              for e in _evidences(conn, "e.id_citation = ?", r[0])]
     return sheet
 
 

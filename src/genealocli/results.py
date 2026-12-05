@@ -131,6 +131,34 @@ class MentionSheet:
         return {"result": "mention", **data}
 
 
+@dataclass
+class EvidenceSheet:
+    """Tree returned by `show E1`: an evidence, its citation and source,
+    the mentions taking part in it (with their role and persons) and the
+    conclusions it supports or refutes."""
+    code: str
+    fact_type: str = ""
+    quality: Optional[str] = None
+    kind: Optional[str] = None
+    date: Optional[str] = None
+    written: Optional[str] = None
+    end: Optional[str] = None
+    place: Optional[str] = None
+    note: Optional[str] = None
+    attributes: list = field(default_factory=list)
+    roles: list = field(default_factory=list)        # mention, role
+    conclusions: list = field(default_factory=list)
+    citation: dict = field(default_factory=dict)     # code, locator, text
+    source: dict = field(default_factory=dict)       # code, title, url
+    chain: dict = field(default_factory=dict)        # source -> citations (+ evidences) -> mentions
+    line: int = 0
+
+    def to_data(self) -> dict:
+        data = asdict(self)
+        data.pop("line")
+        return {"result": "evidence", **data}
+
+
 class DslError(Exception):
     """Semantic error (unknown code, rule of the model...) with its line."""
 

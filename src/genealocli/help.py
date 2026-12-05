@@ -404,11 +404,11 @@ TOPICS = (
        aliases=("lister", "liste", "requête", "requêtes", "query", "sources",
                 "places", "citations")),
 
-    _T("show", "show : fiche d'une personne, d'une source, d'une citation ou d'une mention", "Requêtes",
+    _T("show", "show : fiche d'une personne, d'une source, d'une citation, d'une mention ou d'une preuve", "Requêtes",
        "dossier d'une personne (identifications, questions, preuves), fiche d'une source, "
-       "d'une citation ou d'une mention",
-       signature="show PERSONNE | SOURCE | CITATION | MENTION",
-       syntax="show PERSONNE\nshow SOURCE\nshow CITATION\nshow MENTION",
+       "d'une citation, d'une mention ou d'une preuve",
+       signature="show PERSONNE | SOURCE | CITATION | MENTION | PREUVE",
+       syntax="show PERSONNE\nshow SOURCE\nshow CITATION\nshow MENTION\nshow PREUVE",
        text="Affiche le dossier d'une personne : son nom retenu en titre (dans la console "
             "web, suivi de sa naissance, son baptême, son décès et son inhumation retenus), les mentions "
             "qui lui sont rattachées (avec citation et source), puis chaque question qui "
@@ -421,9 +421,11 @@ TOPICS = (
             "ses mentions (avec la mention, la citation, le statut et la confiance). "
             "show C1 affiche la fiche d'une citation : sa source (un "
             "bouton « consulter ↗ » ouvre son url), sa référence et son texte, ses mentions (avec le nom écrit et les personnes "
-            "identifiées), puis ses preuves (type, date jour en premier et telle qu'écrite, "
-            "lieu, qualité, rôles des mentions) avec les conclusions qu'elles soutiennent "
-            "ou réfutent. show M1 affiche la fiche d'une mention : le nom écrit, son nom "
+            "identifiées) et, sous chaque mention, les preuves où elle figure avec son rôle. "
+            "show E1 affiche la fiche d'une preuve : type de fait, date (jour en premier et "
+            "telle qu'écrite), lieu, qualité, nature et valeurs, sa source et sa citation avec "
+            "les mentions qui y figurent (rôle et personnes), la transcription, puis les "
+            "conclusions qu'elle soutient ou réfute. show M1 affiche la fiche d'une mention : le nom écrit, son nom "
             "local (@nom) s'il a été donné dans la session, sa citation et sa source "
             "d'origine, les preuves où elle intervient (avec son rôle), puis les personnes "
             "auxquelles elle est identifiée (statut, confiance, justification). "
@@ -431,7 +433,7 @@ TOPICS = (
             "est en français : statuts (retenue, proposée, écartée), confiance (prouvée, "
             "probable…), qualité, types de fait et rôles de base sont traduits ; les "
             "mots-clés à saisir restent en anglais.",
-       examples=("show P1", "show S1", "show C1", "show M1"),
+       examples=("show P1", "show S1", "show C1", "show M1", "show E1"),
        see=("list", "person", "source", "citation"),
        aliases=("afficher", "dossier", "fiche", "voir")),
 
@@ -650,7 +652,7 @@ KEYWORD_DOC = {
     "person": "créer une personne", "question": "poser une question",
     "conclude": "conclure sur une question", "identify": "relier mention et personne",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
-    "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source, d'une citation ou d'une mention",
+    "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source, d'une citation, d'une mention ou d'une preuve",
     "of": "de (citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
     "classif": "classification (abréviation)",
     "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",
