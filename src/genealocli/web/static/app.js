@@ -923,7 +923,30 @@ function chainPersons(persons) {
     p.status !== "retained" ? el("span", { class: "dim" }, ` (${fr(p.status)})`) : null));
 }
 
-function renderChain(chain, focus) {
+/** Date, place and attributes of an evidence, comma-separated. */
+function evidenceFacts(e) {
+  const date = period(e.date, e.end);
+  const facts = [];
+  if (date || e.written) facts.push(el("span", {},
+    date ? el("span", { class: "t-date" }, date) : null,
+    e.written ? el("span", { class: "dim" }, `${date ? " " : ""}(« ${e.written} »)`) : null));
+  if (e.place) facts.push(el("span", {}, e.place));
+  if (e.attributes.length) facts.push(el("span", {}, e.attributes.map((a) => a.value).join(" ")));
+  const node = el("span", { class: "facts" });
+  facts.forEach((f, i) => { if (i) node.append(", "); node.append(f); });
+  return node;
+}
+
+/** On a citation sheet, the evidences of a mention under it in the chain,
+ *  with the role it holds in each. */
+function chainEvidences(mention, evidences) {
+  const items = evidences.flatMap((e) => e.roles.filter((r) => r.mention === mention).map((r) =>
+    el("li", {}, el("div", { class: "tn" }, codeLink(e.code), el("span", { class: "label" }, fr(e.fact_type)),
+      evidenceFacts(e), el("span", { class: "ch-role" }, "comme ", fr(r.role))))));
+  return items.length ? el("ul", {}, items) : null;
+}
+
+function renderChain(chain, focus, evidences) {
   const citations = el("ul", {});
   for (const c of chain.citations) {
     const onPath = focus.kind === "source" || c.code === focus.code || c.code === focus.citation;
@@ -933,7 +956,8 @@ function renderChain(chain, focus) {
     if (onPath && c.mentions.length) {
       li.append(el("ul", {}, c.mentions.map((m) => el("li", {}, chainNode(m.code, m.name || "(sans nom)",
         el("span", { class: "row" }, el("span", { class: "ch-arrow" }, "→"), chainPersons(m.persons)),
-        m.code === focus.code ? "current" : focus.kind === "mention" ? "off" : "")))));
+        m.code === focus.code ? "current" : focus.kind === "mention" ? "off" : ""),
+        c.code === focus.code && evidences ? chainEvidences(m.code, evidences) : null))));
     }
     citations.append(li);
   }
@@ -971,26 +995,15 @@ function renderCitation(c) {
       c.locator ? el("span", { class: "name" }, c.locator) : null,
       c.source.url ? extButton(c.source.url) : null));
 
-  card.append(...renderChain(c.chain, { kind: "citation", code: c.code }));
+  card.append(...renderChain(c.chain, { kind: "citation", code: c.code }, c.evidences));
   if (c.text) card.append(el("h4", {}, "Transcription"), el("div", { class: "transcription" }, c.text));
 
   card.append(el("h4", {}, "Preuves"));
   if (!c.evidences.length) card.append(el("div", { class: "empty" }, NONE));
   for (const e of c.evidences) {
-    const date = period(e.date, e.end);
-    const facts = [];
-    if (date || e.written) facts.push(el("span", {},
-      date ? el("span", { class: "t-date" }, date) : null,
-      e.written ? el("span", { class: "dim" }, `${date ? " " : ""}(« ${e.written} »)`) : null));
-    if (e.place) facts.push(el("span", {}, e.place));
-    if (e.attributes.length) facts.push(el("span", {}, e.attributes.map((a) => a.value).join(" ")));
-    const factNode = el("span", { class: "facts" });
-    facts.forEach((f, i) => { if (i) factNode.append(", "); factNode.append(f); });
-
     const box = el("div", { class: "conclusion evidence-item" },
       el("div", { class: "row" }, codeLink(e.code), el("span", { class: "label" }, fr(e.fact_type)),
-        factNode, el("span", { class: "dim" }, `${fr(e.quality)}, ${fr(e.kind)}`)));
-    if (e.roles.length) box.append(roleList("rôles : ", e.roles, (r) => r.mention, (r) => r.role));
+        evidenceFacts(e), el("span", { class: "dim" }, `${fr(e.quality)}, ${fr(e.kind)}`)));
     if (e.conclusions.length) {
       box.append(el("table", { class: "evidence" }, el("tbody", {}, e.conclusions.map((k) => el("tr", {},
         el("td", { class: `stance-${k.stance}` }, k.stance === "supports" ? "+ soutient" : "− réfute"),
