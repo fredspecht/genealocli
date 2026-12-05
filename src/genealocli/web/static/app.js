@@ -976,6 +976,8 @@ function renderChain(chain, focus, evidences) {
   const onSource = focus.kind === "source";
   const citations = el("ul", {});
   for (const c of chain.citations) {
+    // show C: only the current citation under its source, no sister citations.
+    if (focus.kind === "citation" && c.code !== focus.code) continue;
     const onPath = onSource || c.code === focus.code || c.code === focus.citation;
     const li = el("li", {}, chainNode(c.code, c.locator,
       onPath ? null : el("span", { class: "dim" }, plural(c.mentions.length, "mention")),
