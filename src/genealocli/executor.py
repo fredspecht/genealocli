@@ -536,14 +536,24 @@ class Executor:
     def _question(self, n: Question, owner):
         fact = self._label_id("fact_type", n.fact_type, n.line)
         persons = [self._ref(c, "person", n.line) for c in n.about]
+        persons = list(dict.fromkeys(persons))
+        label = n.label
+        if label is None:
+            # Label omitted: generated like `person ... with questions`
+            # (« Naissance de Jean Muller »), the type alone without a person.
+            stored = self._one("SELECT label FROM fact_type WHERE id_fact_type = ?", (fact,))[0]
+            names = [queries.mention_name_of(self.conn, pid) or pid for pid in persons]
+            label = queries.question_label(stored, queries.join_names(names)) if names \
+                else fr(stored)
         code, gen = self._new_code("question", n.code, n.line)
         with self._tx(n.line):
             self.conn.execute(
                 "INSERT INTO question (code, id_fact_type, label) VALUES (?,?,?)",
-                (code, fact, n.label))
-            for pid in dict.fromkeys(persons):
+                (code, fact, label))
+            for pid in persons:
                 self.conn.execute("INSERT INTO question_person VALUES (?,?)", (code, pid))
-        return Created("question", code, n.line, gen)
+        return Created("question", code, n.line, gen,
+                       label=label if n.label is None else None)
 
     def _retained_conclusion(self, question_id: int, except_id=None):
         return self._one(

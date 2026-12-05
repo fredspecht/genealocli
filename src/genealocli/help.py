@@ -312,17 +312,21 @@ TOPICS = (
 
     _T("question", "question : poser une question de recherche", "Couche conclusion",
        "un fait à établir (naissance de X, nom de X), qui regroupe les conclusions",
-       signature='[@nom =] question TYPE "libellé" [about PERSONNE {, PERSONNE}] [:]',
-       syntax='[@nom =] question TYPE_DE_FAIT "libellé" [about PERSONNE { , PERSONNE }] [:]',
+       signature='[@nom =] question TYPE ["libellé"] [about PERSONNE {, PERSONNE}] [:]',
+       syntax='[@nom =] question TYPE_DE_FAIT ["libellé"] [about PERSONNE { , PERSONNE }] [:]',
        text="Une question porte sur un type de fait (Birth, Name…) et regroupe les "
             "conclusions qui y répondent, y compris les conclusions concurrentes. "
             "about relie la question aux personnes concernées. Les conclusions se "
             "saisissent dans le bloc de la question (création terminée par « : », ou "
-            "from QUESTION:) ou avec conclude QUESTION.",
+            "from QUESTION:) ou avec conclude QUESTION. Le libellé est facultatif : "
+            "omis, il est généré à partir du type de fait et des noms des personnes "
+            "(« Naissance de Jean Muller », « Mariage de Jean Muller et Marie Roth ») ; "
+            "sans personne, c'est le type de fait seul (« Naissance »).",
        examples=(
-           'question Birth "Naissance de Frédéric Specht" about P1:\n'
+           'question Birth about P1:\n'
            '    conclude retained proved supported by E1',
-           'question Marriage "Mariage de Jean et Marie" about P2, P3',
+           'question Marriage about P2, P3',
+           'question Name "Nom de jeune fille de Marie" about P3',
        ),
        see=("conclude", "from", "list", "values"),
        aliases=("questions", "recherche", "problème")),

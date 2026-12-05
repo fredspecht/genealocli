@@ -869,6 +869,11 @@ def mention_name_of(conn: sqlite3.Connection, person_id: str) -> Optional[str]:
     return " ".join(x for x in (r[0], r[1]) if x) or None
 
 
+def join_names(names: list) -> str:
+    """« Jean », « Jean et Marie », « Jean, Marie et Anne »."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} et {names[-1]}"
+
+
 def question_label(fact_type: str, who: str) -> str:
     """Generated label: « Naissance de Jean Muller », « Nom d'Anne Roth »."""
     elided = who[:1].lower() in "aeiouyhàâéèêëîïôöûü" and not who[:1].isdigit()
