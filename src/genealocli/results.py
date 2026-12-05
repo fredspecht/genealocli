@@ -62,6 +62,7 @@ class Dossier:
     name: Optional[str] = None  # retained name, shown next to the code
     identifications: list = field(default_factory=list)
     questions: list = field(default_factory=list)
+    family: dict = field(default_factory=dict)  # parents, unions (spouse, marriage, children)
     line: int = 0
 
     def to_data(self) -> dict:

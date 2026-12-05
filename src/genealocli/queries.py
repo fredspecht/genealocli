@@ -215,6 +215,140 @@ def _person_name(conn, person_id: str) -> Optional[str]:
     return " ".join(x for x in (r[0], r[1]) if x) or None if r else None
 
 
+# Family of a person, derived from the conclusions that are not rejected:
+# Birth and Baptism give the parents (roles Father, Mother) of the child
+# (Child, Baptized person); Marriage gives the spouses (Husband, Wife). The
+# children are grouped by their other parent: one union per spouse.
+PARENTAGE_TYPES = ("Birth", "Baptism")
+CHILD_ROLES = ("Child", "Baptized person")
+PARENT_ROLES = ("Father", "Mother")
+SPOUSE_ROLES = ("Husband", "Wife")
+_STATUS_RANK = {"retained": 0, "proposed": 1}
+
+
+def _life(conn, person_id: str) -> dict:
+    """Birth (or else baptism) and death (or else burial) of a person: the
+    retained conclusion in which the person is the child or the deceased."""
+    def first(types, roles):
+        for t in types:
+            r = conn.execute(
+                "SELECT k.code FROM conclusion k JOIN question q ON q.code = k.id_question"
+                " JOIN fact_type ft USING (id_fact_type)"
+                " JOIN participation pa ON pa.id_conclusion = k.code JOIN role ro USING (id_role)"
+                " WHERE ft.label = ? AND k.status = 'retained' AND pa.id_person = ?"
+                f" AND ro.label IN ({','.join('?' * len(roles))})"
+                " ORDER BY k.code COLLATE code_order LIMIT 1", (t, person_id, *roles)).fetchone()
+            if r:
+                d = _dates(conn, "id_conclusion", r[0], "fr").get("start")
+                if d:
+                    return {"type": t, "date": d["text"], "conclusion": r[0]}
+        return None
+    return {"birth": first(PARENTAGE_TYPES, CHILD_ROLES), "death": first(("Death", "Burial"), ("Deceased",))}
+
+
+def _day(conn, conclusion_id: Optional[str]) -> float:
+    r = conn.execute("SELECT julian_day_min FROM genealogical_date"
+                     " WHERE id_conclusion = ? AND bound = 'start'", (conclusion_id,)).fetchone()
+    return r[0] if r and r[0] is not None else float("inf")
+
+
+def _relative(conn, person_id: str) -> dict:
+    return {"code": person_id, "name": _person_name(conn, person_id), **_life(conn, person_id)}
+
+
+def _link(entry: dict, k: dict) -> None:
+    """Adds a conclusion to a derived link; the best status is kept."""
+    entry["conclusions"].append(k["code"])
+    if _STATUS_RANK.get(k["status"], 9) < _STATUS_RANK.get(entry.get("status"), 9):
+        entry["status"], entry["confidence"] = k["status"], k["confidence"]
+
+
+def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
+    """Parents, and unions (spouse, marriage, children) of a person."""
+    concl = {}
+    for r in conn.execute(
+            "SELECT k.code, k.status, k.confidence, ft.label AS fact_type,"
+            " pa.id_person, ro.label AS role, pl.label AS place"
+            " FROM conclusion k JOIN question q ON q.code = k.id_question"
+            " JOIN fact_type ft USING (id_fact_type)"
+            " JOIN participation pa ON pa.id_conclusion = k.code JOIN role ro USING (id_role)"
+            " LEFT JOIN place pl ON pl.code = k.id_place"
+            " WHERE k.status <> 'rejected' AND ft.label IN ('Birth', 'Baptism', 'Marriage')"
+            " AND k.code IN (SELECT id_conclusion FROM participation WHERE id_person = ?)",
+            (person_id,)):
+        k = concl.setdefault(r["code"], {"code": r["code"], "status": r["status"],
+                                         "confidence": r["confidence"], "type": r["fact_type"],
+                                         "place": r["place"], "roles": {}})
+        k["roles"].setdefault(r["role"], []).append(r["id_person"])
+
+    parents, unions = {}, {}
+
+    def union(spouse):
+        if spouse not in unions:
+            unions[spouse] = {"spouse": _relative(conn, spouse) if spouse else None,
+                              "marriage": None, "children": {}}
+        return unions[spouse]
+
+    for k in sorted(concl.values(), key=lambda x: (_STATUS_RANK.get(x["status"], 9), x["code"])):
+        roles = k["roles"]
+        one = lambda names: next((p for n in names for p in roles.get(n, [])), None)
+        if k["type"] in PARENTAGE_TYPES:
+            child = one(CHILD_ROLES)
+            if child == person_id:
+                for role in PARENT_ROLES:
+                    for p in roles.get(role, []):
+                        entry = parents.setdefault((role, p), {**_relative(conn, p), "role": role,
+                                                              "conclusions": [], "status": None})
+                        _link(entry, k)
+            elif child:
+                mine = [r for r in PARENT_ROLES if person_id in roles.get(r, [])]
+                if not mine:
+                    continue
+                others = [p for r in PARENT_ROLES for p in roles.get(r, []) if p != person_id]
+                u = union(others[0] if others else None)
+                entry = u["children"].get(child)
+                if entry is None:
+                    entry = u["children"][child] = {**_relative(conn, child), "conclusions": [],
+                                                    "status": None}
+                _link(entry, k)
+        elif k["type"] == "Marriage":
+            mine = [r for r in SPOUSE_ROLES if person_id in roles.get(r, [])]
+            if not mine:
+                continue
+            for r in SPOUSE_ROLES:
+                for p in roles.get(r, []):
+                    if p == person_id:
+                        continue
+                    u = union(p)
+                    u["spouse"]["role"] = r
+                    if u["marriage"] is None:
+                        u["marriage"] = {"code": k["code"], "status": k["status"],
+                                         "confidence": k["confidence"], "place": k["place"],
+                                         "date": (_dates(conn, "id_conclusion", k["code"], "fr")
+                                                  .get("start", {}).get("text"))}
+
+    def born(c):
+        return _day(conn, c["birth"]["conclusion"]) if c.get("birth") else float("inf")
+
+    out_unions = []
+    for u in unions.values():
+        children = sorted(u["children"].values(), key=lambda c: (born(c), _code_key(c["code"])))
+        first = min([born(c) for c in children], default=float("inf"))
+        when = _day(conn, u["marriage"]["code"]) if u["marriage"] else first
+        out_unions.append(({**u, "children": children}, (u["spouse"] is None, when)))
+    out_unions.sort(key=lambda x: x[1])
+    order = {r: i for i, r in enumerate(PARENT_ROLES)}
+    return {"parents": [v for _, v in sorted(parents.items(), key=lambda x: (order[x[0][0]], _code_key(x[0][1])))],
+            "unions": [u for u, _ in out_unions]}
+
+
+def _code_key(code: str):
+    """Creation order of a code (prefix, number), as the code_order collation."""
+    head = code.rstrip("0123456789")
+    tail = code[len(head):]
+    return (head, int(tail) if tail else -1, code)
+
+
 def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: int = 0) -> Dossier:
     dossier = Dossier(code, line=line)
 
@@ -240,6 +374,7 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
             "code": r["code"], "label": r["label"], "fact_type": r["fact_type"],
             "conclusions": _conclusions_for(conn, r["code"]),
         })
+    dossier.family = person_family(conn, person_id)
     return dossier
 
 
