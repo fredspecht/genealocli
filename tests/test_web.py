@@ -71,6 +71,14 @@ def test_run_citation(console):
     assert sheet["evidences"][0]["conclusions"][0]["stance"] == "supports"
 
 
+def test_run_evidence(console):
+    sheet = console.run("show E1")["results"][0]
+    assert sheet["result"] == "evidence" and sheet["citation"]["code"] == "C1"
+    assert sheet["source"]["code"] == "S1" and sheet["chain"]["source"]["code"] == "S1"
+    current = next(c for c in sheet["chain"]["citations"] if c["code"] == "C1")
+    assert "E1" in [e["code"] for e in current["evidences"]]
+
+
 def test_meta_gives_the_french_labels(console):
     labels = console.meta()["labels"]
     assert labels["retained"] == "retenue" and labels["Birth"] == "Naissance"
@@ -113,10 +121,11 @@ def test_history_is_shared_file(console):
 def test_complete(console):
     res = console.complete("show P", 6)
     assert res["start"] == 5
-    # only what the grammar accepts after `show`: a person, source, citation or mention code, no keyword
+    # only what the grammar accepts after `show`: a person, source, citation, mention or evidence code, no keyword
     assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne"}]
     assert [i["text"] for i in console.complete("show ", 5)["items"]] == [
-        "S1", "S2", "C1", "C2", "M1", "M2", "P1", "@m_birth", "@m_baptism", "@fred"]
+        "S1", "S2", "C1", "C2", "M1", "M2", "E1", "E2", "E3", "E4", "E5", "P1",
+        "@m_birth", "@e_birth", "@e_name", "@m_baptism", "@e_birth2", "@e_name2", "@e_baptism", "@fred"]
     assert console.complete("help ci", 7)["items"] == []
 
 

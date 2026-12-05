@@ -604,9 +604,11 @@ class Executor:
         if found[0] == "mention":
             names = tuple(k for k, v in self.names.items() if v == n.code)
             return queries.mention_sheet(self.conn, found[1], n.code, n.line, names)
+        if found[0] == "evidence":
+            return queries.evidence_sheet(self.conn, found[1], n.code, n.line)
         if found[0] != "person":
             self._error(f"show is not yet supported for a {CODED_TABLES[found[0]][1]} "
-                        "(only persons, sources, citations and mentions for now)", n.line)
+                        "(only persons, sources, citations, mentions and evidences for now)", n.line)
         return queries.person_dossier(self.conn, found[1], n.code, n.line)
 
 

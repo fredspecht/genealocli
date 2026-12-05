@@ -39,7 +39,7 @@ _EXPECTED_KINDS = (
     ("source, citation or question", ("source", "citation", "question")),
     ("conclusion or mention", ("conclusion", "mention")),
     ("citation, source or person", ("citation", "source", "person")),
-    ("person, source, citation or mention", ("person", "source", "citation", "mention")),
+    ("person, source, citation, mention or evidence", ("person", "source", "citation", "mention", "evidence")),
     ("person code", ("person",)), ("source code", ("source",)),
     ("mention code", ("mention",)), ("evidence code", ("evidence",)),
     ("question code", ("question",)), ("place code", ("place",)),

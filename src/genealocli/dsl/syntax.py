@@ -1085,7 +1085,7 @@ class _Parser:
         return ListQuery(kw.line, what, of)
 
     def _show(self, cur, kw, code, in_block):
-        return Show(kw.line, cur.code("a person, source, citation or mention code"))
+        return Show(kw.line, cur.code("a person, source, citation, mention or evidence code"))
 
 
 # --------------------------------------------------------------------------

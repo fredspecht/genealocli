@@ -8,7 +8,7 @@ import pytest
 from genealocli.database import connect
 from genealocli.executor import DslError, Executor
 from genealocli.fr import fr
-from genealocli.results import CitationSheet, Created, Dossier, MentionSheet, SourceSheet, Table
+from genealocli.results import CitationSheet, Created, Dossier, EvidenceSheet, MentionSheet, SourceSheet, Table
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -164,6 +164,16 @@ def test_show_citation(loaded):
     assert e1["roles"] == [{"mention": "M1", "role": "Child"}]
     assert [k["code"] for k in e1["conclusions"]][:1] == ["K1"]
     assert c.to_data()["result"] == "citation"
+
+
+def test_show_evidence(loaded):
+    run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
+    (e,) = run(loaded, "show E1")
+    assert isinstance(e, EvidenceSheet) and e.citation["code"] == "C1" and e.source["code"] == "S1"
+    assert e.date == "31/05/1986" and e.written == "31 May 1986"
+    assert e.roles == [{"mention": "M1", "role": "Child"}]
+    assert [k["code"] for k in e.conclusions][:1] == ["K1"]
+    assert e.to_data()["result"] == "evidence"
 
 
 def test_show_source(loaded):

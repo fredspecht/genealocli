@@ -78,7 +78,7 @@ function codeLink(code, text) {
 }
 
 function clickCommand(code, kind) {
-  if (kind === "person" || kind === "source" || kind === "citation" || kind === "mention") return `show ${code}`;
+  if (kind === "person" || kind === "source" || kind === "citation" || kind === "mention" || kind === "evidence") return `show ${code}`;
   return null;
 }
 
@@ -519,6 +519,7 @@ function renderOne(r) {
     case "citation": return renderCitation(r);
     case "source": return renderSource(r);
     case "mention": return renderMention(r);
+    case "evidence": return renderEvidence(r);
     case "help": return renderHelp(r);
     default: return el("pre", { class: "json" }, JSON.stringify(r, null, 2));
   }
@@ -953,11 +954,12 @@ function renderChain(chain, focus, evidences) {
     const li = el("li", {}, chainNode(c.code, c.locator,
       onPath ? null : el("span", { class: "dim" }, plural(c.mentions.length, "mention")),
       c.code === focus.code ? "current" : onPath ? "" : "off"));
-    if (onPath && c.mentions.length) {
-      li.append(el("ul", {}, c.mentions.map((m) => el("li", {}, chainNode(m.code, m.name || "(sans nom)",
+    if (onPath) {
+      const kids = c.mentions.map((m) => el("li", {}, chainNode(m.code, m.name || "(sans nom)",
         el("span", { class: "row" }, el("span", { class: "ch-arrow" }, "→"), chainPersons(m.persons)),
         m.code === focus.code ? "current" : focus.kind === "mention" ? "off" : ""),
-        c.code === focus.code && evidences ? chainEvidences(m.code, evidences) : null))));
+        c.code === focus.code && evidences ? chainEvidences(m.code, evidences) : null));
+      if (kids.length) li.append(el("ul", {}, kids));
     }
     citations.append(li);
   }
@@ -998,23 +1000,58 @@ function renderCitation(c) {
   card.append(...renderChain(c.chain, { kind: "citation", code: c.code }, c.evidences));
   if (c.text) card.append(el("h4", {}, "Transcription"), el("div", { class: "transcription" }, c.text));
 
-  card.append(el("h4", {}, "Preuves"));
-  if (!c.evidences.length) card.append(el("div", { class: "empty" }, NONE));
-  for (const e of c.evidences) {
-    const box = el("div", { class: "conclusion evidence-item" },
-      el("div", { class: "row" }, codeLink(e.code), el("span", { class: "label" }, fr(e.fact_type)),
-        evidenceFacts(e), el("span", { class: "dim" }, `${fr(e.quality)}, ${fr(e.kind)}`)));
-    if (e.conclusions.length) {
-      box.append(el("table", { class: "evidence" }, el("tbody", {}, e.conclusions.map((k) => el("tr", {},
-        el("td", { class: `stance-${k.stance}` }, k.stance === "supports" ? "+ soutient" : "− réfute"),
-        el("td", {}, codeLink(k.code)),
-        el("td", {}, codeLink(k.question), " ", fr(k.fact_type)),
-        el("td", {}, el("span", { class: "row" }, badges(k.status, k.confidence))),
-      )))));
-    }
-    if (e.note) box.append(el("div", { class: "sub" }, "note : ", e.note));
-    card.append(box);
-  }
+  return card;
+}
+
+/** Fiche of an evidence: same head as the source card (fact type in the
+ *  title, grey fields), then the chain source -> citation -> evidences of the
+ *  citation, the mentions of this one with their role and persons; then the
+ *  transcription of the citation and the conclusions. */
+function renderEvidence(e) {
+  const date = evidenceFacts({ ...e, place: null, attributes: [] });
+  const fields = [["date", date.textContent ? date : null], ["lieu", e.place],
+    ["qualité de l'information", fr(e.quality)], ["nature", fr(e.kind)],
+    ["valeurs", e.attributes.map((a) => a.value).join(" ")]]
+    .filter(([, v]) => v).map(([k, v]) => cardField(k, v));
+  const card = el("div", { class: "person source evidence-sheet" },
+    el("h3", {}, codeLink(e.code), el("span", { class: "name" }, fr(e.fact_type)),
+      e.source.url ? extButton(e.source.url) : null),
+    fields.length ? el("div", { class: "fields" }, fields) : null);
+
+  const mentions = new Map();
+  for (const c of e.chain.citations) for (const m of c.mentions) mentions.set(m.code, m);
+  const roles = e.roles.map((r) => {
+    const m = mentions.get(r.mention) || { name: null, persons: [] };
+    return el("li", {}, chainNode(r.mention, m.name || "(sans nom)", [
+      el("span", { class: "ch-role" }, fr(r.role)),
+      el("span", { class: "row" }, el("span", { class: "ch-arrow" }, "→"), chainPersons(m.persons))]));
+  });
+  const citations = el("ul", {}, e.chain.citations.map((c) => {
+    const on = c.code === e.citation.code;
+    const li = el("li", {}, chainNode(c.code, c.locator,
+      on ? null : el("span", { class: "dim" }, plural(c.mentions.length, "mention")), on ? "" : "off"));
+    if (on) li.append(el("ul", {}, (c.evidences || []).map((x) => {
+      const cur = x.code === e.code;
+      return el("li", {}, el("div", { class: `tn ${cur ? "current" : "off"}` }, codeLink(x.code),
+        el("span", { class: "label" }, fr(x.fact_type)), evidenceFacts(x)),
+        cur && roles.length ? el("ul", {}, roles) : null);
+    })));
+    return li;
+  }));
+  card.append(el("h4", {}, "Enchaînement"), el("ul", { class: "chain-tree" },
+    el("li", {}, chainNode(e.chain.source.code, e.chain.source.title), citations)));
+
+  if (e.citation.text) card.append(el("h4", {}, "Transcription"),
+    el("div", { class: "transcription" }, e.citation.text));
+  card.append(el("h4", {}, "Conclusions"));
+  card.append(e.conclusions.length ? el("table", { class: "evidence" }, el("tbody", {}, e.conclusions.map((k) =>
+    el("tr", {},
+      el("td", { class: `stance-${k.stance}` }, k.stance === "supports" ? "+ soutient" : "− réfute"),
+      el("td", {}, codeLink(k.code)),
+      el("td", {}, codeLink(k.question), " ", fr(k.fact_type)),
+      el("td", {}, el("span", { class: "row" }, badges(k.status, k.confidence)))))))
+    : el("div", { class: "empty" }, NONE));
+  if (e.note) card.append(el("h4", {}, "Note"), el("div", {}, e.note));
   return card;
 }
 
