@@ -8,7 +8,7 @@ from genealocli.dsl.syntax import *
 DOC = Path(__file__).parent.parent.joinpath("docs", "genealogy_dsl_grammar.md").read_text(encoding="utf-8")
 blocks = re.findall(r"```\n(.*?)```", DOC, re.S)
 by_start = {b.lstrip().split("\n")[0].split()[0]: b for b in blocks}
-A = next(b for b in blocks if b.startswith("@strasbourg = place"))
+A = next(b for b in blocks if b.startswith('place "Strasbourg"'))
 B = next(b for b in blocks if b.startswith('source "Family bible'))
 B2 = next(b for b in blocks if b.startswith("reject K1"))
 D = next(b for b in blocks if b.startswith("list sources"))
@@ -20,7 +20,7 @@ def check(name, cond):
 
 a = parse(A)
 check("A parses", len(a.statements) == 9)
-check("A place with local name", a.statements[0].code == "@strasbourg")
+check("A place without local name", a.statements[0].code is None)
 fb = a.statements[2]
 s1 = fb.head
 check("A source opens its block", isinstance(fb, FromBlock) and fb.owner is None
@@ -40,16 +40,16 @@ ev5 = a.statements[3].items[0].items[3]
 check("A baptized role", ev5.involvements == (RoleRef("@m_baptism", "Baptized"),))
 p1 = a.statements[4]
 check("A person from", isinstance(p1, Person) and p1.mention == "@m_birth"
-      and p1.code == "@fred" and p1.confidence == "proved")
+      and p1.code is None and p1.confidence == "proved")
 idf = a.statements[5]
 check("A identify (continuation)", isinstance(idf, Identify) and idf.status == "retained"
       and idf.justification.startswith("Same name"))
 q1 = a.statements[6]
-check("A question opens its block", isinstance(q1.head, Question) and q1.head.about == ("@fred",))
+check("A question opens its block", isinstance(q1.head, Question) and q1.head.about == ("P1",))
 k1 = q1.items[0]
 check("A conclude", isinstance(k1, Conclude) and k1.question is None and k1.status == "retained"
-      and k1.place == "@strasbourg" and k1.supported_by == ("@e_birth", "@e_birth2")
-      and k1.participations == (RoleRef("@fred", "Child"),) and k1.because.startswith("The civil"))
+      and k1.place == "L1" and k1.supported_by == ("@e_birth", "@e_birth2")
+      and k1.participations == (RoleRef("P1", "Child"),) and k1.because.startswith("The civil"))
 
 b = parse(B)
 check("B parses", len(b.statements) == 3)

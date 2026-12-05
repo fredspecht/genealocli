@@ -81,9 +81,9 @@ TOPICS = (
     # ------------------------------------------------------------- source layer
     _T("source", "source : créer une source", "Couche source",
        "un document consulté (acte, registre, livre, site)",
-       signature='[@nom =] source "titre" [type "…"] [classification|classif original|derivative|authored] '
+       signature='source "titre" [type "…"] [classification|classif original|derivative|authored] '
                  '[repository|repo "…"] [reference|ref "…"] [url "…"] [:]',
-       syntax='[@nom =] source "titre"\n'
+       syntax='source "titre"\n'
               '    [type "type de source"]\n'
               '    [classification | classif original | derivative | authored]\n'
               '    [repository | repo "lieu de conservation"]\n'
@@ -114,9 +114,9 @@ TOPICS = (
 
     _T("citation", "citation : citer un passage d'une source", "Couche source",
        "un passage précis d'une source (page, acte, folio)",
-       signature='[@nom =] citation of SOURCE [locator "…"] [text "…"] [:]   '
-                 '(dans un bloc de source : sans of)',
-       syntax='[@nom =] citation of SOURCE [locator "emplacement"] [text "transcription"] [:]\n'
+       signature='citation of SOURCE [locator "…"] [text "…"] [:]   '
+                 '(dans un bloc de source : [@nom =] citation, sans of)',
+       syntax='citation of SOURCE [locator "emplacement"] [text "transcription"] [:]\n'
               '\n'
               'dans le bloc d\'une source (sans of) :\n'
               '    [@nom =] citation [locator "emplacement"] [text "transcription"] [:]',
@@ -139,16 +139,16 @@ TOPICS = (
 
     _T("place", "place : créer un lieu normalisé", "Couche source",
        "un lieu normalisé, utilisé par les conclusions (at L1)",
-       signature='[@nom =] place "nom" [type NOM] [in LIEU] [coords LAT LON]',
-       syntax='[@nom =] place "nom" [type NOM] [in LIEU_PARENT] [coords LATITUDE LONGITUDE]',
+       signature='place "nom" [type NOM] [in LIEU] [coords LAT LON]',
+       syntax='place "nom" [type NOM] [in LIEU_PARENT] [coords LATITUDE LONGITUDE]',
        text="Un lieu normalisé est une conclusion du chercheur : c'est lui que désigne "
             "at LIEU dans une conclusion. Une preuve garde au contraire le lieu tel "
             "qu'écrit (at \"texte\"). in rattache le lieu à un lieu parent, coords "
             "donne latitude et longitude en degrés décimaux. Code attribué : L1, L2…",
        examples=(
            'place "Strasbourg" type municipality coords 48.5734 7.7521',
-           '@bas_rhin = place "Bas-Rhin" type department\n'
-           'place "Ittenheim" type municipality in @bas_rhin',
+           'place "Bas-Rhin" type department',
+           'place "Ittenheim" type municipality in L1',
            'list places',
        ),
        see=("conclude", "list"),
@@ -249,9 +249,9 @@ TOPICS = (
     # ------------------------------------------------------------- conclusion layer
     _T("person", "person : créer une personne", "Couche conclusion",
        "une personne conclue, souvent créée à partir d'une mention",
-       signature='[@nom =] person [from MENTION CONFIANCE ["justification"]] '
+       signature='person [from MENTION CONFIANCE ["justification"]] '
                  '[with questions TYPE {, TYPE} | default | none]',
-       syntax='[@nom =] person [from MENTION CONFIANCE ["justification"]]\n'
+       syntax='person [from MENTION CONFIANCE ["justification"]]\n'
               '    [with questions TYPE_DE_FAIT { , TYPE_DE_FAIT } | default | none]',
        text="Une personne est une conclusion : l'individu que le chercheur pense "
             "reconnaître derrière une ou plusieurs mentions. person from M1 crée la "
@@ -265,13 +265,11 @@ TOPICS = (
             "la personne). with questions default crée les questions par défaut (Name, "
             "Birth, Death au départ, à changer avec set default questions), with "
             "questions none n'en crée aucune. Sans la clause, aucune question n'est "
-            "créée ; la console web propose alors de les cocher. Si la personne a un nom "
-            "local (@jean), chaque question en reçoit un : @jean_name, @jean_birth…, "
-            "utilisable aussitôt dans from @jean_birth:.",
+            "créée ; la console web propose alors de les cocher.",
        examples=(
-           '@fred = person from M1 proved "Personne créée à partir de l\'acte de naissance."',
-           '@jean = person from @m_jean proved with questions Name, Birth, Marriage, Death',
-           '@marie = person from @m_marie probable with questions default',
+           'person from M1 proved "Personne créée à partir de l\'acte de naissance."',
+           'person from @m_jean proved with questions Name, Birth, Marriage, Death',
+           'person from @m_marie probable with questions default',
            'person with questions none',
            'show P1',
        ),
@@ -314,8 +312,8 @@ TOPICS = (
 
     _T("question", "question : poser une question de recherche", "Couche conclusion",
        "un fait à établir (naissance de X, nom de X), qui regroupe les conclusions",
-       signature='[@nom =] question TYPE "libellé" [about PERSONNE {, PERSONNE}] [:]',
-       syntax='[@nom =] question TYPE_DE_FAIT "libellé" [about PERSONNE { , PERSONNE }] [:]',
+       signature='question TYPE "libellé" [about PERSONNE {, PERSONNE}] [:]',
+       syntax='question TYPE_DE_FAIT "libellé" [about PERSONNE { , PERSONNE }] [:]',
        text="Une question porte sur un type de fait (Birth, Name…) et regroupe les "
             "conclusions qui y répondent, y compris les conclusions concurrentes. "
             "about relie la question aux personnes concernées. Les conclusions se "
@@ -331,9 +329,9 @@ TOPICS = (
 
     _T("conclude", "conclude : conclure sur une question", "Couche conclusion",
        "la réponse du chercheur à une question, appuyée sur des preuves",
-       signature="[@nom =] conclude [QUESTION] [STATUT] CONFIANCE PERSONNE as ROLE "
+       signature="[@nom =] conclude [STATUT] CONFIANCE … (bloc de question) | conclude QUESTION [STATUT] CONFIANCE PERSONNE as ROLE "
                  "[on DATE] [at LIEU] supported by PREUVE {, PREUVE} [because \"…\"]",
-       syntax='[@nom =] conclude QUESTION [STATUT] CONFIANCE clauses…\n'
+       syntax='conclude QUESTION [STATUT] CONFIANCE clauses…\n'
               'dans le bloc d\'une question (sans code de question) :\n'
               '    [@nom =] conclude [STATUT] CONFIANCE clauses…\n'
               '\n'
@@ -518,23 +516,26 @@ TOPICS = (
     _T("codes", "codes et noms : désigner les objets", "Éléments communs",
        "codes attribués à la création, noms locaux @nom, références entre instructions",
        syntax='instruction de création          → l\'application attribue le code\n'
-              '@nom = instruction de création   → le nom désigne l\'objet dans la session\n'
+              'dans un bloc : @nom = création   → le nom désigne l\'objet dans la session\n'
               'source …:  citation …:  question …:   → ouvre le bloc de l\'objet créé',
        text="On ne saisit pas de code : l'application attribue à chaque objet créé "
             "le numéro libre suivant (S source, C citation, M mention, E preuve, "
             "P personne, Q question, K conclusion, L lieu) et l'affiche dans le "
             "message de création. Pour désigner l'objet plus loin, deux moyens : "
             "terminer la création d'une source, d'une citation ou d'une question par "
-            "« : » pour ouvrir directement son bloc, ou lui donner un nom local "
-            "(@fred = person, mentions @fred) utilisable à la place d'un code (@fred as Child, "
-            "person from @fred, from @acte:). Un nom vit le temps du script ou de la "
+            "« : » pour ouvrir directement son bloc, ou, dans un bloc, lui donner un nom "
+            "local (mentions @fred, @e1 = evidence …, @acte = citation …:) utilisable à la "
+            "place d'un code (@fred as Child, person from @fred, from @acte:, show @e1). "
+            "Un nom local ne se définit que dans un bloc : @nom = … au premier niveau est "
+            "une erreur de syntaxe ; un lieu, une personne, une source ou une question se "
+            "désignent par leur code. Un nom vit le temps du script ou de la "
             "session de la console ; ensuite, on utilise le code affiché, unique dans "
             "toute la base. La forme CODE = … reste acceptée pour imposer un code. "
             "Les codes ignorent la casse : show c1 équivaut à show C1 (ils sont "
             "enregistrés en majuscules) ; les noms locaux @nom gardent la leur.",
        examples=('source "Registre paroissial"',
-                 '@acte = source "Registre paroissial"\nfrom @acte:\n'
-                 '    citation locator "folio 12"'),
+                 'from S1:\n    @acte = citation locator "folio 12":\n'
+                 '        mentions @jean'),
        see=("source", "from", "mention"),
        aliases=("code", "identifiant", "référence", "nom", "noms", "@", "alias",
                 "nom local")),
@@ -622,12 +623,14 @@ TOPICS = (
        "un scénario entier à copier : sources, citations, preuves, personne, "
        "conclusions",
        text="Saisie complète de la naissance et du nom d'une personne à partir de "
-            "deux actes, sans saisir aucun code : l'application les attribue et les "
-            "affiche, les noms @… relient les objets entre eux. Chaque partie peut "
+            "deux actes, sans imposer aucun code : l'application les attribue et les "
+            "affiche. Les noms @…, définis dans les blocs, relient mentions et preuves ; "
+            "le lieu et la personne se désignent par leur code (L1, P1 sur une base "
+            "vide). Chaque partie peut "
             "être collée telle quelle dans la console, dans l'ordre (une ligne vide "
             "exécute un bloc).",
        examples=(
-           '@strasbourg = place "Strasbourg" type municipality',
+           'place "Strasbourg" type municipality',
            'source "Acte de naissance (exemple)" type "civil registration" '
            'classification original:\n'
            '    citation locator "acte n° 1234"\n'
@@ -644,17 +647,17 @@ TOPICS = (
            '        mentions @m_bapteme\n'
            '        @e_naissance2 = evidence Birth secondary direct\n'
            '            @m_bapteme as Child, on 1986-05-31, at "Strasbourg"',
-           '@fred = person from @m_naissance proved "Créée à partir de l\'acte de naissance."',
-           'identify @m_bapteme as @fred retained probable "Même nom, même date de naissance."',
-           'question Birth "Naissance de Frédéric Specht" about @fred:\n'
+           'person from @m_naissance proved "Créée à partir de l\'acte de naissance."',
+           'identify @m_bapteme as P1 retained probable "Même nom, même date de naissance."',
+           'question Birth "Naissance de Frédéric Specht" about P1:\n'
            '    conclude retained proved\n'
-           '        @fred as Child, on 1986-05-31, at @strasbourg\n'
+           '        P1 as Child, on 1986-05-31, at L1\n'
            '        supported by @e_naissance, @e_naissance2\n'
            '        because "L\'acte de naissance l\'indique ; le baptême le confirme."',
-           'question Name "Nom de Frédéric Specht" about @fred:\n'
-           '    conclude retained proved @fred as Holder, given "Frédéric", '
+           'question Name "Nom de Frédéric Specht" about P1:\n'
+           '    conclude retained proved P1 as Holder, given "Frédéric", '
            'family "Specht" supported by @e_nom',
-           'show @fred',
+           'show P1',
        ),
        see=("source", "evidence", "person", "conclude", "show"),
        aliases=("exemple", "exemples", "examples", "scénario", "tutoriel", "tutorial",

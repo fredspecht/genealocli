@@ -53,7 +53,7 @@ def test_parse_with_questions(text, mode, types):
     ("person with questions Name,", "a fact type after ','"),
     ("person from M1 proved Birth", "'with questions' or the end"),
     ("set questions Name", "expected 'default'"),
-    ("@x = set default questions Name", "cannot be given a code"),
+    ("X1 = set default questions Name", "cannot be given a code"),
 ])
 def test_syntax_errors(text, fragment):
     with pytest.raises(DslSyntaxError) as info:
@@ -75,12 +75,12 @@ def test_with_and_set_are_reserved():
 # ------------------------------------------------------------------ execution
 
 def test_explicit_list_creates_questions_in_person_order(ex):
-    res = list(ex.run("@jean = person from @m_jean proved with questions death, Marriage, Name"))
-    assert (res[0].kind, res[0].code, res[0].name) == ("person", "P1", "@jean")
+    res = list(ex.run("person from @m_jean proved with questions death, Marriage, Name"))
+    assert (res[0].kind, res[0].code, res[0].name) == ("person", "P1", None)
     assert created(res) == [
-        ("Q1", "@jean_name", "Nom de Jean Muller"),
-        ("Q2", "@jean_marriage", "Mariage de Jean Muller"),
-        ("Q3", "@jean_death", "Décès de Jean Muller"),
+        ("Q1", None, "Nom de Jean Muller"),
+        ("Q2", None, "Mariage de Jean Muller"),
+        ("Q3", None, "Décès de Jean Muller"),
     ]
     rows = ex.conn.execute(
         "SELECT q.code, ft.label, qp.id_person FROM question q JOIN fact_type ft USING (id_fact_type)"
@@ -88,8 +88,7 @@ def test_explicit_list_creates_questions_in_person_order(ex):
         " ORDER BY q.code COLLATE code_order").fetchall()
     assert [tuple(r) for r in rows] == [("Q1", "Name", "P1"), ("Q2", "Marriage", "P1"),
                                         ("Q3", "Death", "P1")]
-    # the local names of the questions open their blocks at once
-    out = list(ex.run("from @jean_name:\n    conclude proved @jean as Holder supported by E1"))
+    out = list(ex.run("from Q1:\n    conclude proved P1 as Holder supported by E1"))
     assert out[0].kind == "conclusion"
 
 
@@ -115,10 +114,9 @@ def test_no_clause_and_none_create_no_question(ex):
 
 def test_unknown_type_writes_nothing(ex):
     with pytest.raises(DslError) as info:
-        list(ex.run("@p = person from @m_jean proved with questions Name, Bith"))
+        list(ex.run("person from @m_jean proved with questions Name, Bith"))
     assert "unknown fact type 'Bith'" in info.value.message
     assert ex.conn.execute("SELECT COUNT(*) FROM person").fetchone()[0] == 0
-    assert "@p" not in ex.names
     with pytest.raises(DslError):
         list(ex.run("set default questions Bith"))
 

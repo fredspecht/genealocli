@@ -125,7 +125,7 @@ def test_complete(console):
     assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne"}]
     assert [i["text"] for i in console.complete("show ", 5)["items"]] == [
         "S1", "S2", "C1", "C2", "M1", "M2", "E1", "E2", "E3", "E4", "E5", "P1",
-        "@m_birth", "@e_birth", "@e_name", "@m_baptism", "@e_birth2", "@e_name2", "@e_baptism", "@fred"]
+        "@m_birth", "@e_birth", "@e_name", "@m_baptism", "@e_birth2", "@e_name2", "@e_baptism"]
     assert console.complete("help ci", 7)["items"] == []
 
 

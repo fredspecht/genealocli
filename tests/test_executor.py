@@ -67,10 +67,10 @@ def test_list_evidences_of_a_person_skips_rejected_identifications(loaded):
     mentions @m_dad
     @e_dad = evidence Birth primary direct
         @m_dad as Father
-@dad = person from @m_dad probable "Father named in the birth record."
-identify M2 as @dad rejected improbable "Not the father."
+person from @m_dad probable "Father named in the birth record."
+identify M2 as P2 rejected improbable "Not the father."
 """)
-    (of_dad,) = run(loaded, "list evidences of @dad")
+    (of_dad,) = run(loaded, "list evidences of P2")
     assert [(r[0], r[-1]) for r in of_dad.rows] == [("E7", "père")]
 
 
@@ -79,13 +79,13 @@ def test_list_questions_of_a_person(loaded):
     mentions @m_dad
     @e_dad = evidence Birth primary direct
         @m_dad as Father
-@dad = person from @m_dad probable "Father named in the birth record."
-question Birth "Birth of the father" about @dad
+person from @m_dad probable "Father named in the birth record."
+question Birth "Birth of the father" about P2
 from Q1:
     conclude proposed possible
-        P1 as Child, @dad as Father
+        P1 as Child, P2 as Father
         supported by @e_dad""")
-    all_q, of_p1, of_dad = run(loaded, "list questions\nlist questions of P1\nlist questions of @dad")
+    all_q, of_p1, of_dad = run(loaded, "list questions\nlist questions of P1\nlist questions of P2")
     assert all_q.columns == ["code", "type", "libellé", "conclusions", "retenue"]
     assert [r[0] for r in all_q.rows] == ["Q1", "Q2", "Q3", "Q4"]
     assert all_q.rows[0] == ("Q1", "Naissance", "Birth of Frédéric Specht", 3, "K1")
@@ -298,34 +298,35 @@ def test_creation_without_code_and_local_names(ex):
                       '    citation locator "n° 1":\n'
                       '        mentions @fred\n'
                       '        evidence Birth primary direct @fred as Child, on 1986-05-31\n'
-                      '@p = person from @fred proved\n'
-                      'show @p')
+                      'person from @fred proved\n'
+                      'show P1')
     created = [r for r in results if isinstance(r, Created)]
     assert [(r.kind, r.code, r.name) for r in created] == [
         ("source", "S1", None), ("citation", "C1", None), ("mention", "M1", "@fred"),
-        ("evidence", "E1", None), ("person", "P1", "@p")]
+        ("evidence", "E1", None), ("person", "P1", None)]
     assert all(r.generated for r in created)
     assert created[2].to_data()["name"] == "@fred"
     assert isinstance(results[-1], Dossier) and results[-1].code == "P1"
     # the names live as long as the session (the executor)
     (r,) = run(ex, "from C1:\n    evidence Name primary direct @fred as Holder, given \"F\"")
     assert r.code == "E2"
-    assert ex.names == {"@fred": "M1", "@p": "P1"}
+    assert ex.names == {"@fred": "M1"}
 
 
 def test_local_name_can_open_a_block_and_be_rebound(ex):
-    run(ex, '@acte = source "A"\nfrom @acte:\n    citation locator "p. 1"')
-    assert ex.conn.execute("SELECT code FROM citation").fetchone()[0] == "C1"
-    run(ex, '@acte = source "B"')
-    assert ex.names["@acte"] == "S2"
+    run(ex, 'source "A":\n    @acte = citation locator "p. 1"\n'
+            'from @acte:\n    mentions @m')
+    assert ex.conn.execute("SELECT id_citation FROM mention").fetchone()[0] == "C1"
+    run(ex, 'from S1:\n    @acte = citation locator "p. 2"')
+    assert ex.names["@acte"] == "C2"
 
 
 def test_block_of_a_new_question(ex):
     run(ex, 'source "A":\n    citation:\n        mentions @m\n'
             '        @e = evidence Birth @m as Child\n'
-            '@p = person from @m proved\n'
-            'question Birth "Naissance" about @p:\n'
-            '    conclude retained proved @p as Child supported by @e')
+            'person from @m proved\n'
+            'question Birth "Naissance" about P1:\n'
+            '    conclude retained proved P1 as Child supported by @e')
     assert tuple(ex.conn.execute("SELECT code, status FROM conclusion").fetchone()) == ("K1", "retained")
 
 
@@ -340,7 +341,8 @@ def test_local_name_errors(ex, text, fragment):
 
 def test_failed_statement_binds_no_name(ex):
     with pytest.raises(DslError):
-        run(ex, '@x = place "P" in L9')
+        run(ex, 'source "A":\n    citation:\n        mentions @m\n'
+                '        @x = evidence Birth @m as Bogus')
     assert "@x" not in ex.names
 
 

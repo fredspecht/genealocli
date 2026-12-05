@@ -2,7 +2,7 @@
 
 Console web pour saisir et interroger une base généalogique **centrée sur la preuve** avec un DSL : SQLite, Python, mots-clés du DSL en anglais, coloration syntaxique de la saisie.
 
-La grammaire (version 0.16) est décrite dans [`docs/genealogy_dsl_grammar.md`](docs/genealogy_dsl_grammar.md) et le modèle de données dans [`docs/genealogy_mld.md`](docs/genealogy_mld.md).
+La grammaire (version 0.17) est décrite dans [`docs/genealogy_dsl_grammar.md`](docs/genealogy_dsl_grammar.md) et le modèle de données dans [`docs/genealogy_mld.md`](docs/genealogy_mld.md).
 
 ## Installation
 
@@ -85,7 +85,7 @@ show P1
 ## Ce qui est implémenté
 
 - **Toute la grammaire 0.10** : sources, citations, lieux, mentions (`mentions @jean, @marie`, seule forme de création), preuves, personnes (avec leurs questions : `with questions Name, Birth` ou `default`, réglage `set default questions`), identifications, questions, conclusions, `retain` / `reject` / `propose`, `link`, blocs `from` imbriqués.
-- **Codes attribués automatiquement** : on crée un objet sans code, l'application attribue le suivant (`S`, `C`, `M`, `E`, `P`, `Q`, `K`, `L` + numéro libre) et l'affiche dans le message de création. Une création de source, de citation ou de question terminée par `:` ouvre son bloc ; `@nom = …` donne un nom local, utilisable à la place d'un code pendant le script ou la session.
+- **Codes attribués automatiquement** : on crée un objet sans code, l'application attribue le suivant (`S`, `C`, `M`, `E`, `P`, `Q`, `K`, `L` + numéro libre) et l'affiche dans le message de création. Une création de source, de citation ou de question terminée par `:` ouvre son bloc  ; dans un bloc, `@nom = …` donne un nom local, utilisable à la place d'un code pendant le script ou la session (au premier niveau, c'est une erreur de syntaxe : lieux, personnes, sources et questions se désignent par leur code).
 - **Requêtes de lecture** : `list sources`, `list places`, `list citations [of S]`, `list questions [of P]`, `list evidences [of C|S|P]`, `show P|S|C|M` (dossier complet d'une personne : identifications, questions, conclusions et preuves avec citation et source ; fiche d'une source, d'une citation ou d'une mention). Le résultat des requêtes est en français, les mots-clés restent en anglais.
 - **Règles sémantiques** de la grammaire : code unique dans toute la base, type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.
 - **Exécution** : chaque instruction est atomique et écrite immédiatement ; un script s'arrête à la première erreur, avec son numéro de ligne.
@@ -114,7 +114,7 @@ src/genealocli/
   web/server.py   console web : serveur HTTP et API JSON
   web/static/     page de la console web (HTML, CSS, JavaScript)
   cli.py          point d'entrée : lance le serveur web
-examples/         exemples A, B et D de la grammaire ; e_famille.gen : une famille (parents, deux unions, enfants) ; f_liens.gen : liens entre mentions (fille, frère, oncle) et sexe
+examples/         exemples A, B et D de la grammaire ; e_famille.gen : une famille (parents, deux unions, enfants) ; f_liens.gen : liens entre mentions (fille, frère, oncle) et sexe (chacun se charge sur une base vide : les personnes et lieux y sont désignés par leur code, P1, L1…)
 tests/            pytest
 ```
 

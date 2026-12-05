@@ -672,6 +672,8 @@ class _Parser:
             if first.value.lower() in KEYWORDS:
                 self.err(f"'{first.raw}' is a reserved word and cannot be used "
                          "as a code", first)
+            if first.raw.startswith("@") and not in_block:
+                self.err("a local name (@name) can only be defined inside a block", first)
             code = normalize_code(first.value)
             cur.next()
             cur.next()

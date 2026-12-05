@@ -185,15 +185,16 @@ def test_completion_of_local_names_and_creation_blocks(base):
 
 
 def test_signature_with_a_local_name():
-    sig = signature('@acte = source "a"', 18)
-    assert sig["topic"] == "source" and sig["signature"].startswith("[@nom =]")
+    text = 'from C1:\n    @e = evidence Birth'
+    sig = signature(text, len(text))
+    assert sig["topic"] == "evidence" and sig["signature"].startswith("[@nom =]")
 
 
 def test_web_shows_the_given_code_and_name():
     console = Console(connect(":memory:"), ":memory:")
-    res = console.run('@acte = source "A":\n    citation locator "p. 1"\n')
+    res = console.run('source "A":\n    @acte = citation locator "p. 1"\n')
     assert [(r["kind"], r["code"], r["name"]) for r in res["results"]] == [
-        ("source", "S1", "@acte"), ("citation", "C1", None)]
+        ("source", "S1", None), ("citation", "C1", "@acte")]
     items = console.complete("from @", 6)["items"]
     assert [i["text"] for i in items] == ["@acte"]
 

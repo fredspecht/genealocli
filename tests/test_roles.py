@@ -90,12 +90,12 @@ def test_version_3_base_is_upgraded(tmp_path):
 
 
 FAMILY = """\
-@pa = person
-@ma = person
-@h = person
-@w = person
-@wf = person
-@kid = person
+person
+person
+person
+person
+person
+person
 source "Register":
     citation locator "f. 1":
         mentions @mh, @mw, @mhf, @mhm, @mwf
@@ -103,9 +103,9 @@ source "Register":
         mentions @md, @ms, @mdf
         @ed = evidence Death @md as Deceased, @ms as Spouse, @mdf as Father
 question Marriage "m":
-    conclude retained proved @h as Husband, @w as Wife, @pa as HusbandFather, @ma as HusbandMother, @wf as WifeFather supported by @em
+    conclude retained proved P3 as Husband, P4 as Wife, P1 as HusbandFather, P2 as HusbandMother, P5 as WifeFather supported by @em
 question Death "d":
-    conclude retained proved @kid as Deceased, @h as Spouse, @pa as Father supported by @ed
+    conclude retained proved P6 as Deceased, P3 as Spouse, P1 as Father supported by @ed
 """
 
 

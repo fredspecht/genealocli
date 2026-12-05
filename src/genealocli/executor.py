@@ -9,7 +9,6 @@ first error; statements already run stay in the base.
 from __future__ import annotations
 
 import dataclasses
-import re
 import sqlite3
 from contextlib import contextmanager
 from typing import Iterator, Optional
@@ -46,7 +45,7 @@ class Executor:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self.conn = conn
         self._src_lines: list = []
-        # Local names (`@fred = person`, `mentions @fred`) -> code given by the application.
+        # Local names (`@e = evidence` in a block, `mentions @fred`) -> code given by the application.
         # They live as long as the executor: the script, or the console session.
         self.names: dict = {}
 
@@ -463,7 +462,6 @@ class Executor:
             # One question per fact type, about the new person, in the same
             # statement: the person never exists without them.
             who = queries.mention_name_of(self.conn, pid) or code
-            prefix = n.code if n.code and n.code.startswith("@") else None
             for fact_id, fact in types:
                 qcode = next_code(self.conn, "question")
                 label = queries.question_label(fact, who)
@@ -471,9 +469,7 @@ class Executor:
                     "INSERT INTO question (code, id_fact_type, label) VALUES (?,?,?)",
                     (qcode, fact_id, label))
                 self.conn.execute("INSERT INTO question_person VALUES (?,?)", (qcode, pid))
-                qname = f"{prefix}_{re.sub(r'[^A-Za-z0-9]+', '_', fact).strip('_').lower()}" \
-                    if prefix else None
-                created.append(Created("question", qcode, n.line, True, qname, label=label))
+                created.append(Created("question", qcode, n.line, True, label=label))
         return created if len(created) > 1 else created[0]
 
     def _question_types(self, n: Person) -> list:

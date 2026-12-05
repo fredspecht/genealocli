@@ -20,7 +20,7 @@ from .results import DslError
 
 _WORD_BEFORE = re.compile(r"@?[A-Za-z][A-Za-z0-9_-]*$|@$")
 _STMT_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?([A-Za-z]+)")
-# `@fred = person`: a local name defined in the text being typed.
+# `@e = evidence …` (in a block): a local name defined in the text being typed.
 _NAME_DEF = re.compile(r"(@[A-Za-z][A-Za-z0-9_-]*)\s*=\s*([A-Za-z]+)")
 # `mentions @jean, @paul`: several mentions named on one line.
 _MENTIONS_LINE = re.compile(r"^\s*mentions\b(.*)$", re.I | re.M)
@@ -57,7 +57,7 @@ _LIST_TAIL = re.compile(r"\b(by|about)\s+[A-Za-z0-9_\-]+(?:\s*,\s*[A-Za-z0-9_\-]
 _BLOCK_ITEMS = {"source": {"citation", "from"}, "citation": {"mention", "mentions", "evidence"},
                 "question": {"conclude"}}
 _FROM_LINE = re.compile(r"\s*from\s+(@?[A-Za-z][A-Za-z0-9_-]*)\s*:\s*$", re.I)
-# A creation that opens its own block: `source "Acte":`, `@q = question ...:`.
+# A creation that opens its own block: `source "Acte":`, `@c = citation ...:`.
 _HEAD_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?(source|citation|question)\b.*:\s*$",
                         re.I)
 

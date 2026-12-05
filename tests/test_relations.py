@@ -25,17 +25,17 @@ source "Register":
         @ed = evidence Death primary direct @d_pierre as Deceased, @d_marie as Declarant,
             @d_anne as Wife of @d_pierre, @d_marie as Daughter of @d_pierre,
             @d_jean as Brother of @d_pierre
-@pierre = person from @b_pierre proved
-@anne = person from @b_anne proved
-@marie = person from @b_marie proved
-@joseph = person from @j_joseph proved
-@jean = person from @j_jean proved
-identify @j_pierre as @pierre retained probable
-identify @j_anne as @anne retained probable
-identify @d_pierre as @pierre retained probable
-identify @d_anne as @anne retained probable
-identify @d_marie as @marie retained probable
-identify @d_jean as @jean retained probable
+person from @b_pierre proved
+person from @b_anne proved
+person from @b_marie proved
+person from @j_joseph proved
+person from @j_jean proved
+identify @j_pierre as P1 retained probable
+identify @j_anne as P2 retained probable
+identify @d_pierre as P1 retained probable
+identify @d_anne as P2 retained probable
+identify @d_marie as P3 retained probable
+identify @d_jean as P5 retained probable
 """
 # Codes: C1 M1-M3 E1; C2 M4-M7 E2; C3 M8 (Pierre) M9 (Anne) M10 (Marie) M11 (Jean) E3.
 # Persons: P1 Pierre, P2 Anne, P3 Marie, P4 Joseph, P5 Jean.
@@ -215,7 +215,7 @@ def test_siblings_from_common_parents(ex):
 def test_parent_from_a_link_only(ex):
     run(ex, "source \"Census\":\n    citation:\n        mentions @x, @y\n"
             "        evidence Residence @x as Holder, @y as Son of @x\n"
-            "@px = person from @x proved\n@py = person from @y proved")
+            "person from @x proved\nperson from @y proved")
     child = run(ex, "show P7")[0].family
     assert [(p["role"], p["code"], p["evidence"]) for p in child["parents"]] == [
         ("Parent", "P6", ["E4"])]
