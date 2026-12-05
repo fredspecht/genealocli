@@ -896,7 +896,7 @@ function renderFamily(d) {
       el("td", {}, el("span", { class: "row" }, codeLink(o.code), el("span", {}, o.name || "(aucun nom conclu)"), famLife(o))),
       el("td", {}, el("span", { class: "row" }, famCodes(o), famBadges(o))))))) : null;
   const siblings = f.siblings.map((c) => el("li", {},
-    el("div", { class: "tn" + famOff(c) }, el("span", { class: "fam-role" }, { M: "frère", F: "sœur" }[c.sex] || "frère ou sœur"),
+    el("div", { class: "tn" + famOff(c) },
       codeLink(c.code), el("span", {}, c.name || "(aucun nom conclu)"), famLife(c), famBadges(c), famCodes(c))));
 
   const me = el("li", {}, el("div", { class: "tn current" }, codeLink(d.code),
