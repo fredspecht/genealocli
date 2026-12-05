@@ -11,6 +11,7 @@ from typing import Optional
 from .dates import format_stored
 from .fr import fr
 from .results import CitationSheet, Dossier, EvidenceSheet, MentionSheet, SourceSheet, Table
+from .relations import FAMILY_KINDS, INVERSE, RELATIONS, kind_label
 from .roles import OWN_ROLES, PARENT_KINSHIPS, SPOUSE_KINSHIPS
 
 
@@ -223,7 +224,7 @@ def _person_name(conn, person_id: str) -> Optional[str]:
 # and Spouse of a death or a burial make a couple. The children are grouped by
 # their other parent: one union per spouse.
 _STATUS_RANK = {"retained": 0, "proposed": 1}
-PARENT_SIDES = ("Father", "Mother")
+PARENT_SIDES = ("Father", "Mother", "Parent")
 
 
 def _life(conn, person_id: str) -> dict:
@@ -317,9 +318,58 @@ def _family_facts(conn, person_id: str) -> list:
     return concluded + sorted(evidences.values(), key=lambda x: _code_key(x["code"]))
 
 
-def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
-    """Parents, and unions (spouse, marriage, children) of a person. Each
-    link lists the conclusions and the evidences that give it."""
+def person_sex(conn, person_id: str) -> dict:
+    """Sex of a person, from the mentions identified with them (identification
+    not rejected): value M, F, None (unknown) or "conflict" when the
+    documents disagree; `mentions`: (mention, sex) of those that give one."""
+    rows = [tuple(r) for r in conn.execute(
+        "SELECT m.code, m.sex FROM identification i JOIN mention m ON m.code = i.id_mention"
+        " WHERE i.id_person = ? AND i.status <> 'rejected' AND m.sex IS NOT NULL"
+        " ORDER BY m.code COLLATE code_order", (person_id,))]
+    sexes = {x for _, x in rows}
+    value = None if not sexes else sexes.pop() if len(sexes) == 1 else "conflict"
+    return {"value": value, "mentions": [{"mention": m, "sex": x} for m, x in rows]}
+
+
+def _person_relations(conn, person_id: str) -> list:
+    """The links between mentions (evidences) that concern a person, seen
+    from the person: (evidence, kind of the person towards the other, French
+    label, other person). A link is read through the identifications that
+    are not rejected."""
+    out = []
+    for r in conn.execute(
+            "SELECT x.id_evidence, t.label, t.kind, i1.id_person AS a, i2.id_person AS b"
+            " FROM mention_relation x JOIN relation_type t USING (id_relation_type)"
+            " JOIN identification i1 ON i1.id_mention = x.id_mention AND i1.status <> 'rejected'"
+            " JOIN identification i2 ON i2.id_mention = x.id_mention_to AND i2.status <> 'rejected'"
+            " WHERE (i1.id_person = ? OR i2.id_person = ?) AND i1.id_person <> i2.id_person"
+            " ORDER BY x.id_evidence COLLATE code_order", (person_id, person_id)):
+        if r["a"] == person_id:
+            label = RELATIONS[r["label"]][2] if r["label"] in RELATIONS else r["label"]
+            out.append((r["id_evidence"], r["kind"], label, r["b"]))
+        else:
+            kind = INVERSE.get(r["kind"], r["kind"])
+            out.append((r["id_evidence"], kind,
+                        kind_label(kind, person_sex(conn, person_id)["value"]), r["a"]))
+    return out
+
+
+def _merge_link(entry: dict, other: dict) -> None:
+    """Adds the conclusions and evidences of a link to another one."""
+    for c in other["conclusions"]:
+        if c not in entry["conclusions"]:
+            entry["conclusions"].append(c)
+    for e in other["evidence"]:
+        if e not in entry["evidence"]:
+            entry["evidence"].append(e)
+    if _STATUS_RANK.get(other["status"], 9) < _STATUS_RANK.get(entry["status"], 9):
+        entry["status"], entry["confidence"] = other["status"], other.get("confidence")
+
+
+def person_family(conn: sqlite3.Connection, person_id: str, siblings: bool = True) -> dict:
+    """Parents, unions (spouse, marriage, children), siblings and other links
+    of a person. Each link lists the conclusions and the evidences that give
+    it: roles of the facts, and links between mentions in the evidences."""
     parents, unions = {}, {}
 
     def union(spouse):
@@ -369,6 +419,53 @@ def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
                                          "date": (_dates(conn, column, k["code"], "fr")
                                                   .get("start", {}).get("text"))}
 
+    # Links written between mentions (`M1 as Daughter of M2`).
+    brothers, others = {}, {}
+    for evidence, kind, label, other in _person_relations(conn, person_id):
+        k = {"from": "evidence", "code": evidence}
+        if kind == "child":         # the other is a parent
+            sex = person_sex(conn, other)["value"]
+            side = {"M": "Father", "F": "Mother"}.get(sex, "Parent")
+            entry = parents.get((side, other))
+            if entry is None:
+                entry = parents[(side, other)] = _new_link({**_relative(conn, other), "role": side})
+            _link(entry, k)
+        elif kind == "parent":      # the other is a child
+            u = next((u for u in unions.values() if other in u["children"]), None) or union(None)
+            entry = u["children"].get(other)
+            if entry is None:
+                entry = u["children"][other] = _new_link(_relative(conn, other))
+            _link(entry, k)
+        elif kind == "spouse":
+            union(other)
+        elif kind == "sibling":
+            entry = brothers.get(other)
+            if entry is None:
+                entry = brothers[other] = _new_link(_relative(conn, other))
+            _link(entry, k)
+        else:
+            entry = others.get((label, other))
+            if entry is None:
+                entry = others[(label, other)] = _new_link({**_relative(conn, other),
+                                                            "label": label})
+            _link(entry, k)
+
+    # The other children of the parents are siblings too.
+    if siblings:
+        for (_, p) in parents:
+            for u in person_family(conn, p, siblings=False)["unions"]:
+                for c in u["children"]:
+                    if c["code"] == person_id:
+                        continue
+                    entry = brothers.get(c["code"])
+                    if entry is None:
+                        entry = brothers[c["code"]] = _new_link(
+                            {k: v for k, v in c.items()
+                             if k not in ("conclusions", "evidence", "status", "confidence")})
+                    _merge_link(entry, c)
+    for entry in brothers.values():
+        entry["sex"] = person_sex(conn, entry["code"])["value"]
+
     def born(c):
         return _day(conn, c["birth"]["conclusion"]) if c.get("birth") else float("inf")
 
@@ -382,7 +479,9 @@ def person_family(conn: sqlite3.Connection, person_id: str) -> dict:
     out_unions.sort(key=lambda x: x[1])
     order = {r: i for i, r in enumerate(PARENT_SIDES)}
     return {"parents": [v for _, v in sorted(parents.items(), key=lambda x: (order[x[0][0]], _code_key(x[0][1])))],
-            "unions": [u for u, _ in out_unions]}
+            "unions": [u for u, _ in out_unions],
+            "siblings": sorted(brothers.values(), key=lambda c: (born(c), _code_key(c["code"]))),
+            "others": sorted(others.values(), key=lambda c: _code_key(c["code"]))}
 
 
 def _code_key(code: str):
@@ -418,6 +517,7 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
             "conclusions": _conclusions_for(conn, r["code"]),
         })
     dossier.family = person_family(conn, person_id)
+    dossier.sex = person_sex(conn, person_id)
     return dossier
 
 
@@ -448,6 +548,10 @@ def citation_sheet(conn: sqlite3.Connection, citation_id: str, code: str,
     return sheet
 
 
+def _relation_label(label: str) -> str:
+    return RELATIONS[label][2] if label in RELATIONS else label
+
+
 _EVIDENCE_SQL = ("SELECT e.code, ft.label AS fact_type, e.information_quality,"
                  " e.evidence_kind, e.place_text, e.description, e.id_citation FROM evidence e"
                  " JOIN fact_type ft USING (id_fact_type) WHERE {} ORDER BY e.code COLLATE code_order")
@@ -472,6 +576,11 @@ def _evidences(conn, where: str, value: str) -> list:
                 " JOIN role ro USING (id_role) WHERE i.id_evidence = ?"
                 " ORDER BY i.id_mention COLLATE code_order",
                 (eid,))],
+            "relations": [{"mention": x[0], "relation": x[1], "label": _relation_label(x[1]),
+                           "target": x[2]} for x in conn.execute(
+                "SELECT x.id_mention, t.label, x.id_mention_to FROM mention_relation x"
+                " JOIN relation_type t USING (id_relation_type) WHERE x.id_evidence = ?"
+                " ORDER BY x.id_mention COLLATE code_order, x.rowid", (eid,))],
             "conclusions": [dict(k) for k in conn.execute(
                 "SELECT k.code, ce.stance, q.code AS question, ft.label AS fact_type,"
                 " k.status, k.confidence FROM conclusion_evidence ce"
@@ -549,7 +658,18 @@ def mention_sheet(conn: sqlite3.Connection, mention_id: str, code: str,
                 "end": end.get("text"), "place": e["place_text"],
                 "attributes": _attributes(conn, "evidence", e["code"]), "roles": []}
         entry["roles"].append(e["role"])
-    sheet.evidences = list(evidences.values())
+    # Evidences where the mention is only in a link.
+    for (e,) in conn.execute(
+            "SELECT DISTINCT id_evidence FROM mention_relation WHERE ? IN (id_mention, id_mention_to)",
+            (mention_id,)).fetchall():
+        if e not in evidences:
+            (entry,) = _evidences(conn, "e.code = ?", e)
+            evidences[e] = {k: entry[k] for k in ("code", "fact_type", "quality", "kind", "date",
+                                                  "written", "end", "place", "attributes")}
+            evidences[e]["roles"] = []
+    sheet.evidences = sorted(evidences.values(), key=lambda x: _code_key(x["code"]))
+    sheet.sex = _mention_sex(conn, mention_id)
+    sheet.relations = _mention_relations(conn, mention_id)
 
     for i in conn.execute(
             "SELECT i.id_person AS person, i.status, i.confidence, i.justification"
@@ -559,6 +679,45 @@ def mention_sheet(conn: sqlite3.Connection, mention_id: str, code: str,
     sheet.chain = _chain(conn, r[2])
     return sheet
 
+
+
+def _mention_sex(conn, mention_id: str) -> dict:
+    """Sex of a mention and what gives it: roles and links of the evidences."""
+    sex = conn.execute("SELECT sex FROM mention WHERE code = ?", (mention_id,)).fetchone()[0]
+    sources = []
+    if sex:
+        for r in conn.execute(
+                "SELECT i.id_evidence, r.label, NULL FROM involvement i JOIN role r USING (id_role)"
+                " WHERE i.id_mention = ? AND r.sex = ?"
+                " UNION ALL SELECT x.id_evidence, t.label, x.id_mention_to FROM mention_relation x"
+                " JOIN relation_type t USING (id_relation_type)"
+                " WHERE x.id_mention = ? AND t.sex = ?", (mention_id, sex, mention_id, sex)):
+            sources.append({"evidence": r[0], "label": fr(r[1]) if r[2] is None
+                            else _relation_label(r[1]), "target": r[2]})
+        sources.sort(key=lambda x: _code_key(x["evidence"]))
+    return {"value": sex, "sources": sources}
+
+
+def _mention_relations(conn, mention_id: str) -> list:
+    """Links of a mention, both ways: as written (`direct`) and the inverse
+    of the links written from another mention (`inverse`)."""
+    sex = conn.execute("SELECT sex FROM mention WHERE code = ?", (mention_id,)).fetchone()[0]
+    out = []
+    for r in conn.execute(
+            "SELECT x.id_evidence, t.label, t.kind, x.id_mention, x.id_mention_to"
+            " FROM mention_relation x JOIN relation_type t USING (id_relation_type)"
+            " WHERE ? IN (x.id_mention, x.id_mention_to)"
+            " ORDER BY x.id_evidence COLLATE code_order, x.rowid", (mention_id,)):
+        if r["id_mention"] == mention_id:
+            other, label, direct = r["id_mention_to"], _relation_label(r["label"]), True
+        else:
+            kind = INVERSE.get(r["kind"], r["kind"])
+            other, label, direct = r["id_mention"], kind_label(kind, sex), False
+        out.append({"evidence": r["id_evidence"], "label": label, "mention": other,
+                    "name": _mention_name(conn, other), "direct": direct,
+                    "written": None if direct else
+                    f"{r['id_mention']} {_relation_label(r['label'])} {r['id_mention_to']}"})
+    return out
 
 
 def _chain(conn, source_code: str) -> dict:
@@ -574,7 +733,8 @@ def _chain(conn, source_code: str) -> dict:
             ps = [{"code": i[0], "name": _person_name(conn, i[0]), "status": i[1], "confidence": i[2]}
                   for i in conn.execute("SELECT id_person, status, confidence FROM identification"
                                         " WHERE id_mention = ? ORDER BY status = 'retained' DESC", (m,))]
-            ms.append({"code": m, "name": _mention_name(conn, m), "persons": ps})
+            sex = conn.execute("SELECT sex FROM mention WHERE code = ?", (m,)).fetchone()[0]
+            ms.append({"code": m, "name": _mention_name(conn, m), "sex": sex, "persons": ps})
         cits.append({"code": c[0], "locator": c[1], "mentions": ms})
     return {"source": {"code": source_code, "title": title}, "citations": cits}
 

@@ -1,0 +1,240 @@
+"""Links between mentions (`M1 as Daughter of M2`) and sex (grammar 0.16, schema 5)."""
+
+import sqlite3
+
+import pytest
+
+from genealocli.assist import complete
+from genealocli.database import connect
+from genealocli.dsl.syntax import DslSyntaxError, RelationRef, RoleRef, parse
+from genealocli.executor import DslError, Executor
+from genealocli.help import help_for
+from genealocli.relations import INVERSE, KIND_LABELS, RELATIONS
+
+BASE = """\
+source "Register":
+    citation locator "baptism Marie":
+        mentions @b_marie, @b_pierre, @b_anne
+        evidence Baptism primary direct @b_marie as Baptized, @b_pierre as Father, @b_anne as Mother
+    citation locator "baptism Joseph":
+        mentions @j_joseph, @j_pierre, @j_anne, @j_jean
+        evidence Baptism primary direct @j_joseph as Baptized, @j_pierre as Father,
+            @j_anne as Mother, @j_jean as Godfather, @j_jean as Uncle of @j_joseph
+    citation locator "death Pierre":
+        mentions @d_pierre, @d_anne, @d_marie, @d_jean
+        @ed = evidence Death primary direct @d_pierre as Deceased, @d_marie as Declarant,
+            @d_anne as Wife of @d_pierre, @d_marie as Daughter of @d_pierre,
+            @d_jean as Brother of @d_pierre
+@pierre = person from @b_pierre proved
+@anne = person from @b_anne proved
+@marie = person from @b_marie proved
+@joseph = person from @j_joseph proved
+@jean = person from @j_jean proved
+identify @j_pierre as @pierre retained probable
+identify @j_anne as @anne retained probable
+identify @d_pierre as @pierre retained probable
+identify @d_anne as @anne retained probable
+identify @d_marie as @marie retained probable
+identify @d_jean as @jean retained probable
+"""
+# Codes: C1 M1-M3 E1; C2 M4-M7 E2; C3 M8 (Pierre) M9 (Anne) M10 (Marie) M11 (Jean) E3.
+# Persons: P1 Pierre, P2 Anne, P3 Marie, P4 Joseph, P5 Jean.
+
+
+def run(ex, text):
+    return list(ex.run(text))
+
+
+@pytest.fixture
+def ex():
+    e = Executor(connect(":memory:"))
+    run(e, BASE)
+    return e
+
+
+# ------------------------------------------------------------------ list
+
+def test_every_kind_has_an_inverse_and_labels():
+    for label, (kind, sex, text) in RELATIONS.items():
+        assert INVERSE[INVERSE[kind]] == kind
+        assert kind in KIND_LABELS and sex in (None, "M", "F") and text.endswith(" de")
+
+
+def test_reference_table_follows_the_list(ex):
+    rows = {r[0]: (r[1], r[2]) for r in ex.conn.execute("SELECT label, kind, sex FROM relation_type")}
+    assert rows == {k: (v[0], v[1]) for k, v in RELATIONS.items()}
+
+
+# ------------------------------------------------------------------ syntax
+
+def test_parse_role_and_link():
+    (block,) = parse("from C1:\n    evidence Death M1 as Deceased, M2 as Daughter of m1").statements
+    (ev,) = block.items
+    assert ev.involvements == (RoleRef("M1", "Deceased"),)
+    assert ev.relations == (RelationRef("M2", "Daughter", "M1"),)
+
+
+def test_evidence_with_links_only():
+    (block,) = parse("from C1:\n    evidence Name M2 as Son of M1").statements
+    assert block.items[0].involvements == () and len(block.items[0].relations) == 1
+
+
+def test_link_needs_a_mention_after_of():
+    with pytest.raises(DslSyntaxError, match="expected a mention code"):
+        parse("from C1:\n    evidence Name M2 as Son of")
+
+
+def test_no_link_in_a_conclusion():
+    with pytest.raises(DslSyntaxError, match="unexpected 'of'"):
+        parse("conclude Q1 proved P1 as Father of P2")
+
+
+# ------------------------------------------------------------------ storage
+
+def test_links_are_stored_as_written(ex):
+    rows = [tuple(r) for r in ex.conn.execute(
+        "SELECT x.id_evidence, x.id_mention, t.label, x.id_mention_to FROM mention_relation x"
+        " JOIN relation_type t USING (id_relation_type) ORDER BY x.rowid")]
+    assert rows == [("E2", "M7", "Uncle", "M4"), ("E3", "M9", "Wife", "M8"),
+                    ("E3", "M10", "Daughter", "M8"), ("E3", "M11", "Brother", "M8")]
+
+
+def test_sex_of_the_mentions_from_roles_and_links(ex):
+    sexes = dict(ex.conn.execute("SELECT code, sex FROM mention"))
+    assert sexes["M2"] == "M" and sexes["M3"] == "F"          # Father, Mother
+    assert sexes["M7"] == "M"                                  # Godfather, Uncle of
+    assert sexes["M9"] == "F" and sexes["M10"] == "F" and sexes["M11"] == "M"
+    assert sexes["M1"] is None and sexes["M8"] is None         # Baptized, Deceased
+
+
+def test_contrary_sex_is_refused(ex):
+    with pytest.raises(DslError, match=r"M10 is already female \(E3: Daughter of M8\); "
+                                       r"Son of M8 would make it male"):
+        run(ex, "from C3:\n    evidence Name M10 as Son of M8")
+    with pytest.raises(DslError, match="M1 is male"):
+        run(ex, "from C1:\n    evidence Name M1 as Son of M2, M1 as Daughter of M2")
+
+
+def test_duplicate_link_in_an_evidence_is_refused(ex):
+    with pytest.raises(DslError, match="duplicate link: M10 as Daughter of M8"):
+        run(ex, "from C3:\n    evidence Name M10 as Daughter of M8, M10 as daughter of M8")
+    # the same link in another evidence is another statement of the document
+    run(ex, "from C3:\n    evidence Name M10 as Daughter of M8")
+
+
+def test_unknown_link_self_link_and_other_citation(ex):
+    with pytest.raises(DslError, match="unknown link 'Foo'; known links: Father, Mother"):
+        run(ex, "from C3:\n    evidence Name M10 as Foo of M8")
+    with pytest.raises(DslError, match="cannot be linked to itself"):
+        run(ex, "from C3:\n    evidence Name M10 as Daughter of M10")
+    with pytest.raises(DslError, match="M1 belongs to citation C1, not C3"):
+        run(ex, "from C3:\n    evidence Name M10 as Daughter of M1")
+
+
+def test_version_4_base_is_upgraded(tmp_path):
+    path = tmp_path / "base.db"
+    conn = connect(str(path))
+    run(Executor(conn), BASE)
+    conn.close()
+    raw = sqlite3.connect(path)       # back to version 4
+    raw.execute("DROP TABLE mention_relation")
+    raw.execute("DROP TABLE relation_type")
+    raw.execute("ALTER TABLE mention DROP COLUMN sex")
+    raw.execute("ALTER TABLE role DROP COLUMN sex")
+    raw.execute("PRAGMA user_version = 4")
+    raw.commit()
+    raw.close()
+    conn = connect(str(path))
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
+    sexes = dict(conn.execute("SELECT code, sex FROM mention"))
+    assert sexes["M2"] == "M" and sexes["M3"] == "F" and sexes["M7"] == "M"
+    assert conn.execute("SELECT COUNT(*) FROM relation_type").fetchone()[0] == len(RELATIONS)
+    run(Executor(conn), "from C3:\n    evidence Name M10 as Daughter of M8")
+
+
+# ------------------------------------------------------------------ show
+
+def test_show_evidence_lists_the_links(ex):
+    (e,) = run(ex, "show E3")
+    assert e.relations == [
+        {"mention": "M9", "relation": "Wife", "label": "épouse de", "target": "M8"},
+        {"mention": "M10", "relation": "Daughter", "label": "fille de", "target": "M8"},
+        {"mention": "M11", "relation": "Brother", "label": "frère de", "target": "M8"}]
+    c3 = [c for c in e.chain["citations"] if c["code"] == "C3"][0]
+    assert {m["code"]: m["sex"] for m in c3["mentions"]}["M10"] == "F"
+
+
+def test_show_mention_gives_links_both_ways_and_sex(ex):
+    (m,) = run(ex, "show M8")
+    assert m.sex == {"value": None, "sources": []}
+    assert [(r["label"], r["mention"], r["direct"], r["written"]) for r in m.relations] == [
+        ("conjoint de", "M9", False, "M9 épouse de M8"),
+        ("père ou mère de", "M10", False, "M10 fille de M8"),
+        ("frère ou sœur de", "M11", False, "M11 frère de M8")]
+    (m,) = run(ex, "show M10")
+    assert m.sex == {"value": "F", "sources": [{"evidence": "E3", "label": "fille de",
+                                                "target": "M8"}]}
+    assert [(r["label"], r["mention"], r["direct"]) for r in m.relations] == [
+        ("fille de", "M8", True)]
+
+
+def test_mention_with_a_link_only_lists_its_evidence(ex):
+    run(ex, "from C3:\n    evidence Name M9 as Holder, M10 as Daughter of M9")
+    (m,) = run(ex, "show M10")
+    assert [(e["code"], e["roles"]) for e in m.evidences] == [
+        ("E3", ["Declarant"]), ("E4", [])]
+
+
+def test_person_sex(ex):
+    assert run(ex, "show P3")[0].sex == {"value": "F", "mentions": [{"mention": "M10", "sex": "F"}]}
+    assert run(ex, "show P4")[0].sex["value"] is None
+    run(ex, "from C1:\n    evidence Name M1 as Son of M2")       # M1 is Marie's baptism
+    sex = run(ex, "show P3")[0].sex
+    assert sex["value"] == "conflict" and {m["mention"] for m in sex["mentions"]} == {"M1", "M10"}
+
+
+def test_family_from_links(ex):
+    jean = run(ex, "show P5")[0].family
+    assert [(s["code"], s["sex"], s["evidence"]) for s in jean["siblings"]] == [("P1", "M", ["E3"])]
+    assert [(o["label"], o["code"], o["evidence"]) for o in jean["others"]] == [
+        ("oncle de", "P4", ["E2"])]
+    pierre = run(ex, "show P1")[0].family
+    assert [(s["code"], s["evidence"]) for s in pierre["siblings"]] == [("P5", ["E3"])]
+    assert pierre["unions"][0]["spouse"]["code"] == "P2"
+    assert [c["code"] for c in pierre["unions"][0]["children"]] == ["P3", "P4"]
+    joseph = run(ex, "show P4")[0].family
+    assert [(o["label"], o["code"]) for o in joseph["others"]] == [("neveu ou nièce de", "P5")]
+
+
+def test_siblings_from_common_parents(ex):
+    marie = run(ex, "show P3")[0].family
+    assert [(p["role"], p["code"]) for p in marie["parents"]] == [("Father", "P1"), ("Mother", "P2")]
+    assert [(s["code"], s["evidence"]) for s in marie["siblings"]] == [("P4", ["E2"])]
+
+
+def test_parent_from_a_link_only(ex):
+    run(ex, "source \"Census\":\n    citation:\n        mentions @x, @y\n"
+            "        evidence Residence @x as Holder, @y as Son of @x\n"
+            "@px = person from @x proved\n@py = person from @y proved")
+    child = run(ex, "show P7")[0].family
+    assert [(p["role"], p["code"], p["evidence"]) for p in child["parents"]] == [
+        ("Parent", "P6", ["E4"])]
+    parent = run(ex, "show P6")[0].family
+    assert parent["unions"][0]["spouse"] is None
+    assert [c["code"] for c in parent["unions"][0]["children"]] == ["P7"]
+
+
+# ------------------------------------------------------------------ console
+
+def test_completion_offers_links_in_an_evidence(ex):
+    text = "from C3:\n    evidence Death M8 as Deceased, M10 as Daugh"
+    items = complete(text, len(text), ex.conn)["items"]
+    assert [(i["text"], i["kind"]) for i in items] == [("Daughter", "lien"), ("DaughterInLaw", "lien")]
+    text = "conclude Q1 proved P1 as Daugh"
+    assert complete(text, len(text), ex.conn)["items"] == []
+
+
+def test_help_links():
+    topic = help_for("help relations").topic
+    assert topic.name == "relations" and "Daughter (fille de)" in topic.syntax
+    assert help_for("aide sexe").topic.name == "relations"

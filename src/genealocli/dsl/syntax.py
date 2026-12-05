@@ -95,6 +95,15 @@ class RoleRef:
 
 
 @dataclass(frozen=True)
+class RelationRef:
+    """`CODE as RELATION of CODE`, in an evidence: a link between two
+    mentions, as written (`@marie as Daughter of @pierre`)."""
+    code: str
+    relation: str
+    target: str
+
+
+@dataclass(frozen=True)
 class Attribute:
     kind: str                           # given | family | nickname | occupation | custom
     value: str
@@ -153,6 +162,7 @@ class Evidence:
     code: Optional[str]
     fact_type: str
     involvements: tuple = ()            # tuple of RoleRef (mention code, role)
+    relations: tuple = ()               # tuple of RelationRef (mention, link, mention)
     quality: Optional[str] = None       # primary | secondary
     kind: Optional[str] = None          # direct | indirect
     start: Optional[DateSpec] = None
@@ -333,7 +343,7 @@ _ASSIGNABLE = frozenset(
 # Statements that may end with ':' to open the block of the object they create.
 _BLOCK_OWNERS = (Source, Citation, Question)
 
-_EVIDENCE_EXPECTED = ("a clause: 'CODE as ROLE', primary, secondary, direct, "
+_EVIDENCE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', primary, secondary, direct, "
                       "indirect, on, until, at, given, family, nickname, "
                       "occupation, attribute, note")
 _CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', on, until, at, given, family, "
@@ -765,14 +775,19 @@ class _Parser:
             "note": self._string_clause(cur, got, "note", "a string after 'note'"),
         }
 
-    def _role_clause(self, cur: _Cursor, bucket: list):
-        """Fallback clause `CODE as ROLE`."""
+    def _role_clause(self, cur: _Cursor, bucket: list, relations: Optional[list] = None):
+        """Fallback clause `CODE as ROLE`; with `relations` (in an evidence),
+        also `CODE as RELATION of CODE`."""
         def fallback(tok):
             if (tok.kind == "WORD" and tok.value.lower() not in KEYWORDS
                     and cur.is_word(cur.peek(1), "as")):
                 cur.next()
                 cur.next()
-                bucket.append(RoleRef(tok.value, cur.name("a role")))
+                name = cur.name("a role" if relations is None else "a role or a link")
+                if relations is not None and cur.accept("of"):
+                    relations.append(RelationRef(tok.value, name, cur.code("a mention code")))
+                else:
+                    bucket.append(RoleRef(tok.value, name))
                 return True
             return False
         return fallback
@@ -906,7 +921,7 @@ class _Parser:
 
     def _evidence(self, cur, kw, code, in_block):
         fact_type = cur.name("a fact type")
-        got: dict = {"involvements": [], "attributes": []}
+        got: dict = {"involvements": [], "relations": [], "attributes": []}
         handlers = self._common_handlers(cur, got, allow_written=True)
 
         def quality(tok):
@@ -924,10 +939,12 @@ class _Parser:
                                       "a string (place as written)"),
         })
         self._clauses(cur, handlers, _EVIDENCE_EXPECTED,
-                      fallback=self._role_clause(cur, got["involvements"]))
-        if not got["involvements"]:
-            self.err("evidence needs at least one 'CODE as ROLE' clause", kw)
+                      fallback=self._role_clause(cur, got["involvements"], got["relations"]))
+        if not got["involvements"] and not got["relations"]:
+            self.err("evidence needs at least one 'CODE as ROLE' or "
+                     "'CODE as LINK of CODE' clause", kw)
         got["involvements"] = tuple(got["involvements"])
+        got["relations"] = tuple(got["relations"])
         got["attributes"] = tuple(got["attributes"])
         return Evidence(kw.line, code, fact_type, **got)
 

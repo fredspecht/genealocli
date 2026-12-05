@@ -25,7 +25,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -55,7 +55,18 @@ CREATE TABLE role (
     label   TEXT NOT NULL UNIQUE,
     kinship TEXT CHECK (kinship IN ('principal', 'father', 'mother', 'husband', 'wife',
                                     'husband_father', 'husband_mother', 'wife_father',
-                                    'wife_mother', 'spouse'))
+                                    'wife_mother', 'spouse')),
+    sex     TEXT CHECK (sex IN ('M', 'F'))      -- sex given by the role, if any
+);
+
+-- Links between two mentions (`M1 as Daughter of M2`): closed list, written
+-- by relations.py at each opening of the base. kind: parent, child, spouse,
+-- sibling... (its inverse is computed); sex: given by the word, if any.
+CREATE TABLE relation_type (
+    id_relation_type INTEGER PRIMARY KEY,
+    label            TEXT NOT NULL UNIQUE,
+    kind             TEXT NOT NULL,
+    sex              TEXT CHECK (sex IN ('M', 'F'))
 );
 
 -- Roles allowed for each fact type (in evidences and conclusions).
@@ -120,6 +131,8 @@ CREATE TABLE mention (
     code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
     id_citation TEXT    NOT NULL REFERENCES citation (code) ON DELETE RESTRICT,
+    -- sex given by the document (roles and links of the mention), if any
+    sex         TEXT CHECK (sex IN ('M', 'F')),
     UNIQUE (code, id_citation)
 );
 
@@ -159,6 +172,25 @@ CREATE TABLE involvement (
     FOREIGN KEY (id_evidence, id_citation)
         REFERENCES evidence (code, id_citation) ON DELETE CASCADE,
     FOREIGN KEY (id_mention, id_citation)
+        REFERENCES mention (code, id_citation) ON DELETE CASCADE
+);
+
+-- A link written in an evidence between two mentions of its citation:
+-- "id_mention is <relation> of id_mention_to" (M1 as Daughter of M2).
+-- Stored as written; the inverse link is computed when read.
+CREATE TABLE mention_relation (
+    id_evidence      TEXT    NOT NULL,
+    id_mention       TEXT    NOT NULL,
+    id_relation_type INTEGER NOT NULL REFERENCES relation_type (id_relation_type),
+    id_mention_to    TEXT    NOT NULL,
+    id_citation      TEXT    NOT NULL,
+    PRIMARY KEY (id_evidence, id_mention, id_relation_type, id_mention_to),
+    CHECK (id_mention <> id_mention_to),
+    FOREIGN KEY (id_evidence, id_citation)
+        REFERENCES evidence (code, id_citation) ON DELETE CASCADE,
+    FOREIGN KEY (id_mention, id_citation)
+        REFERENCES mention (code, id_citation) ON DELETE CASCADE,
+    FOREIGN KEY (id_mention_to, id_citation)
         REFERENCES mention (code, id_citation) ON DELETE CASCADE
 );
 
@@ -310,6 +342,8 @@ CREATE INDEX idx_mention_citation     ON mention (id_citation);
 CREATE INDEX idx_evidence_citation    ON evidence (id_citation);
 CREATE INDEX idx_evidence_type        ON evidence (id_fact_type);
 CREATE INDEX idx_involvement_mention  ON involvement (id_mention);
+CREATE INDEX idx_relation_mention     ON mention_relation (id_mention);
+CREATE INDEX idx_relation_mention_to  ON mention_relation (id_mention_to);
 CREATE INDEX idx_question_type        ON question (id_fact_type);
 CREATE INDEX idx_question_person      ON question_person (id_person);
 CREATE INDEX idx_conclusion_question  ON conclusion (id_question);

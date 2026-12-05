@@ -62,7 +62,8 @@ class Dossier:
     name: Optional[str] = None  # retained name, shown next to the code
     identifications: list = field(default_factory=list)
     questions: list = field(default_factory=list)
-    family: dict = field(default_factory=dict)  # parents, unions (spouse, marriage, children)
+    family: dict = field(default_factory=dict)  # parents, unions, siblings, others
+    sex: dict = field(default_factory=dict)     # value (M, F, None, conflict), mentions
     line: int = 0
 
     def to_data(self) -> dict:
@@ -123,6 +124,8 @@ class MentionSheet:
     evidences: list = field(default_factory=list)
     identifications: list = field(default_factory=list)
     chain: dict = field(default_factory=dict)        # source -> citations -> mentions -> persons
+    sex: dict = field(default_factory=dict)          # value (M, F or None), sources
+    relations: list = field(default_factory=list)    # links, both ways
     line: int = 0
 
     def to_data(self) -> dict:
@@ -147,6 +150,7 @@ class EvidenceSheet:
     note: Optional[str] = None
     attributes: list = field(default_factory=list)
     roles: list = field(default_factory=list)        # mention, role
+    relations: list = field(default_factory=list)    # mention, relation, label, target
     conclusions: list = field(default_factory=list)
     citation: dict = field(default_factory=dict)     # code, locator, text
     source: dict = field(default_factory=dict)       # code, title, url

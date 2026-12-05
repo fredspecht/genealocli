@@ -28,12 +28,15 @@ citation(code | #id_source, locator, transcription)
 ## Couche preuve
 
 ```
-mention(code | #id_citation)
+mention(code | #id_citation, sex)
 evidence(code | #id_citation, #id_fact_type, information_quality,
                evidence_kind, description, place_text)
 evidence_attribute(#id_evidence, rank | #id_attribute_type, value)
 involvement(#id_evidence, #id_mention, #id_role | #id_citation)
+mention_relation(#id_evidence, #id_mention, #id_relation_type, #id_mention_to | #id_citation)
 ```
+
+`mention_relation` : un lien écrit dans une preuve entre deux mentions de sa citation (`M10 as Daughter of M8`), gardé tel qu'écrit ; l'inverse est calculé à la lecture. `relation_type(id_relation_type | label, kind, sex)` est une table de référence remplie par `relations.py` ; `role` reçoit aussi une colonne `sex`. `mention.sex` (M ou F) est le sexe donné par les rôles et les liens de la mention (schéma version 5).
 
 ## Couche conclusion
 

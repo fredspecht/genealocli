@@ -429,3 +429,11 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: 14.5px/1.5 
 .fam-k { color: var(--dim-soft); font-size: 13px; }
 .fam-life { gap: .5rem; }
 .fam-tree .off { opacity: .55; }
+
+/* Links between mentions (M1 as Daughter of M2) and sex */
+.rel { color: var(--dim); }
+.rel-inv { font-style: italic; }
+.sex { color: var(--dim-soft); font-size: 13px; }
+table.rels td, table.fam-others td { padding: .25rem .9rem .25rem 0; vertical-align: middle; }
+table.fam-others { margin-top: .4rem; }
+table.fam-others tr.off { opacity: .55; }

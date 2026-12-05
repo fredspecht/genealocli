@@ -1,0 +1,46 @@
+@itt = place "Ittenheim" type municipality
+@src = source "Registre paroissial d'Ittenheim, 1750-1815" type "parish register" classification original repository "AD Bas-Rhin, 3 E 215/4"
+from @src:
+    citation locator "f° 4 r°, acte n° 12" text "Baptême de Marie, fille de Pierre Specht et Anne Muller":
+        mentions @b_marie, @b_pierre, @b_anne
+        @eb = evidence Baptism primary direct @b_marie as Baptized, @b_pierre as Father, @b_anne as Mother, on 1760-03-12, at "Ittenheim"
+        @nb = evidence Name primary direct @b_marie as Holder, given "Marie", family "Specht"
+    citation locator "f° 9 v°, acte n° 3" text "Baptême de Joseph, fils de Pierre Specht et Anne Muller, parrain Jean Specht oncle de l'enfant":
+        mentions @j_joseph, @j_pierre, @j_anne, @j_jean
+        @ej = evidence Baptism primary direct @j_joseph as Baptized, @j_pierre as Father, @j_anne as Mother, @j_jean as Godfather, @j_jean as Uncle of @j_joseph, on 1763-07-02, at "Ittenheim"
+        @nj = evidence Name primary direct @j_joseph as Holder, given "Joseph", family "Specht"
+        @nj2 = evidence Name primary direct @j_jean as Holder, given "Jean", family "Specht"
+    citation locator "f° 41 r°, acte n° 7" text "Décès de Pierre Specht, époux d'Anne Muller ; déclaré par Marie Specht, sa fille, et Jean Specht, son frère":
+        mentions @d_pierre, @d_anne, @d_marie, @d_jean
+        @ed = evidence Death primary direct @d_pierre as Deceased, @d_anne as Spouse, @d_marie as Declarant, @d_jean as Witness, @d_anne as Wife of @d_pierre, @d_marie as Daughter of @d_pierre, @d_jean as Brother of @d_pierre, on 1802-01-04, at "Ittenheim"
+        @nd1 = evidence Name primary direct @d_pierre as Holder, given "Pierre", family "Specht"
+        @nd2 = evidence Name primary direct @d_marie as Holder, given "Marie", family "Specht"
+        @nd3 = evidence Name primary direct @d_anne as Holder, given "Anne", family "Muller"
+        @nd4 = evidence Name primary direct @d_jean as Holder, given "Jean", family "Specht"
+@pierre = person from @b_pierre proved
+@anne = person from @b_anne proved
+@marie = person from @b_marie proved
+@joseph = person from @j_joseph proved
+@jean = person from @j_jean proved
+identify @j_pierre as @pierre retained probable
+identify @j_anne as @anne retained probable
+identify @d_pierre as @pierre retained probable
+identify @d_anne as @anne retained probable
+identify @d_marie as @marie retained probable
+identify @d_jean as @jean retained probable
+question Name "Nom de Pierre Specht" about @pierre:
+    conclude retained proved @pierre as Holder, given "Pierre", family "Specht" supported by @nd1
+question Name "Nom de Marie Specht" about @marie:
+    conclude retained proved @marie as Holder, given "Marie", family "Specht" supported by @nb
+question Name "Nom de Joseph Specht" about @joseph:
+    conclude retained proved @joseph as Holder, given "Joseph", family "Specht" supported by @nj
+question Name "Nom de Jean Specht" about @jean:
+    conclude retained proved @jean as Holder, given "Jean", family "Specht" supported by @nj2
+question Name "Nom de Anne Muller" about @anne:
+    conclude retained proved @anne as Holder, given "Anne", family "Muller" supported by @nd3
+question Baptism "Baptême de Marie" about @marie:
+    conclude retained proved @marie as Baptized, @pierre as Father, @anne as Mother, on 1760-03-12, at @itt supported by @eb
+question Baptism "Baptême de Joseph" about @joseph:
+    conclude retained proved @joseph as Baptized, @pierre as Father, @anne as Mother, on 1763-07-02, at @itt supported by @ej
+question Death "Décès de Pierre Specht" about @pierre:
+    conclude retained proved @pierre as Deceased, @anne as Spouse, on 1802-01-04, at @itt supported by @ed

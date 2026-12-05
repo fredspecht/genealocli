@@ -56,6 +56,27 @@ def _roles_syntax() -> str:
                                    break_on_hyphens=False).replace("\u00a0", " "))
     return "\n".join(lines)
 
+def _links_syntax() -> str:
+    """Links between mentions, from relations.py, with their French label."""
+    from .relations import RELATIONS
+    import textwrap
+    groups = (("parents et enfants", ("parent", "child")), ("conjoints", ("spouse",)),
+              ("fratrie", ("sibling", "half_sibling")),
+              ("grands-parents", ("grandparent", "grandchild")),
+              ("oncles, neveux, cousins", ("uncle_aunt", "nephew_niece", "cousin")),
+              ("alliance", ("parent_in_law", "child_in_law", "sibling_in_law")),
+              ("famille recomposée", ("step_parent", "step_child")),
+              ("parrainage, tutelle", ("godparent", "godchild", "guardian", "ward")))
+    lines = ["MENTION as LIEN of MENTION   (dans une preuve)", ""]
+    for g, kinds in groups:
+        items = ", ".join(f"{label} ({text})".replace(" ", "\u00a0")
+                          for label, (kind, _, text) in RELATIONS.items() if kind in kinds)
+        lines.append(f"{g} :")
+        lines.append(textwrap.fill(items, 76, initial_indent="    ", subsequent_indent="    ",
+                                   break_on_hyphens=False).replace("\u00a0", " "))
+    return "\n".join(lines)
+
+
 TOPICS = (
     # ------------------------------------------------------------- source layer
     _T("source", "source : créer une source", "Couche source",
@@ -188,20 +209,22 @@ TOPICS = (
        "ce qu'une citation affirme : un fait, ses mentions, sa date et son lieu tels "
        "qu'écrits",
        signature="[@nom =] evidence TYPE [primary|secondary] [direct|indirect] "
-                 "MENTION as ROLE [on DATE] [until DATE] [at \"lieu écrit\"] [given …] "
-                 "[note \"…\"]",
+                 "MENTION as ROLE | MENTION as LIEN of MENTION [on DATE] [until DATE] "
+                 "[at \"lieu écrit\"] [given …] [note \"…\"]",
        syntax='from CITATION:\n'
               '    [@nom =] evidence TYPE_DE_FAIT\n'
               '        [primary | secondary] [direct | indirect]\n'
-              '        MENTION as ROLE { , MENTION as ROLE }   (au moins une)\n'
+              '        MENTION as ROLE { , MENTION as ROLE }\n'
+              '        MENTION as LIEN of MENTION { , … }      (au moins un rôle ou un lien)\n'
               '        [on DATE] [until DATE] [at "lieu tel qu\'écrit"]\n'
               '        [given "…"] [family "…"] [nickname "…"] [occupation "…"]\n'
               '        [attribute TYPE "valeur"] [note "…"]',
        text="Une preuve (evidence) dit ce qu'une citation affirme, sans l'interpréter. "
             "Elle n'existe que dans le bloc d'une citation. TYPE_DE_FAIT est un fait "
             "connu de la base (Birth, Baptism, Marriage, Death, Burial, Name, "
-            "Occupation, Residence). Au moins une clause MENTION as ROLE est "
-            "obligatoire, avec des mentions de la même citation. primary/secondary "
+            "Occupation, Residence). Au moins une clause MENTION as ROLE ou "
+            "MENTION as LIEN of MENTION (voir help relations) est obligatoire, avec des "
+            "mentions de la même citation. primary/secondary "
             "est la qualité de l'information (témoin direct ou non), direct/indirect "
             "dit si elle répond directement à la question. La date peut garder sa "
             "forme écrite (written), le lieu reste du texte libre. Les clauses sont "
@@ -550,16 +573,49 @@ TOPICS = (
             "WifeMother sont les parents des époux ; Husband et Wife d'un mariage, "
             "Deceased et Spouse d'un décès ou d'une inhumation forment un couple. "
             "Witness, Godfather, Godmother, Declarant, Officiant et Holder ne "
-            "créent aucun lien familial.",
+            "créent aucun lien familial. Father, Mother, Husband, Wife, leurs "
+            "parents, Godfather et Godmother donnent aussi le sexe de la mention. "
+            "Pour dire qu'une mention est la fille, le frère… d'une autre, voir "
+            "help relations.",
        examples=('from C1:\n    evidence Baptism primary direct M1 as Baptized, '
                  'M2 as Father, M3 as Mother, M4 as Godfather',
                  'from C1:\n    evidence Marriage primary direct M1 as Husband, '
                  'M2 as Wife, M3 as HusbandFather, M4 as WifeMother'),
-       see=("evidence", "conclude", "values"),
+       see=("evidence", "relations", "conclude", "values"),
        aliases=("rôle", "rôles", "role", "roles", "parenté", "famille", "Child", "Baptized",
                 "Father", "Mother", "Husband", "Wife", "Deceased", "Spouse", "Witness",
                 "Godfather", "Godmother", "Holder", "Declarant", "Officiant",
                 "parrain", "marraine", "témoin", "officiant", "déclarant")),
+
+    _T("relations", "liens : une mention fille, frère… d'une autre", "Éléments communs",
+       "dire dans une preuve qu'une mention est le père, la fille, l'époux… d'une autre",
+       signature="MENTION as LIEN of MENTION   (dans une preuve)",
+       syntax=_links_syntax(),
+       text="Dans une preuve, MENTION as LIEN of MENTION recopie un lien écrit dans le "
+            "document : @marie as Daughter of @pierre dit que Marie est la fille de "
+            "Pierre. Les deux mentions viennent de la citation de la preuve ; une "
+            "mention peut avoir un lien sans avoir de rôle dans le fait. Les liens "
+            "s'ajoutent aux rôles, dans tous les types de preuve. La liste est fermée ; "
+            "un même lien répété dans une preuve est refusé. Le lien est gardé tel "
+            "qu'écrit et son inverse est calculé à l'affichage (la fiche de Pierre "
+            "dit « père ou mère de M10 »). Un lien comme Daughter, Brother ou Widow "
+            "donne le sexe de la mention ; deux sexes contraires pour une même "
+            "mention sont une erreur. Le sexe d'une personne vient de ses mentions "
+            "identifiées (« contradictoire » si les documents divergent). Les liens "
+            "parent, enfant, conjoint et frère ou sœur complètent la section Famille "
+            "de la fiche d'une personne (« preuve seule » sans conclusion) ; les "
+            "autres sont affichés sur la ligne « autres liens ». Les liens ne sont "
+            "pas encore permis dans les conclusions.",
+       examples=('from C3:\n    evidence Death primary direct @pierre as Deceased, '
+                 '@marie as Declarant,\n        @marie as Daughter of @pierre, '
+                 '@anne as Widow of @pierre, on 1802-01-04',
+                 'from C2:\n    evidence Baptism primary direct @joseph as Baptized, '
+                 '@jean as Godfather,\n        @jean as Uncle of @joseph'),
+       see=("evidence", "roles", "show"),
+       aliases=("relation", "sexe", "sex",
+                "fratrie", "frère", "sœur", "fille", "fils", "tante", "cousin",
+                "Daughter", "Son", "Brother", "Sister", "Widow", "Widower", "Uncle",
+                "Aunt", "Nephew", "Niece")),
 
     # ------------------------------------------------------------- guides
     _T("example", "exemple complet : d'une source à une conclusion", "Guides",

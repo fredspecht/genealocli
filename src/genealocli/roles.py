@@ -42,6 +42,13 @@ ROLES = {
     "Officiant": None,
 }
 
+# Roles that give the sex of the mention (or person) holding them.
+ROLE_SEX = {
+    "Father": "M", "Mother": "F", "Husband": "M", "Wife": "F",
+    "HusbandFather": "M", "HusbandMother": "F", "WifeFather": "M", "WifeMother": "F",
+    "Godfather": "M", "Godmother": "F",
+}
+
 # fact type -> roles allowed, the principal role first
 FACT_TYPE_ROLES = {
     "Birth": ("Child", "Father", "Mother", "Witness", "Declarant", "Officiant"),
@@ -84,6 +91,8 @@ def sync(conn: sqlite3.Connection) -> None:
         conn.execute("INSERT OR IGNORE INTO role (label) VALUES (?)", (label,))
         conn.execute("UPDATE role SET kinship = ? WHERE label = ? AND kinship IS NOT ?",
                      (kinship, label, kinship))
+        sex = ROLE_SEX.get(label)
+        conn.execute("UPDATE role SET sex = ? WHERE label = ? AND sex IS NOT ?", (sex, label, sex))
     wanted = {(t, r) for t, roles in FACT_TYPE_ROLES.items() for r in roles}
     have = {(t, r) for t, r in conn.execute(
         "SELECT ft.label, ro.label FROM fact_type_role x"

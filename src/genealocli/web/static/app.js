@@ -818,7 +818,8 @@ function renderPerson(d) {
   const card = el("div", { class: "person sectioned" },
     el("h3", {}, codeLink(d.code),
       d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)")),
-    el("div", { class: "fields" }, KEY_FACTS.map(([type, label]) => cardField(label, keyFact(d.questions, type, d.code)))));
+    el("div", { class: "fields" }, cardField("sexe", personSex(d.sex)),
+      KEY_FACTS.map(([type, label]) => cardField(label, keyFact(d.questions, type, d.code)))));
 
   card.append(...renderFamily(d));
 
@@ -838,6 +839,19 @@ function renderPerson(d) {
       q.conclusions.map(renderConclusion)));
   }
   return card;
+}
+
+const SEX = { M: "masculin", F: "féminin" };
+const SEX_SIGN = { M: "♂", F: "♀" };
+
+/** Sex of a person, from their mentions: "contradictoire" with the mentions
+ *  of each sex when the documents disagree. */
+function personSex(sex) {
+  if (!sex || !sex.value) return "—";
+  if (sex.value !== "conflict") return SEX[sex.value];
+  return el("span", {}, "contradictoire ", el("span", { class: "dim" }, "(",
+    ["M", "F"].flatMap((x, i) => [i ? " ; " : "", SEX[x], " : ",
+      ...sex.mentions.filter((m) => m.sex === x).flatMap((m, j) => [j ? ", " : "", codeLink(m.mention)])]), ")"));
 }
 
 /** Family of a person, as a tree: parents, the person (highlighted), each
@@ -866,9 +880,18 @@ const famOff = (x) => (famOnlyEvidence(x) ? " off evidence-only"
   : x && x.status && x.status !== "retained" ? " off" : "");
 
 function renderFamily(d) {
-  const f = d.family || { parents: [], unions: [] };
+  const f = { parents: [], unions: [], siblings: [], others: [], ...(d.family || {}) };
   const head = el("h4", {}, "Famille");
-  if (!f.parents.length && !f.unions.length) return [head, el("div", { class: "empty" }, NONE)];
+  if (!f.parents.length && !f.unions.length && !f.siblings.length && !f.others.length)
+    return [head, el("div", { class: "empty" }, NONE)];
+  const others = f.others.length ? el("table", { class: "fam-others" }, el("tbody", {}, f.others.map((o, i) =>
+    el("tr", { class: famOff(o).trim() }, el("td", { class: "fam-role" }, i ? "" : "autres liens"),
+      el("td", { class: "rel" }, o.label),
+      el("td", {}, el("span", { class: "row" }, codeLink(o.code), el("span", {}, o.name || "(aucun nom conclu)"), famLife(o))),
+      el("td", {}, el("span", { class: "row" }, famCodes(o), famBadges(o))))))) : null;
+  const siblings = f.siblings.map((c) => el("li", {},
+    el("div", { class: "tn" + famOff(c) }, el("span", { class: "fam-role" }, { M: "frère", F: "sœur" }[c.sex] || "frère ou sœur"),
+      codeLink(c.code), el("span", {}, c.name || "(aucun nom conclu)"), famLife(c), famBadges(c), famCodes(c))));
 
   const me = el("li", {}, el("div", { class: "tn current" }, codeLink(d.code),
     el("span", {}, d.name || "(aucun nom conclu)")));
@@ -898,12 +921,12 @@ function renderFamily(d) {
       f.parents.flatMap((p, i) => [i ? el("span", { class: "fam-ring" }, "×") : null,
         el("span", { class: "row" + famOff(p) }, codeLink(p.code), el("span", {}, p.name || "(aucun nom conclu)"),
           famBadges(p), famCodes(p))])));
-    root.append(el("ul", {}, me));
+    root.append(el("ul", {}, me, siblings));
   } else {
     root = el("li", {}, el("div", { class: "tn" }, el("span", { class: "fam-role" }, "parents"),
-      el("span", { class: "dim" }, "inconnus")), el("ul", {}, me));
+      el("span", { class: "dim" }, "inconnus")), el("ul", {}, me, siblings));
   }
-  return [head, el("ul", { class: "chain-tree fam-tree" }, root)];
+  return [head, el("ul", { class: "chain-tree fam-tree" }, root), ...(others ? [others] : [])];
 }
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
@@ -1023,10 +1046,18 @@ function renderEvidence(e) {
 
   const mentions = new Map();
   for (const c of e.chain.citations) for (const m of c.mentions) mentions.set(m.code, m);
-  const roles = e.roles.map((r) => {
-    const m = mentions.get(r.mention) || { name: null, persons: [] };
-    return el("li", {}, chainNode(r.mention, m.name || "(sans nom)", [
-      el("span", { class: "ch-role" }, fr(r.role)),
+  // Each mention of the evidence once: its roles, then the links written
+  // from it ("fille de M8"); a mention with only links has no role.
+  const order = [...new Set([...e.roles.map((r) => r.mention), ...e.relations.map((r) => r.mention)])];
+  const roles = order.map((code) => {
+    const m = mentions.get(code) || { name: null, persons: [] };
+    const rs = e.roles.filter((r) => r.mention === code);
+    const links = e.relations.filter((r) => r.mention === code);
+    return el("li", {}, chainNode(code, m.name || "(sans nom)", [
+      m.sex ? el("span", { class: "sex", title: `sexe : ${SEX[m.sex]}` }, SEX_SIGN[m.sex]) : null,
+      rs.length ? el("span", { class: "ch-role" }, rs.map((r) => fr(r.role)).join(", ")) : null,
+      links.length ? el("span", { class: "rel" }, links.flatMap((l, i) =>
+        [i || rs.length ? "· " : "", `${l.label} `, codeLink(l.target), " "])) : null,
       el("span", { class: "row" }, el("span", { class: "ch-arrow" }, "→"), chainPersons(m.persons))]));
   });
   const citations = el("ul", {}, e.chain.citations.map((c) => {
@@ -1064,8 +1095,8 @@ function renderMention(m) {
   const card = el("div", { class: "person source mention" },
     el("h3", {}, codeLink(m.code),
       m.name ? el("span", { class: "name" }, m.name) : el("span", { class: "dim" }, "(sans nom)")),
-    m.local_names.length
-      ? el("div", { class: "fields" }, cardField("nom local", m.local_names.join(", "))) : null);
+    el("div", { class: "fields" }, cardField("sexe", mentionSex(m.sex)),
+      m.local_names.length ? cardField("nom local", m.local_names.join(", ")) : null));
 
   card.append(...renderChain(m.chain, { kind: "mention", code: m.code, citation: m.citation.code }));
 
@@ -1082,9 +1113,18 @@ function renderMention(m) {
     facts.forEach((f, i) => { if (i) factNode.append(", "); factNode.append(f); });
     return el("li", {}, el("div", { class: "row" }, codeLink(e.code),
       el("span", { class: "label" }, fr(e.fact_type)), factNode,
-      el("span", {}, "comme ", e.roles.map(fr).join(", ")),
+      e.roles.length ? el("span", {}, "comme ", e.roles.map(fr).join(", ")) : null,
       el("span", { class: "dim" }, `${fr(e.quality)}, ${fr(e.kind)}`)));
   })) : el("div", { class: "empty" }, NONE));
+
+  if (m.relations && m.relations.length) {
+    card.append(el("h4", {}, "Liens"), el("table", { class: "rels" }, el("tbody", {}, m.relations.map((r) =>
+      el("tr", {},
+        el("td", { class: r.direct ? "rel" : "rel rel-inv" }, r.label),
+        el("td", {}, el("span", { class: "row" }, codeLink(r.mention), el("span", {}, r.name || "(sans nom)"))),
+        el("td", {}, codeLink(r.evidence)),
+        el("td", { class: "dim" }, r.direct ? "" : `réciproque de « ${r.written} »`))))));
+  }
 
   card.append(el("h4", {}, "Identifications"));
   card.append(m.identifications.length ? el("ul", {}, m.identifications.map((i) => el("li", {},
@@ -1094,6 +1134,14 @@ function renderMention(m) {
     i.justification ? el("div", { class: "because" }, i.justification) : null)))
     : el("div", { class: "empty" }, "(non identifiée)"));
   return card;
+}
+
+/** Sex of a mention and what gives it: "féminin (E6 fille de M8)". */
+function mentionSex(sex) {
+  if (!sex || !sex.value) return el("span", {}, "— ", el("span", { class: "dim" }, "(aucune preuve ne l'indique)"));
+  return el("span", {}, SEX[sex.value], " ", el("span", { class: "dim" }, "(",
+    sex.sources.flatMap((x, i) => [i ? ", " : "", codeLink(x.evidence), ` ${x.label}`,
+      ...(x.target ? [" ", codeLink(x.target)] : [])]), ")"));
 }
 
 function renderConclusion(k) {
