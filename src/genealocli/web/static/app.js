@@ -865,8 +865,8 @@ function personSex(sex) {
  *  conclusions each link comes from; a link not retained is greyed. */
 function famLife(p) {
   const parts = [];
-  if (p.birth) parts.push(el("span", { class: "t-date", title: fr(p.birth.type) }, (p.birth.type === "Birth" ? "° " : "bapt. ") + p.birth.date));
-  if (p.death) parts.push(el("span", { class: "t-date", title: fr(p.death.type) }, (p.death.type === "Death" ? "† " : "inh. ") + p.death.date));
+  if (p.birth) parts.push(el("span", { class: "t-date", title: fr(p.birth.type) }, (p.birth.type === "Birth" ? "° " : "b. ") + p.birth.date));
+  if (p.death) parts.push(el("span", { class: "t-date", title: fr(p.death.type) }, (p.death.type === "Death" ? "† " : "(†) ") + p.death.date));
   return parts.length ? el("span", { class: "row fam-life" }, parts) : null;
 }
 
@@ -906,7 +906,7 @@ function renderFamily(d) {
       const m = u.marriage;
       const s = u.spouse;
       const li = el("li", {}, el("div", { class: "tn" + famOff(m) },
-        el("span", { class: "fam-ring", title: "union" }, "⚭"),
+        el("span", { class: "fam-ring", title: "union" }, "x"),
         m && m.date ? el("span", { class: "t-date" }, m.date) : null,
         !m ? el("span", { class: "dim" }, "sans mariage connu") : null,
         s ? [codeLink(s.code), el("span", {}, s.name || "(aucun nom conclu)"), famLife(s)]
@@ -924,7 +924,7 @@ function renderFamily(d) {
   let root;
   if (f.parents.length) {
     root = el("li", {}, el("div", { class: "tn" },
-      f.parents.flatMap((p, i) => [i ? el("span", { class: "fam-ring" }, "×") : null,
+      f.parents.flatMap((p, i) => [i ? el("span", { class: "fam-ring" }, "x") : null,
         el("span", { class: "row" + famOff(p) }, codeLink(p.code), el("span", {}, p.name || "(aucun nom conclu)"),
           famBadges(p), famCodes(p))])));
     root.append(el("ul", {}, me, siblings));
