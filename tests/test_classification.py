@@ -8,7 +8,6 @@ import pytest
 from genealocli.database import connect
 from genealocli.dsl.syntax import DslSyntaxError, parse
 from genealocli.executor import Executor
-from genealocli.render import plain, render
 
 
 def run(ex, text):
@@ -47,7 +46,6 @@ def test_classification_is_stored_and_shown(ex):
     assert table.rows[0][3] == "originale" and table.rows[1][3] is None
     (sheet,) = run(ex, "show S1")
     assert sheet.classification == "original"
-    assert "classification originale" in plain(render(sheet))
 
 
 def test_old_base_column_is_renamed(tmp_path):

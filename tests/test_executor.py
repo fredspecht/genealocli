@@ -8,7 +8,6 @@ import pytest
 from genealocli.database import connect
 from genealocli.executor import DslError, Executor
 from genealocli.fr import fr
-from genealocli.render import plain, render
 from genealocli.results import CitationSheet, Created, Dossier, MentionSheet, SourceSheet, Table
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
@@ -116,26 +115,25 @@ def test_show_person(loaded):
     assert k4["links"][0]["type"] == "replaces" and k4["links"][0]["target"] == "K1"
     assert [e["code"] for e in k1["evidence"]] == ["E1", "E3"]
     assert k1["place"]["label"] == "Strasbourg"
-    text = plain(render(d))
-    assert text.startswith("P1  Frédéric Specht\n") and "remplace K1" in text
-    assert "Names" not in text
-    # question titles give the fact type only; status and confidence end the conclusion title
-    assert "\n    Q1  Naissance\n" in text and "Birth of" not in text
-    assert "\n      K1  31/05/1986, Strasbourg (L1)  [écartée, " in text
-    assert "soutenue par E1 (Naissance, primaire, directe" in text
-    assert "participants : P1 comme enfant" in text
+    assert k1["start"] == "31/05/1986" and k1["evidence"][0]["stance"] == "supports"
+    assert k1["participants"] == [{"person": "P1", "role": "Child"}]
     assert d.to_data()["result"] == "person"
 
 
 def test_show_identifications_give_locator_and_source_title(loaded):
-    text = plain(render(run(loaded, "show P1")[0]))
-    assert "M1  birth record (example), Civil birth record (example)  [retenue, prouvée]" in text
+    (d,) = run(loaded, "show P1")
+    i = d.identifications[0]
+    assert (i["mention"], i["locator"], i["title"], i["status"], i["confidence"]) == (
+        "M1", "birth record (example)", "Civil birth record (example)", "retained", "proved")
     # a citation without locator is shown by its code
     run(loaded, 'from S1:\n    citation:\n        mentions @m\n'
                 '        evidence Birth primary direct @m as Child\n'
                 'identify @m as P1 proposed possible "test"')
-    text = plain(render(run(loaded, "show P1")[0]))
-    assert re.search(r"\n    M\d+  C\d+, Civil birth record \(example\)  \[proposée, possible\]\n", text)
+    (d,) = run(loaded, "show P1")
+    i = d.identifications[-1]
+    assert i["locator"] is None and re.fullmatch(r"C\d+", i["citation"])
+    assert (i["title"], i["status"], i["confidence"]) == (
+        "Civil birth record (example)", "proposed", "possible")
 
 
 def test_questions_of_a_person_are_sorted_by_fact_type(loaded):
@@ -165,11 +163,6 @@ def test_show_citation(loaded):
     assert e1["code"] == "E1" and e1["date"] == "31/05/1986" and e1["written"] == "31 May 1986"
     assert e1["roles"] == [{"mention": "M1", "role": "Child"}]
     assert [k["code"] for k in e1["conclusions"]][:1] == ["K1"]
-    text = plain(render(c))
-    assert text.startswith("C1  ")
-    assert "M1  Frédéric Specht  identifiée à P1 [retenue, prouvée]" in text
-    assert 'E1  Naissance  31/05/1986 (« 31 May 1986 »), Strasbourg  (primaire, directe)' in text
-    assert "soutient K1 (Q1 Naissance)" in text and "rôles : M1 comme enfant" in text
     assert c.to_data()["result"] == "citation"
 
 
@@ -182,11 +175,6 @@ def test_show_source(loaded):
                             "mentions": 1, "evidences": 2}]
     assert s.persons == [{"code": "P1", "name": "Frédéric Specht", "via": [
         {"mention": "M1", "citation": "C1", "status": "retained", "confidence": "proved"}]}]
-    text = plain(render(s))
-    assert text.startswith("S1  Civil birth record (example)\n")
-    assert "type civil registration · classification originale" in text
-    assert "C1  birth record (example)  (1 mention, 2 preuves)" in text
-    assert "P1  Frédéric Specht  par M1 (C1) [retenue, prouvée]" in text
     assert s.to_data()["result"] == "source"
 
 
@@ -201,12 +189,8 @@ def test_show_mention(loaded):
         ("E3", ["Child"]), ("E4", ["Holder"]), ("E5", ["Baptized person"])]
     assert m.identifications[0]["person"] == "P1"
     assert m.identifications[0]["name"] == "Frédéric Specht"
-    text = plain(render(m))
-    assert text.startswith("M2  Frédéric Specht  nom local @m_baptism\n")
-    assert "  Citation C2  baptism record (example)\n" in text
-    assert "  Source S2  Baptism record (example)\n" in text
-    assert "E5  Baptême  20/10/1986, Ittenheim  comme baptisé  (primaire, directe)" in text
-    assert "P1  Frédéric Specht  [retenue, probable]" in text
+    assert (m.identifications[0]["status"], m.identifications[0]["confidence"]) == (
+        "retained", "probable")
     assert m.to_data()["result"] == "mention"
 
 
@@ -214,10 +198,8 @@ def test_show_mention_without_name_or_identification(loaded):
     run(loaded, 'from C3:\n    mentions @x\n')
     (m,) = run(loaded, "show @x")
     assert m.code == "M4" and m.name is None and m.local_names == ["@x"]
-    text = plain(render(m))
-    assert text.startswith("M4  (sans nom)  nom local @x\n")
-    assert "  Citation C3\n" in text
-    assert "Preuves\n    (aucune)" in text and "(non identifiée)" in text
+    assert m.citation["code"] == "C3"
+    assert m.evidences == [] and m.identifications == []
     # in another session the mention has no local name
     other = Executor(loaded.conn)
     assert run(other, "show M4")[0].local_names == []
@@ -315,7 +297,7 @@ def test_creation_without_code_and_local_names(ex):
         ("source", "S1", None), ("citation", "C1", None), ("mention", "M1", "@fred"),
         ("evidence", "E1", None), ("person", "P1", "@p")]
     assert all(r.generated for r in created)
-    assert "created mention M1 (@fred)" in plain(render(created[2]))
+    assert created[2].to_data()["name"] == "@fred"
     assert isinstance(results[-1], Dossier) and results[-1].code == "P1"
     # the names live as long as the session (the executor)
     (r,) = run(ex, "from C1:\n    evidence Name primary direct @fred as Holder, given \"F\"")
@@ -372,22 +354,13 @@ def test_mentions_only_in_a_citation_block(ex):
     assert "only in a citation block" in e.value.message
 
 
-def test_show_source_url_is_a_consulter_link(loaded):
-    from genealocli.render import ESCAPE, without_links
-    run(loaded, 'S8 = source "Registre" type "parish register" url "https://archives.example/r?id=1\x1b"')
+def test_show_source_gives_its_url(loaded):
+    run(loaded, 'S8 = source "Registre" type "parish register" url "https://archives.example/r?id=1"')
     (s,) = run(loaded, "show S8")
-    frags = render(s)
-    assert ("class:link", "Consulter") in frags
-    escapes = [t for st, t in frags if st == ESCAPE]
-    assert escapes == ["\x1b]8;;https://archives.example/r?id=1\x1b\\", "\x1b]8;;\x1b\\"]
-    text = plain(frags)
-    assert "type parish register · https://archives.example/r?id=1\n" in text
-    assert "Consulter" not in text and "Consulter" not in plain(without_links(frags))
-
-
-def test_show_source_without_url_has_no_link(loaded):
+    assert s.url == "https://archives.example/r?id=1"
+    assert s.to_data()["url"] == s.url
     (s,) = run(loaded, "show S1")
-    assert not any(st == "class:link" for st, _ in render(s))
+    assert s.url is None
 
 
 def test_show_citation_gives_the_source_url(ex):

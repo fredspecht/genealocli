@@ -1,10 +1,10 @@
 """Local web console: a small HTTP server that runs the DSL for the browser.
 
-It reuses the parser, the executor and the lexer of the command line tool and
-only adds a JSON API in front of them:
+It runs the parser, the executor and the lexer of the DSL and adds a JSON API
+in front of them:
 
   GET  /api/meta                 base name, codes in the base with their kind
-  GET  /api/history              history shared with the terminal console
+  GET  /api/history              history of the commands (~/.genealocli_history)
   POST /api/highlight {text,pos} tokens of the text, with their colour class,
                                  and the syntax of the statement at the cursor
   POST /api/complete {text,pos}  what the grammar accepts at the cursor
@@ -17,6 +17,7 @@ page cannot reach it through DNS rebinding.
 
 from __future__ import annotations
 
+import datetime
 import json
 import sqlite3
 import threading
@@ -69,11 +70,36 @@ def highlight_tokens(text: str) -> list:
 
 
 def is_complete(text: str) -> bool:
-    """Same rule as the terminal console: a block ends with an empty line."""
+    """A block ends with an empty line."""
     lines = text.split("\n")
     if not any(line.rstrip().endswith(":") for line in lines):
         return True
     return len(lines) > 1 and lines[-1].strip() == ""
+
+
+def read_history(path: Path) -> list:
+    """Entries of a history file, oldest first. Each entry is a line
+    `# date` followed by its lines, each prefixed with `+`."""
+    entries: list = []
+    lines: list = []
+    with open(path, "rb") as f:
+        for raw in f:
+            line = raw.decode("utf-8", errors="replace")
+            if line.startswith("+"):
+                lines.append(line[1:])
+            elif lines:
+                entries.append("".join(lines)[:-1])
+                lines = []
+    if lines:
+        entries.append("".join(lines)[:-1])
+    return entries
+
+
+def append_history(path: Path, text: str) -> None:
+    with open(path, "ab") as f:
+        out = f"\n# {datetime.datetime.now()}\n"
+        out += "".join(f"+{line}\n" for line in text.split("\n"))
+        f.write(out.encode("utf-8"))
 
 
 def help_data(line: str) -> dict:
@@ -127,18 +153,17 @@ class Console:
     # ------------------------------------------------------------ history
 
     def history(self) -> list:
-        """Oldest first. Same file format as prompt_toolkit's FileHistory."""
+        """Oldest first. The file keeps the format of the former terminal
+        console (prompt_toolkit's FileHistory), so earlier entries remain."""
         if not self.history_file or not self.history_file.exists():
             return []
-        from prompt_toolkit.history import FileHistory
-        return list(reversed(list(FileHistory(str(self.history_file)).load_history_strings())))
+        return read_history(self.history_file)
 
     def remember(self, text: str) -> None:
         if not self.history_file:
             return
-        from prompt_toolkit.history import FileHistory
         try:
-            FileHistory(str(self.history_file)).store_string(text)
+            append_history(self.history_file, text)
         except OSError:
             pass
 
@@ -230,7 +255,7 @@ class Handler(BaseHTTPRequestHandler):
     check_host = True
     server_version = f"genealocli/{__version__}"
 
-    def log_message(self, fmt, *args):  # quiet: the terminal shows only errors
+    def log_message(self, fmt, *args):  # quiet: only errors are printed
         pass
 
     def _host_ok(self) -> bool:

@@ -40,7 +40,7 @@ class GenealogyDslLexer(RegexLexer):
 
     tokens = {
         "root": [
-            (r"^\.[a-z]+.*$", MetaCommand),                  # REPL commands (.help)
+            (r"^\.[a-z]+.*$", MetaCommand),                  # console commands (.help, .load)
             (r"(?im)^(?:pin|unpin(?:[ \t]+all)?)(?=[ \t]*$)", Keyword),  # console commands
             (r"\s+", Whitespace),
             (r'"(?:[^"\\\n]|\\.)*"', String),
@@ -69,45 +69,3 @@ class GenealogyDslLexer(RegexLexer):
         ]
     }
 
-
-# prompt_toolkit / Pygments style names. Readable on dark and light terminals.
-STYLE = {
-    "pygments.keyword": "bold #3b82f6",
-    "pygments.keyword.status": "bold #d946ef",
-    "pygments.keyword.confidence": "bold #f59e0b",
-    "pygments.name.code": "bold #10b981",
-    "pygments.name.label": "#06b6d4",
-    "pygments.literal.date": "#ef4444",
-    "pygments.literal.string": "#84cc16",
-    "pygments.number": "#ef4444",
-    "pygments.operator": "#9ca3af",
-    "pygments.punctuation": "#9ca3af",
-    "pygments.comment.meta": "italic #a78bfa",
-    "pygments.error": "bg:#7f1d1d #ffffff",
-    # output
-    "ok": "#10b981",
-    "kind": "",
-    "code": "bold #10b981",
-    "title": "bold underline",
-    "header": "bold",
-    "dim": "#9ca3af",
-    "link": "underline #3b82f6",
-    "status": "#d946ef",
-    "confidence": "#f59e0b",
-    "error": "bold #ef4444",
-    "prompt": "bold #3b82f6",
-    "continuation": "#9ca3af",
-    "bottom-toolbar": "noreverse bg:#1f2937 #e5e7eb",
-    "toolbar.sig": "#e5e7eb",
-    "toolbar.dim": "#9ca3af",
-}
-
-
-def pygments_style():
-    """The same colours as a Pygments style, for `genealocli highlight`."""
-    from pygments.style import Style
-    from pygments.token import string_to_tokentype
-
-    styles = {string_to_tokentype(key[len("pygments."):].title()): value
-              for key, value in STYLE.items() if key.startswith("pygments.")}
-    return type("GenealogyDslStyle", (Style,), {"styles": styles})

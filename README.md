@@ -1,6 +1,6 @@
 # genealocli
 
-Console interactive (REPL) pour tester le DSL de saisie et d'interrogation d'une base généalogique **centrée sur la preuve** : SQLite, Python, mots-clés du DSL en anglais, coloration syntaxique de la saisie.
+Console web pour saisir et interroger une base généalogique **centrée sur la preuve** avec un DSL : SQLite, Python, mots-clés du DSL en anglais, coloration syntaxique de la saisie.
 
 La grammaire (version 0.12) est décrite dans [`docs/genealogy_dsl_grammar.md`](docs/genealogy_dsl_grammar.md) et le modèle de données dans [`docs/genealogy_mld.md`](docs/genealogy_mld.md).
 
@@ -14,42 +14,31 @@ source .venv/bin/activate          # Windows : .venv\Scripts\activate
 pip install -e '.[test]'
 ```
 
-Dépendances : `prompt_toolkit` (saisie, historique, complétion) et `pygments` (coloration).
+Dépendance : `pygments` (coloration). Le serveur web n'utilise que la bibliothèque standard.
 
 ## Utilisation
 
 ```bash
-genealocli                                   # console sur ./genealogy.db (créée si absente)
+genealocli                                   # ouvre http://localhost:8765/ sur ./genealogy.db (créée si absente)
 genealocli --db :memory:                     # base jetable
-genealocli --db test.db repl --load examples/a_frederic_specht.gen
-genealocli --db test.db run examples/d_queries.gen
-genealocli check examples/a_frederic_specht.gen   # syntaxe seule, sans base
-genealocli highlight examples/a_frederic_specht.gen
-genealocli --json --db test.db run examples/d_queries.gen   # résultats en JSON
+genealocli --db test.db --load examples/a_frederic_specht.gen   # exécute un script avant de démarrer
+genealocli --db test.db --port 9000 --no-browser
 ```
 
-`python -m genealocli` fonctionne aussi.
+`genealocli web` (forme d'avant) et `python -m genealocli` fonctionnent aussi. Ctrl-C arrête le serveur ; après une mise à jour du code, il faut le relancer.
 
-### Console web
+On tape des instructions du DSL en bas de page ; chaque résultat s'affiche comme une carte (rappel de la commande, puis le résultat). Police Calibri (Carlito, de mêmes dimensions, si Calibri est absente).
 
-```bash
-genealocli web                               # ouvre http://localhost:8765/ sur ./genealogy.db
-genealocli --db test.db web --load examples/a_frederic_specht.gen
-genealocli --db test.db web --port 9000 --no-browser
-```
-
-Même principe que la console du terminal (on tape des instructions du DSL en bas de page), mais dans le navigateur et présenté comme une conversation : chaque commande s'affiche à droite dans une bulle grise, son résultat dessous à gauche. Police Calibri (Carlito, de mêmes dimensions, si Calibri est absente).
-
-- coloration syntaxique pendant la saisie (le même lexer que le terminal) ;
+- coloration syntaxique pendant la saisie ;
 - complétion par Tab des mots-clés et des codes existants (menu quand il y a plusieurs choix, avec le type de chaque code) ;
-- historique partagé avec la console du terminal (`~/.genealocli_history`) ;
+- historique gardé dans `~/.genealocli_history` (même fichier qu'avant : l'historique de l'ancienne console du terminal est conservé) ;
 - résultats dessinés, en français : tableaux pour `list`, fiches pour `show P1` (identifications, questions, conclusions avec statut et confiance, preuves pour et contre), `show S1`, `show C1` et `show M1` (enchaînement source → citations → mentions → personnes dessiné en arbre, l'élément affiché surligné, les branches hors de son chemin repliées) ;
 - choix des questions d'une nouvelle personne : sous `created person P3` (sans clause `with questions`), une carte propose les types de faits à cocher (types par défaut cochés, libellés modifiables) et envoie les instructions `question … about P3` correspondantes ;
-- codes cliquables : une personne, une source ou une citation lance `show`, les autres codes s'insèrent dans la saisie ;
+- codes cliquables : une personne, une source, une citation ou une mention lance `show`, les autres codes s'insèrent dans la saisie ;
 - glisser-déposer d'un fichier `.gen` pour l'exécuter, `.load FICHIER`, `.json` (vue JSON brute), `.clear` ou Ctrl+L ;
-- `pin` épingle dans le panneau de droite une copie figée du résultat de la dernière commande ; les épingles s'empilent (la plus récente en haut), × en retire une, `unpin` retire la dernière épinglée et `unpin all` les retire toutes. Dans la console du terminal, `pin` indique qu'il n'est disponible que dans la console web.
+- `pin` épingle dans le panneau de droite une copie figée du résultat de la dernière commande ; les épingles s'empilent (la plus récente en haut), × en retire une, `unpin` retire la dernière épinglée et `unpin all` les retire toutes.
 
-Le serveur n'utilise que la bibliothèque standard de Python. Il écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes venant d'autres sites.
+Le serveur écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes venant d'autres sites.
 
 ### Aide (en français)
 
@@ -60,11 +49,10 @@ Le serveur n'utilise que la bibliothèque standard de Python. Il écoute sur 127
 | `help example` | scénario complet : sources, citations, preuves, personne, conclusions |
 | `help dates`, `help values`, `help console` | formes de dates, listes de valeurs, touches |
 
-- **Syntaxe de l'instruction en cours** : la barre du bas (terminal) ou la ligne sous la saisie (web) rappelle la forme de l'instruction que l'on tape, avec un lien vers son aide.
+- **Syntaxe de l'instruction en cours** : la ligne sous la saisie rappelle la forme de l'instruction que l'on tape, avec un lien vers son aide.
 - **Complétion selon la position** : Tab ne propose que ce que la grammaire accepte à cet endroit (après `conclude Q1 retained`, les niveaux de confiance ; après `supported by`, les codes de preuves ; après `evidence`, les types de faits ; après `as`, les rôles), avec le sens de chaque mot-clé.
 - **Erreurs avec suggestion** : « Vouliez-vous dire « citation » ? », la syntaxe attendue et le sujet d'aide à consulter. Fonctionne pour les mots-clés mal orthographiés, les codes inconnus (`show P9`) et les valeurs de la base (`evidence Brith`).
-- **Console web** : sujets et liens « voir aussi » cliquables, exemples cliquables pour les insérer dans la saisie (ou les copier).
-- `genealocli help [SUJET]` affiche la même aide hors de la console.
+- Sujets et liens « voir aussi » cliquables, exemples cliquables pour les insérer dans la saisie (ou les copier).
 
 ### Dans la console
 
@@ -72,32 +60,26 @@ Le serveur n'utilise que la bibliothèque standard de Python. Il écoute sur 127
 |---|---|
 | Entrée | exécute une instruction d'une ligne |
 | `source "…":` ou `from S1:` puis Entrée | ouvre un bloc, indenté automatiquement ; une ligne vide l'exécute |
-| Alt+Entrée (ou Échap puis Entrée) | nouvelle ligne dans une instruction (ligne de continuation) |
+| Maj+Entrée | nouvelle ligne dans une instruction (ligne de continuation) |
 | Tab | complète selon la position : mots-clés valides, codes et noms `@` du bon type, types de faits, rôles |
-| Haut / Bas | historique (`~/.genealocli_history`) |
+| Haut / Bas | historique |
 
-Commandes : `help [SUJET]`, `.load FICHIER`, `.json` (bascule la sortie JSON), `.quit` (ou Ctrl-D).
-
-Exemple de session : aucun code n'est saisi, l'application les attribue et les affiche.
+Exemple : aucun code n'est saisi, l'application les attribue et les affiche.
 
 ```
-gen> source "Acte de naissance" classification original:
-...      citation locator "acte n° 1234":
-...          mentions @fred
-...          evidence Birth primary direct @fred as Child, on 1986-05-31
-...
-created source S1
-created citation C1
-created mention M1 (@fred)
-created evidence E1
-gen> person from @fred proved
-created person P1
-gen> list sources
-gen> list places
-gen> list citations of S1
-gen> list questions of P1
-gen> list evidences of C1
-gen> show P1
+source "Acte de naissance" classification original:
+    citation locator "acte n° 1234":
+        mentions @fred
+        evidence Birth primary direct @fred as Child, on 1986-05-31
+
+→ created source S1, created citation C1, created mention M1 (@fred), created evidence E1
+
+person from @fred proved
+→ created person P1
+
+list sources
+list citations of S1
+show P1
 ```
 
 ## Ce qui est implémenté
@@ -108,7 +90,7 @@ gen> show P1
 - **Règles sémantiques** de la grammaire : code unique dans toute la base, type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.
 - **Exécution** : chaque instruction est atomique et écrite immédiatement ; un script s'arrête à la première erreur, avec son numéro de ligne.
 - **Dates** : grégorien, julien et républicain (mois 13 = jours complémentaires), fourchette en jours juliens. `about` élargit l'intervalle de 5 ans de chaque côté (choix à valider).
-- **Coloration** par classes de jetons : mot-clé, statut, confiance, code et nom `@`, chaîne, date, libellé, ponctuation.
+- **Coloration** (dans la console web) par classes de jetons : mot-clé, statut, confiance, code et nom `@`, chaîne, date, libellé, ponctuation.
 
 Les libellés de référence (types de faits, rôles, types d'attributs) doivent exister dans la base : un libellé inconnu est refusé avec la liste des valeurs connues.
 
@@ -126,12 +108,12 @@ src/genealocli/
   dates.py        calendriers et jours juliens
   database.py     ouverture de la base, résolution des codes
   schema.sql      schéma SQLite (sans les données d'exemple)
-  highlight.py    lexer Pygments et couleurs
-  render.py       affichage texte des résultats
-  repl.py         console interactive
+  highlight.py    lexer Pygments (classes de coloration)
+  assist.py       complétion, syntaxe en cours, suggestions d'erreur
+  help.py         aide en français
   web/server.py   console web : serveur HTTP et API JSON
   web/static/     page de la console web (HTML, CSS, JavaScript)
-  cli.py          point d'entrée
+  cli.py          point d'entrée : lance le serveur web
 examples/         exemples A, B et D de la grammaire
 tests/            pytest
 ```

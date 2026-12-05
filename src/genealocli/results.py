@@ -1,7 +1,7 @@
-"""Structured results of the statements, rendered as text by the CLI.
+"""Structured results of the statements.
 
-Every result can be turned into plain data (`to_data`) so that a future
-graphical interface can receive it as JSON (grammar rule 13).
+Every result is turned into plain data (`to_data`), sent as JSON to the web
+console, which draws it (grammar rule 13).
 """
 
 from __future__ import annotations

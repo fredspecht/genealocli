@@ -8,7 +8,6 @@ from genealocli.dsl.syntax import DslSyntaxError, parse
 from genealocli.executor import DslError, Executor
 from genealocli.help import (GROUPS, STATEMENT_TOPIC, TOPIC_BY_NAME, TOPICS, find, help_for,
                              is_help_command)
-from genealocli.render import plain, render
 from genealocli.web.server import Console
 
 CLAUSE_STARTS = ("on ", "occupation ")
@@ -33,8 +32,9 @@ def test_full_example_runs_on_an_empty_base():
     ex = Executor(conn)
     for example in TOPIC_BY_NAME["example"].examples:
         list(ex.run(example + "\n"))
-    out = plain(render(list(ex.run("show P1"))[0]))
-    assert out.startswith("P1  Frédéric Specht\n") and "K1" in out
+    (d,) = ex.run("show P1")
+    assert d.name == "Frédéric Specht"
+    assert "K1" in [k["code"] for q in d.questions for k in q["conclusions"]]
 
 
 def test_topics_are_consistent():
@@ -67,11 +67,11 @@ def test_help_command_forms():
     assert missing.kind == "notfound" and missing.suggestions == ["source"]
 
 
-def test_rendered_topic_is_in_french_with_examples():
-    out = plain(render(help_for("help citation")))
-    assert "Syntaxe" in out and "Exemples" in out and "citation of S1" in out
-    index = plain(render(help_for("help")))
-    assert "Couche preuve" in index and "evidence" in index
+def test_topic_and_index_data_for_the_web():
+    data = help_for("help citation").to_data()
+    assert data["kind"] == "topic" and any("citation of S1" in e for e in data["examples"])
+    index = help_for("help").to_data()
+    assert "Couche preuve" in str(index) and "evidence" in str(index)
 
 
 # --------------------------------------------------------------------------- typing

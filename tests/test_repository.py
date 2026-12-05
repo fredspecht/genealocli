@@ -7,7 +7,6 @@ import pytest
 from genealocli.database import connect
 from genealocli.dsl.syntax import DslSyntaxError, parse
 from genealocli.executor import Executor
-from genealocli.render import plain, render
 
 AD67 = "Archives départementales du Bas-Rhin"
 
@@ -41,7 +40,7 @@ def test_repository_is_stored_and_shown(ex):
     assert table.rows[0][-1] == AD67 and table.rows[1][-1] is None
     (sheet,) = run(ex, "show S1")
     assert sheet.repository == AD67
-    assert f"dépôt {AD67}" in plain(render(sheet))
+    assert sheet.to_data()["repository"] == AD67
 
 
 def test_old_base_gets_the_column(tmp_path):

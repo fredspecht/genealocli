@@ -1,6 +1,5 @@
 """Help while typing: signature of the current statement, contextual
-completion, and suggestions attached to errors. Shared by the terminal and
-the web console.
+completion, and suggestions attached to errors. Used by the web console.
 
 Contextual completion asks the parser itself: a candidate word is valid at the
 cursor if parsing the text up to the cursor followed by that word fails later

@@ -9,7 +9,6 @@ import pytest
 
 from genealocli.database import CODED_TABLES, _CODE_COLUMNS, connect, natural_key
 from genealocli.executor import Executor
-from genealocli.render import plain, render
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 SCHEMA_V2 = Path(__file__).parent / "data" / "schema_v2.sql"
@@ -136,7 +135,7 @@ def test_version_2_base_is_migrated(tmp_path):
     ex = Executor(migrated)
     expected = Executor(v3)
     for query in ("show P1", "show S1", "show C1", "list evidences of P1", "list questions"):
-        assert plain(render(run(ex, query)[0])) == plain(render(run(expected, query)[0])), query
+        assert run(ex, query)[0].to_data() == run(expected, query)[0].to_data(), query
     created = run(ex, 'source "Après migration"')[0]
     assert created.code == run(expected, 'source "Après migration"')[0].code
 
