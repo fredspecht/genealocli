@@ -27,18 +27,15 @@ identify @m_baptism as @fred retained probable
 
 question Birth "Birth of Frédéric Specht" about @fred:
     conclude retained proved
-        @fred as Child, on 1986-05-31, at @strasbourg
         supported by @e_birth, @e_birth2
         because "The civil record states the birth explicitly; the baptism record confirms it."
 
 question Name "Name of Frédéric Specht" about @fred:
     conclude retained proved
-        @fred as Holder, given "Frédéric", family "Specht"
         supported by @e_name, @e_name2
         because "Both records give the same name."
 
 question Baptism "Baptism of Frédéric Specht" about @fred:
     conclude retained probable
-        @fred as Baptized, on 1986-10-20, at @ittenheim
         supported by @e_baptism
         because "Single record; relies on the probable identification of the baptism mention."

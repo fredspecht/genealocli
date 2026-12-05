@@ -131,6 +131,8 @@ main {
 .line-ok .mark { color: var(--ok); }
 .kind { color: var(--dim); }
 .note { color: var(--dim); }
+.line-inherit { color: var(--dim); padding-left: 1.4em; }
+.line-skipped { color: var(--warn, #b26a00); }
 
 .error {
   color: var(--err);

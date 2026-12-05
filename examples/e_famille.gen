@@ -11,15 +11,15 @@ from @src:
 @michel = person from @m1_michel proved
 @marie = person from @m1_marie proved
 question Name "Nom de Jean Specht" about @jean:
-    conclude retained proved @jean as Holder, given "Jean", family "Specht" supported by @n1_jean
+    conclude retained proved supported by @n1_jean
 question Name "Nom de Michel Specht" about @michel:
-    conclude retained proved @michel as Holder, given "Michel", family "Specht" supported by @n1_michel
+    conclude retained proved supported by @n1_michel
 question Name "Nom de Marie Ehrhart" about @marie:
-    conclude retained proved @marie as Holder, given "Marie", family "Ehrhart" supported by @n1_marie
+    conclude retained proved supported by @n1_marie
 question Baptism "Baptême de Jean Specht" about @jean:
-    conclude retained proved @jean as Baptized, @michel as Father, @marie as Mother, on 1755-03-12, at @itt supported by @e1
+    conclude retained proved supported by @e1
 question Birth "Naissance de Jean Specht" about @jean:
-    conclude retained proved @jean as Child, @michel as Father, @marie as Mother, on 1755-03-11, at @itt supported by @e1
+    conclude retained proved on 1755-03-11, at @itt supported by @e1
 from @src:
     citation locator "f° 20 v°, acte n° 5" text "Mariage de Jean Specht et Anne Muller":
         mentions @m2_jean, @m2_anne
@@ -28,9 +28,9 @@ from @src:
 identify @m2_jean as @jean retained probable "Même nom, même paroisse."
 @anne = person from @m2_anne proved
 question Name "Nom de Anne Muller" about @anne:
-    conclude retained proved @anne as Holder, given "Anne", family "Muller" supported by @n2_anne
+    conclude retained proved supported by @n2_anne
 question Marriage "Mariage de Jean Specht et Anne Muller" about @jean, @anne:
-    conclude retained proved @jean as Husband, @anne as Wife, on 1778-11-17, at @itt supported by @e2
+    conclude retained proved supported by @e2
 from @src:
     citation locator "f° 22 r°, acte n° 31" text "Baptême de Michel":
         mentions @m3_michel2, @m3_jean, @m3_anne
@@ -40,9 +40,9 @@ from @src:
 identify @m3_jean as @jean retained probable "Même nom, même paroisse."
 identify @m3_anne as @anne retained probable "Même nom, même paroisse."
 question Name "Nom de Michel Specht" about @michel2:
-    conclude retained proved @michel2 as Holder, given "Michel", family "Specht" supported by @n3_michel2
+    conclude retained proved supported by @n3_michel2
 question Birth "Naissance de Michel Specht" about @michel2:
-    conclude retained proved @michel2 as Child, @jean as Father, @anne as Mother, on 1779-09-02, at @itt supported by @e3
+    conclude retained proved on 1779-09-02, at @itt supported by @e3
 from @src:
     citation locator "f° 25 v°, acte n° 14" text "Baptême de Marie-Anne":
         mentions @m4_marianne, @m4_jean, @m4_anne
@@ -52,9 +52,9 @@ from @src:
 identify @m4_jean as @jean retained probable "Même nom, même paroisse."
 identify @m4_anne as @anne retained probable "Même nom, même paroisse."
 question Name "Nom de Marie-Anne Specht" about @marianne:
-    conclude retained proved @marianne as Holder, given "Marie-Anne", family "Specht" supported by @n4_marianne
+    conclude retained proved supported by @n4_marianne
 question Birth "Naissance de Marie-Anne Specht" about @marianne:
-    conclude retained proved @marianne as Child, @jean as Father, @anne as Mother, on 1781-04-23, at @itt supported by @e4
+    conclude retained proved on 1781-04-23, at @itt supported by @e4
 from @src:
     citation locator "f° 29 r°, acte n° 52" text "Baptême de Joseph":
         mentions @m5_joseph, @m5_jean, @m5_anne
@@ -64,16 +64,16 @@ from @src:
 identify @m5_jean as @jean retained probable "Même nom, même paroisse."
 identify @m5_anne as @anne retained probable "Même nom, même paroisse."
 question Name "Nom de Joseph Specht" about @joseph:
-    conclude retained proved @joseph as Holder, given "Joseph", family "Specht" supported by @n5_joseph
+    conclude retained proved supported by @n5_joseph
 question Birth "Naissance de Joseph Specht" about @joseph:
-    conclude retained proved @joseph as Child, @jean as Father, @anne as Mother, on 1783-12-08, at @itt supported by @e5
+    conclude retained proved on 1783-12-08, at @itt supported by @e5
 from @src:
     citation locator "f° 31 r°, acte n° 9" text "Inhumation d'Anne Muller":
         mentions @m6_anne
         @e6 = evidence Burial primary direct @m6_anne as Deceased, on 1785-02-14, at "Ittenheim"
 identify @m6_anne as @anne retained probable "Même nom, même paroisse."
 question Burial "Inhumation d'Anne Muller" about @anne:
-    conclude retained proved @anne as Deceased, on 1785-02-14, at @itt supported by @e6
+    conclude retained proved supported by @e6
 from @src:
     citation locator "f° 33 v°, acte n° 3" text "Mariage de Jean Specht, veuf, et Catherine Weber":
         mentions @m7_jean, @m7_cath
@@ -82,9 +82,9 @@ from @src:
 identify @m7_jean as @jean retained probable "Même nom, même paroisse."
 @cath = person from @m7_cath proved
 question Name "Nom de Catherine Weber" about @cath:
-    conclude retained proved @cath as Holder, given "Catherine", family "Weber" supported by @n7_cath
+    conclude retained proved supported by @n7_cath
 question Marriage "Mariage de Jean Specht et Catherine Weber" about @jean, @cath:
-    conclude retained proved @jean as Husband, @cath as Wife, on 1786-01-10, at @itt supported by @e7
+    conclude retained proved supported by @e7
 from @src:
     citation locator "f° 36 r°, acte n° 22" text "Baptême de Georges":
         mentions @m8_georges, @m8_jean, @m8_cath
@@ -94,9 +94,9 @@ from @src:
 identify @m8_jean as @jean retained probable "Même nom, même paroisse."
 identify @m8_cath as @cath retained probable "Même nom, même paroisse."
 question Name "Nom de Georges Specht" about @georges:
-    conclude retained proved @georges as Holder, given "Georges", family "Specht" supported by @n8_georges
+    conclude retained proved supported by @n8_georges
 question Birth "Naissance de Georges Specht" about @georges:
-    conclude retained proved @georges as Child, @jean as Father, @cath as Mother, on 1787-06-19, at @itt supported by @e8
+    conclude retained proved on 1787-06-19, at @itt supported by @e8
 from @src:
     citation locator "f° 41 v°, acte n° 7" text "Baptême de Catherine":
         mentions @m9_catherine2, @m9_jean, @m9_cath
@@ -106,9 +106,9 @@ from @src:
 identify @m9_jean as @jean retained probable "Même nom, même paroisse."
 identify @m9_cath as @cath retained probable "Même nom, même paroisse."
 question Name "Nom de Catherine Specht" about @catherine2:
-    conclude retained proved @catherine2 as Holder, given "Catherine", family "Specht" supported by @n9_catherine2
+    conclude retained proved supported by @n9_catherine2
 question Birth "Naissance de Catherine Specht" about @catherine2:
-    conclude proposed possible @catherine2 as Child, @jean as Father, @cath as Mother, on 1790-02-01, at @itt supported by @e9
+    conclude proposed possible on 1790-02-01, at @itt supported by @e9
 from @src:
     citation locator "f° 44 r°, acte n° 15" text "Baptême de Thérèse":
         mentions @m10_therese, @m10_jean, @m10_cath
@@ -118,4 +118,4 @@ from @src:
 identify @m10_jean as @jean retained probable "Même nom, même paroisse."
 identify @m10_cath as @cath retained probable "Même nom, même paroisse."
 question Name "Nom de Thérèse Specht" about @therese:
-    conclude retained proved @therese as Holder, given "Thérèse", family "Specht" supported by @n10_therese
+    conclude retained proved supported by @n10_therese
