@@ -437,11 +437,11 @@ TOPICS = (
        aliases=("lister", "liste", "requête", "requêtes", "query", "sources",
                 "places", "citations")),
 
-    _T("show", "show : fiche d'une personne, d'une source, d'une citation, d'une mention ou d'une preuve", "Requêtes",
+    _T("show", "show : fiche d'une personne, d'une source, d'une citation, d'une mention, d'une preuve ou d'une question", "Requêtes",
        "dossier d'une personne (identifications, questions, preuves), fiche d'une source, "
-       "d'une citation, d'une mention ou d'une preuve",
-       signature="show PERSONNE | SOURCE | CITATION | MENTION | PREUVE",
-       syntax="show PERSONNE\nshow SOURCE\nshow CITATION\nshow MENTION\nshow PREUVE",
+       "d'une citation, d'une mention, d'une preuve ou d'une question",
+       signature="show PERSONNE | SOURCE | CITATION | MENTION | PREUVE | QUESTION",
+       syntax="show PERSONNE\nshow SOURCE\nshow CITATION\nshow MENTION\nshow PREUVE\nshow QUESTION",
        text="Affiche le dossier d'une personne : son nom retenu en titre (dans la console "
             "web, suivi de sa naissance, son baptême, son décès et son inhumation retenus), les mentions "
             "qui lui sont rattachées (avec citation et source), puis chaque question qui "
@@ -462,11 +462,18 @@ TOPICS = (
             "local (@nom) s'il a été donné dans la session, sa citation et sa source "
             "d'origine, les preuves où elle intervient (avec son rôle), puis les personnes "
             "auxquelles elle est identifiée (statut, confiance, justification). "
+            "show Q1 affiche le cheminement d'une question, en colonnes de gauche à droite : "
+            "la question, ses conclusions concurrentes (la retenue d'abord, avec statut, "
+            "confiance et justification), les preuves qui les soutiennent (trait vert, épais "
+            "pour la preuve principale) ou les réfutent (pointillé rouge), leurs citations et "
+            "sources, puis les mentions et les personnes identifiées ; des flèches violettes "
+            "montrent les liens entre conclusions (remplace, découle de), y compris vers une "
+            "conclusion d'une autre question. "
             "Les autres types de code ne sont pas encore acceptés. La fiche "
             "est en français : statuts (retenue, proposée, écartée), confiance (prouvée, "
             "probable…), qualité, types de fait et rôles de base sont traduits ; les "
             "mots-clés à saisir restent en anglais.",
-       examples=("show P1", "show S1", "show C1", "show M1", "show E1"),
+       examples=("show P1", "show S1", "show C1", "show M1", "show E1", "show Q1"),
        see=("list", "person", "source", "citation"),
        aliases=("afficher", "dossier", "fiche", "voir")),
 
@@ -720,7 +727,7 @@ KEYWORD_DOC = {
     "person": "créer une personne", "question": "poser une question",
     "conclude": "conclure sur une question", "identify": "relier mention et personne",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
-    "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source, d'une citation, d'une mention ou d'une preuve",
+    "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source, d'une citation, d'une mention, d'une preuve ou d'une question",
     "of": "de (citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
     "classif": "classification (abréviation)",
     "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",

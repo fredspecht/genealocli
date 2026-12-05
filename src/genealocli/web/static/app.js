@@ -78,7 +78,7 @@ function codeLink(code, text) {
 }
 
 function clickCommand(code, kind) {
-  if (kind === "person" || kind === "source" || kind === "citation" || kind === "mention" || kind === "evidence") return `show ${code}`;
+  if (["person", "source", "citation", "mention", "evidence", "question"].includes(kind)) return `show ${code}`;
   return null;
 }
 
@@ -526,6 +526,7 @@ function renderOne(r) {
     case "source": return renderSource(r);
     case "mention": return renderMention(r);
     case "evidence": return renderEvidence(r);
+    case "question": return renderQuestion(r);
     case "help": return renderHelp(r);
     default: return el("pre", { class: "json" }, JSON.stringify(r, null, 2));
   }
@@ -1147,6 +1148,168 @@ function mentionSex(sex) {
   return el("span", {}, SEX[sex.value], " ", el("span", { class: "dim" }, "(",
     sex.sources.flatMap((x, i) => [i ? ", " : "", codeLink(x.evidence), ` ${x.label}`,
       ...(x.target ? [" ", codeLink(x.target)] : [])]), ")"));
+}
+
+/** Fiche of a question: the path of the research as a flow in five columns,
+ *  question -> conclusions -> evidences -> citations and sources -> mentions
+ *  and persons, joined by curves (green: supports, dashed red: refutes, thick:
+ *  main evidence) and by violet arrows between conclusions (replaces, derives
+ *  from). The curves are drawn in an SVG over the columns, again whenever the
+ *  flow changes size. */
+const LINK_FR = { replaces: "remplace", derives_from: "découle de" };
+
+function conclusionFacts(k) {
+  const facts = [];
+  if (k.start) facts.push(el("span", { class: "t-date" }, period(k.start, k.end)));
+  const place = k.place && (k.place.label || k.place);
+  if (place) facts.push(el("span", {}, place));
+  if (k.attributes && k.attributes.length) facts.push(el("span", {}, k.attributes.map((a) => a.value).join(" ")));
+  const node = el("span", { class: "facts" });
+  if (!facts.length) node.append(el("span", { class: "dim" }, "(sans date ni lieu)"));
+  facts.forEach((f, i) => { if (i) node.append(", "); node.append(f); });
+  return node;
+}
+
+function renderQuestion(q) {
+  const retained = q.conclusions.find((k) => k.status === "retained");
+  const sources = new Set(q.evidences.map((e) => e.source.code));
+  const count = [plural(q.conclusions.length, "conclusion"), plural(q.evidences.length, "preuve"),
+    plural(sources.size, "source")].join(" · ");
+  const card = el("div", { class: "person sectioned question-sheet" },
+    el("h3", {}, codeLink(q.code), el("span", { class: "name" }, q.label)),
+    el("div", { class: "fields" },
+      cardField("type", fr(q.fact_type)),
+      q.persons.length ? cardField(q.persons.length > 1 ? "personnes" : "personne",
+        q.persons.flatMap((p, i) => [i ? ", " : "", codeLink(p.code), " ", p.name || "(aucun nom conclu)"])) : null,
+      cardField("réponse retenue", retained
+        ? el("span", { class: "row" }, codeLink(retained.code), conclusionFacts(retained), el("span", { class: "dim" }, `· ${fr(retained.confidence)}`))
+        : "—"),
+      cardField("état", count)));
+
+  card.append(el("h4", {}, "Cheminement"));
+  if (!q.conclusions.length) {
+    card.append(el("div", { class: "empty" }, "Aucune conclusion pour cette question."));
+    return card;
+  }
+
+  const ids = new Map();
+  const node = (key, cls, ...kids) => { const n = el("div", { class: `fl-node ${cls}` }, ...kids); ids.set(key, n); return n; };
+  const col = (title, ...nodes) => el("div", { class: "fl-col" }, el("div", { class: "fl-title" }, title), ...nodes);
+
+  const qNode = node("Q", "fl-q",
+    el("div", { class: "fl-l1" }, codeLink(q.code), el("b", {}, fr(q.fact_type))),
+    q.persons.length ? el("div", { class: "fl-l2" }, q.persons.flatMap((p, i) => [i ? ", " : "", codeLink(p.code), " ", p.name || ""])) : null);
+
+  const kNode = (k) => node(k.code, `fl-k ${k.status}`,
+    el("div", { class: "fl-l1" }, codeLink(k.code), conclusionFacts(k)),
+    el("div", { class: "fl-l1" }, badges(k.status, k.confidence)),
+    k.because ? el("div", { class: "fl-why" }, k.because) : null);
+  const linkedNode = (k) => node(k.code, "fl-k fl-ext",
+    el("div", { class: "fl-l1" }, codeLink(k.code), el("span", { class: "dim" }, "question"), codeLink(k.question), fr(k.fact_type)),
+    el("div", { class: "fl-l1" }, conclusionFacts(k)),
+    el("div", { class: "fl-l1" }, badges(k.status, k.confidence)));
+
+  const eNode = (e) => node(e.code, "fl-e",
+    el("div", { class: "fl-l1" }, codeLink(e.code), el("b", {}, fr(e.fact_type))),
+    el("div", {}, evidenceFacts(e)),
+    el("div", { class: "fl-l2" }, `${fr(e.quality)}, ${fr(e.kind)}`));
+
+  // One citation node per citation, one group of mentions per citation.
+  const citations = new Map();
+  for (const e of q.evidences) {
+    const c = citations.get(e.citation.code) || { ...e.citation, source: e.source, evidences: [], mentions: new Map() };
+    c.evidences.push(e.code);
+    for (const r of e.roles) {
+      const roles = c.mentions.get(r.mention) || [];
+      if (!roles.includes(r.role)) roles.push(r.role);
+      c.mentions.set(r.mention, roles);
+    }
+    for (const r of e.relations) if (!c.mentions.has(r.mention)) c.mentions.set(r.mention, []);
+    citations.set(e.citation.code, c);
+  }
+  const cNode = (c) => node(c.code, "fl-c",
+    el("div", { class: "fl-l1" }, codeLink(c.code), c.locator || el("span", { class: "dim" }, "(sans référence)")),
+    el("div", { class: "fl-l2" }, codeLink(c.source.code), " ", c.source.title));
+  const mNode = (c) => node(`m-${c.code}`, "fl-m", [...c.mentions].map(([code, roles]) => {
+    const m = q.mentions[code] || { name: null, persons: [] };
+    return el("div", { class: "fl-mention" },
+      el("div", { class: "fl-l1" }, codeLink(code), m.name || el("span", { class: "dim" }, "(sans nom)"),
+        roles.length ? el("span", { class: "ch-role" }, roles.map(fr).join(", ")) : null),
+      el("div", { class: "fl-l1 fl-persons" }, el("span", { class: "ch-arrow" }, "→"), chainPersons(m.persons)));
+  }));
+
+  const flow = el("div", { class: "flow" },
+    col("Question", qNode),
+    col("Conclusions", q.conclusions.map(kNode), q.linked.map(linkedNode)),
+    col("Preuves", q.evidences.map(eNode)),
+    col("Citations · sources", [...citations.values()].map(cNode)),
+    col("Mentions → personnes", [...citations.values()].map(mNode)));
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.classList.add("fl-svg");
+  flow.prepend(svg);
+
+  const status = Object.fromEntries([...q.conclusions, ...q.linked].map((k) => [k.code, k.status]));
+  const links = [];
+  for (const k of q.conclusions) {
+    for (const l of k.links) links.push({ from: k.code, to: l.target, type: l.type });
+    for (const l of k.linked_by) if (!q.conclusions.some((x) => x.code === l.source))
+      links.push({ from: l.source, to: k.code, type: l.type });
+  }
+
+  function draw() {
+    const box0 = flow.getBoundingClientRect();
+    if (!box0.width) return;
+    const box = (key) => {
+      const r = ids.get(key).getBoundingClientRect();
+      return { l: r.left - box0.left, r: r.right - box0.left, m: (r.top + r.bottom) / 2 - box0.top };
+    };
+    const NS = svg.namespaceURI;
+    svg.replaceChildren();
+    svg.setAttribute("width", flow.scrollWidth);
+    svg.setAttribute("height", flow.scrollHeight);
+    const defs = document.createElementNS(NS, "defs");
+    defs.innerHTML = '<marker id="fl-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fl-link-head"/></marker>';
+    svg.append(defs);
+    const curve = (a, b, cls) => {
+      const p = document.createElementNS(NS, "path"), dx = (b.l - a.r) / 2;
+      p.setAttribute("d", `M${a.r},${a.m} C${a.r + dx},${a.m} ${b.l - dx},${b.m} ${b.l},${b.m}`);
+      p.setAttribute("class", cls);
+      svg.append(p);
+    };
+    for (const k of q.conclusions) {
+      const off = k.status === "rejected" ? " off" : "";
+      curve(box("Q"), box(k.code), `fl-line${off}`);
+      for (const e of k.evidence)
+        curve(box(k.code), box(e.code), `fl-${e.stance}${e.main ? " main" : ""}${off}`);
+    }
+    for (const e of q.evidences) curve(box(e.code), box(e.citation.code), "fl-line");
+    for (const c of citations.values()) curve(box(c.code), box(`m-${c.code}`), "fl-line");
+    // links between conclusions: arcs on the left of the conclusions column
+    for (const l of links) {
+      if (!ids.has(l.from) || !ids.has(l.to)) continue;
+      const a = box(l.from), b = box(l.to), x = Math.min(a.l, b.l);
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", `M${x},${a.m} C${x - 30},${a.m} ${x - 30},${b.m} ${x},${b.m}`);
+      p.setAttribute("class", "fl-link");
+      p.setAttribute("marker-end", "url(#fl-arrow)");
+      const t = document.createElementNS(NS, "text");
+      t.textContent = LINK_FR[l.type] || l.type;
+      t.setAttribute("x", x - 27);
+      t.setAttribute("y", (a.m + b.m) / 2 + 4);
+      t.setAttribute("class", "fl-link-label");
+      svg.append(p, t);
+    }
+  }
+  new ResizeObserver(draw).observe(flow);
+
+  card.append(el("div", { class: "flow-wrap" }, flow),
+    el("div", { class: "fl-legend" },
+      el("span", {}, el("i", { class: "fl-key supports" }), "soutient"),
+      el("span", {}, el("i", { class: "fl-key refutes" }), "réfute"),
+      el("span", {}, el("i", { class: "fl-key link" }), "lien entre conclusions"),
+      el("span", {}, "trait épais : preuve principale"),
+      el("span", {}, "grisé : conclusion écartée")));
+  return card;
 }
 
 function renderConclusion(k) {
