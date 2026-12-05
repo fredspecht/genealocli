@@ -208,7 +208,7 @@ class Question:
     line: int
     code: Optional[str]
     fact_type: str
-    label: str
+    label: Optional[str]                # None: generated from the type and the persons
     about: tuple = ()                   # person codes
 
 
@@ -1023,7 +1023,10 @@ class _Parser:
 
     def _question(self, cur, kw, code, in_block):
         fact_type = cur.name("a fact type")
-        label = cur.string("a label (string)")
+        label = None
+        tok = cur.peek()
+        if tok is not None and tok.kind == "STRING":
+            label = cur.string()
         about: tuple = ()
         if cur.accept("about"):
             about = self._code_list(cur, "a person code")
