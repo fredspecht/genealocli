@@ -50,7 +50,7 @@ _EXPECTED_KINDS = (
 _NAME_TABLES = {"evidence": "fact_type", "question": "fact_type", "as": "role",
                 "attribute": "attribute_type"}
 _NAME_LABEL = {"fact_type": "type de fait", "role": "rôle",
-               "attribute_type": "type d'attribut"}
+               "attribute_type": "type d'attribut", "relation_type": "lien"}
 
 _LIST_TAIL = re.compile(r"\b(by|about)\s+[A-Za-z0-9_\-]+(?:\s*,\s*[A-Za-z0-9_\-]+)*\s*,\s*$",
                         re.I)
@@ -231,6 +231,12 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
                 if label.lower().startswith(low) or shown.startswith(word):
                     items.append({"text": shown, "kind": _NAME_LABEL[table],
                                   "meta": _NAME_LABEL[table]})
+        if table == "role" and current_statement(before) == "evidence" and conn is not None:
+            # in an evidence, `MENTION as LINK of MENTION` too
+            for label, _, _, text in _relation_labels(conn):
+                if label.lower().startswith(low):
+                    items.append({"text": label, "kind": "lien",
+                                  "meta": f"lien : {text} (puis of MENTION)"})
         keywords = []
     elif any_word or role_pos:
         kinds = None
@@ -331,6 +337,13 @@ def _context_fact_type(prefix: str, conn, names: Optional[dict]) -> Optional[str
             h = _QUESTION_HEAD.match(line)
             return h.group(1).strip('"') if h else None
     return None
+
+
+def _relation_labels(conn) -> list:
+    """Links between mentions (relations.py): label, kind, sex, French label."""
+    from .relations import RELATIONS
+    return [(r[0], r[1], r[2], RELATIONS.get(r[0], (None, None, r[0]))[2]) for r in conn.execute(
+        "SELECT label, kind, sex FROM relation_type ORDER BY id_relation_type")]
 
 
 def _allowed_roles(conn, fact: str) -> Optional[set]:

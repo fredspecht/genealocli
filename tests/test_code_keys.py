@@ -46,7 +46,7 @@ def test_code_is_the_primary_key():
         info = {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")}
         assert f"id_{table}" not in info
         assert info["code"][5] == 1 and info["code"][2] == "TEXT" and info["code"][3] == 1
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
 
 
 def test_foreign_keys_hold_codes():
@@ -97,7 +97,10 @@ def _to_v2(v3: sqlite3.Connection, path: Path) -> dict:
         if table in REFERENCE_TABLES:
             continue
         for row in v3.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall():
-            data = dict(zip(row.keys(), row))
+            v2_cols = {r[1] for r in raw.execute(f"PRAGMA table_info({table})")}
+            if not v2_cols:
+                continue          # table added after version 2
+            data = {k: v for k, v in zip(row.keys(), row) if k in v2_cols or k == "code"}
             if table in CODED_TABLES:
                 data[f"id_{table}"] = ids[table][data["code"]]
             for col, ref in _CODE_COLUMNS.items():
@@ -117,7 +120,7 @@ def test_version_2_base_is_migrated(tmp_path):
     _to_v2(v3, path)
 
     migrated = connect(str(path))
-    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 5
     assert migrated.execute("PRAGMA foreign_key_check").fetchall() == []
     assert _tables(migrated) == _tables(v3)
     for table in _tables(v3):

@@ -8,7 +8,7 @@ import sqlite3
 from importlib import resources
 from typing import Optional
 
-from . import roles
+from . import relations, roles
 
 # Tables that carry a `code`, with the kind name shown to the user and the
 # prefix used to generate codes (grammar rule 1).
@@ -24,7 +24,8 @@ CODED_TABLES = {
 }
 
 
-SCHEMA_VERSION = 4   # 3: the code is the primary key; 4: roles by fact type (PRAGMA user_version)
+SCHEMA_VERSION = 5   # 3: the code is the primary key; 4: roles by fact type;
+                     # 5: links between mentions, sex (PRAGMA user_version)
 
 # Foreign key columns that hold the code of an object, and its table. Used to
 # migrate a version 2 base, where they held integer ids.
@@ -76,11 +77,13 @@ def connect(path: str = ":memory:", *, check_same_thread: bool = True) -> sqlite
     else:
         _upgrade(conn, path)
     roles.sync(conn)
+    relations.sync(conn)
     return conn
 
 
 def _upgrade(conn: sqlite3.Connection, path: str) -> None:
     """Brings a base created by an earlier version up to the current schema."""
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
     columns = [r[1] for r in conn.execute("PRAGMA table_info(fact_type)")]
     if "default_question" not in columns:
         conn.execute("ALTER TABLE fact_type ADD COLUMN default_question INTEGER NOT NULL"
@@ -104,8 +107,34 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
                  " id_fact_type INTEGER NOT NULL REFERENCES fact_type (id_fact_type),"
                  " id_role INTEGER NOT NULL REFERENCES role (id_role),"
                  " PRIMARY KEY (id_fact_type, id_role))")
+    # schema 5: links between mentions, sex of the roles and of the mentions
+    if "sex" not in [r[1] for r in conn.execute("PRAGMA table_info(role)")]:
+        conn.execute("ALTER TABLE role ADD COLUMN sex TEXT CHECK (sex IN ('M', 'F'))")
+    if "sex" not in [r[1] for r in conn.execute("PRAGMA table_info(mention)")]:
+        conn.execute("ALTER TABLE mention ADD COLUMN sex TEXT CHECK (sex IN ('M', 'F'))")
+    for stmt in _schema_statements():
+        if (stmt.startswith("CREATE TABLE relation_type") or stmt.startswith("CREATE TABLE mention_relation")
+                or "ON mention_relation" in stmt):
+            conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1)
+                         .replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
+    if version < 5:
+        _fill_mention_sex(conn)
     if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+
+def _fill_mention_sex(conn: sqlite3.Connection) -> None:
+    """Schema 5: the sex of the existing mentions, from their roles (left
+    empty when two roles disagree)."""
+    by_mention: dict = {}
+    for mention, label in conn.execute(
+            "SELECT i.id_mention, r.label FROM involvement i JOIN role r USING (id_role)"):
+        sex = roles.ROLE_SEX.get(label)
+        if sex:
+            by_mention.setdefault(mention, set()).add(sex)
+    for mention, sexes in by_mention.items():
+        if len(sexes) == 1:
+            conn.execute("UPDATE mention SET sex = ? WHERE code = ?", (sexes.pop(), mention))
 
 
 def _backup(conn: sqlite3.Connection, path: str) -> Optional[str]:

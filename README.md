@@ -2,7 +2,7 @@
 
 Console web pour saisir et interroger une base généalogique **centrée sur la preuve** avec un DSL : SQLite, Python, mots-clés du DSL en anglais, coloration syntaxique de la saisie.
 
-La grammaire (version 0.12) est décrite dans [`docs/genealogy_dsl_grammar.md`](docs/genealogy_dsl_grammar.md) et le modèle de données dans [`docs/genealogy_mld.md`](docs/genealogy_mld.md).
+La grammaire (version 0.16) est décrite dans [`docs/genealogy_dsl_grammar.md`](docs/genealogy_dsl_grammar.md) et le modèle de données dans [`docs/genealogy_mld.md`](docs/genealogy_mld.md).
 
 ## Installation
 
@@ -50,7 +50,7 @@ Le serveur écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes ve
 | `help dates`, `help values`, `help console` | formes de dates, listes de valeurs, touches |
 
 - **Syntaxe de l'instruction en cours** : la ligne sous la saisie rappelle la forme de l'instruction que l'on tape, avec un lien vers son aide.
-- **Complétion selon la position** : Tab ne propose que ce que la grammaire accepte à cet endroit (après `conclude Q1 retained`, les niveaux de confiance ; après `supported by`, les codes de preuves ; après `evidence`, les types de faits ; après `as`, les rôles), avec le sens de chaque mot-clé.
+- **Complétion selon la position** : Tab ne propose que ce que la grammaire accepte à cet endroit (après `conclude Q1 retained`, les niveaux de confiance ; après `supported by`, les codes de preuves ; après `evidence`, les types de faits ; après `as`, les rôles, et dans une preuve les liens `Daughter`, `Brother`… à faire suivre de `of MENTION`), avec le sens de chaque mot-clé.
 - **Erreurs avec suggestion** : « Vouliez-vous dire « citation » ? », la syntaxe attendue et le sujet d'aide à consulter. Fonctionne pour les mots-clés mal orthographiés, les codes inconnus (`show P9`) et les valeurs de la base (`evidence Brith`).
 - Sujets et liens « voir aussi » cliquables, exemples cliquables pour les insérer dans la saisie (ou les copier).
 
@@ -114,7 +114,7 @@ src/genealocli/
   web/server.py   console web : serveur HTTP et API JSON
   web/static/     page de la console web (HTML, CSS, JavaScript)
   cli.py          point d'entrée : lance le serveur web
-examples/         exemples A, B et D de la grammaire ; e_famille.gen : une famille (parents, deux unions, enfants)
+examples/         exemples A, B et D de la grammaire ; e_famille.gen : une famille (parents, deux unions, enfants) ; f_liens.gen : liens entre mentions (fille, frère, oncle) et sexe
 tests/            pytest
 ```
 

@@ -95,8 +95,9 @@ def base():
     return conn
 
 
-def _texts(text, conn):
-    return [i["text"] for i in complete(text, len(text), conn)["items"]]
+def _texts(text, conn, kind=None):
+    return [i["text"] for i in complete(text, len(text), conn)["items"]
+            if kind is None or i["kind"] == kind]
 
 
 def test_completion_follows_the_grammar(base):
@@ -119,7 +120,7 @@ def test_completion_in_blocks(base):
     assert _texts("from C1:\n    ", base) == ["evidence", "mentions"]
     assert _texts("from Q1:\n    ", base) == ["conclude"]
     assert "Birth" in _texts("from C1:\n    E9 = evidence ", base)
-    roles = _texts("from C1:\n    E9 = evidence Birth M1 as ", base)
+    roles = _texts("from C1:\n    E9 = evidence Birth M1 as ", base, kind="rôle")
     assert "Child" in roles and "Baptized" not in roles and "Godfather" not in roles
     after = _texts("from C1:\n    E9 = evidence Birth ", base)
     assert "M1" in after and "primary" in after and "P1" not in after

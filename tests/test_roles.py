@@ -82,7 +82,7 @@ def test_version_3_base_is_upgraded(tmp_path):
     raw.commit()
     raw.close()
     conn = connect(str(path))
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
     assert [tuple(r) for r in conn.execute("SELECT ro.label, ro.kinship FROM involvement JOIN role ro USING (id_role)"
                         )] == [("Baptized", "principal")]
     assert conn.execute("SELECT COUNT(*) FROM fact_type_role").fetchone()[0] == \
@@ -141,8 +141,10 @@ def base():
     return conn
 
 
-def _texts(text, conn):
-    return [i["text"] for i in complete(text, len(text), conn)["items"]]
+def _texts(text, conn, kind="rôle"):
+    """Completions of a kind (the roles by default; links are offered too in an evidence)."""
+    return [i["text"] for i in complete(text, len(text), conn)["items"]
+            if kind is None or i["kind"] == kind]
 
 
 def test_completion_offers_the_roles_of_the_fact_type(base):

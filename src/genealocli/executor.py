@@ -19,7 +19,7 @@ from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, to_stored
 from .dsl.syntax import (
     Citation, Conclude, DslSyntaxError, Evidence, FromBlock, Identify, Link,
-    ListQuery, Mention, Mentions, Person, Place, Question, RoleRef, SetDefaultQuestions, Show,
+    ListQuery, Mention, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, Show,
     Source, StatusChange,
     parse,
 )
@@ -38,7 +38,7 @@ ATTRIBUTE_LABELS = {
 # (a code or a local name), as opposed to the code given to a new object.
 _REF_FIELDS = frozenset({
     "source", "parent", "mention", "person", "about", "question", "place",
-    "supported_by", "refuted_by", "target", "of", "involvements", "participations",
+    "supported_by", "refuted_by", "target", "of", "involvements", "participations", "relations",
 })
 
 
@@ -127,7 +127,10 @@ class Executor:
                 changes[f.name] = self._code_of(value, node.line)
             elif isinstance(value, tuple):
                 changes[f.name] = tuple(
-                    dataclasses.replace(v, code=self._code_of(v.code, node.line))
+                    dataclasses.replace(v, code=self._code_of(v.code, node.line),
+                                        target=self._code_of(v.target, node.line))
+                    if isinstance(v, RelationRef)
+                    else dataclasses.replace(v, code=self._code_of(v.code, node.line))
                     if isinstance(v, RoleRef) else self._code_of(v, node.line)
                     for v in value)
         return dataclasses.replace(node, **changes) if changes else node
@@ -334,17 +337,77 @@ class Executor:
                               (code, owner[1]))
         return Created("mention", code, n.line, gen)
 
+    def _evidence_mention(self, ref: str, citation_code: str, line: int) -> str:
+        """Code of a mention of an evidence: it must belong to its citation."""
+        mid = self._ref(ref, "mention", line)
+        row = self._one("SELECT id_citation FROM mention WHERE code = ?", (mid,))
+        if row[0] != citation_code:
+            self._error(f"mention {ref} belongs to citation {row[0]}, not {citation_code}", line)
+        return mid
+
+    def _relation_type(self, label: str, line: int) -> tuple:
+        """(id, label, sex) of a link of the closed list (relations.py), any case."""
+        row = self._one("SELECT id_relation_type, label, sex FROM relation_type"
+                        " WHERE label = ? COLLATE NOCASE", (label,))
+        if row is None:
+            known = ", ".join(r[0] for r in self.conn.execute(
+                "SELECT label FROM relation_type ORDER BY id_relation_type"))
+            self._error(f"unknown link '{label}'; known links: {known}", line)
+        return tuple(row)
+
+    def _sex_source(self, mid: str, sex: str) -> str:
+        """Where the stored sex of a mention comes from: 'E6: Daughter of M8'."""
+        row = self._one(
+            "SELECT i.id_evidence, r.label, NULL FROM involvement i JOIN role r USING (id_role)"
+            " WHERE i.id_mention = ? AND r.sex = ?"
+            " UNION ALL SELECT x.id_evidence, t.label, x.id_mention_to FROM mention_relation x"
+            " JOIN relation_type t USING (id_relation_type) WHERE x.id_mention = ? AND t.sex = ?"
+            " LIMIT 1", (mid, sex, mid, sex))
+        if row is None:
+            return "stored"
+        return f"{row[0]}: {row[1]}" + (f" of {row[2]}" if row[2] else "")
+
+    def _check_sexes(self, given: list, line: int) -> dict:
+        """`given`: (mention, sex, what gives it). Returns mention -> sex to
+        store. Two sexes for one mention are an error."""
+        sexes: dict = {}
+        word = {"M": "male", "F": "female"}
+        for mid, sex, what in given:
+            if mid not in sexes:
+                stored = self._one("SELECT sex FROM mention WHERE code = ?", (mid,))[0]
+                sexes[mid] = (stored, f"already {word.get(stored)} ({self._sex_source(mid, stored)})"
+                              if stored else None)
+            have, why = sexes[mid]
+            if have is None:
+                sexes[mid] = (sex, f"{word[sex]} ({what})")
+            elif have != sex:
+                self._error(f"mention {mid} is {why}; {what} would make it {word[sex]}", line)
+        return {m: s for m, (s, _) in sexes.items()}
+
     def _evidence(self, n: Evidence, owner):
         citation_id, citation_code = owner[1], owner[2]
         fact = self._label_id("fact_type", n.fact_type, n.line)
-        involvements = []
+        involvements, relations, given = [], [], []
         for ref in n.involvements:
-            mid = self._ref(ref.code, "mention", n.line)
-            row = self._one("SELECT id_citation FROM mention WHERE code = ?", (mid,))
-            if row[0] != citation_code:
-                self._error(f"mention {ref.code} belongs to citation {row[0]}, "
-                            f"not {citation_code}", n.line)
-            involvements.append((mid, self._role_id(fact, ref.role, n.line)))
+            mid = self._evidence_mention(ref.code, citation_code, n.line)
+            role = self._role_id(fact, ref.role, n.line)
+            involvements.append((mid, role))
+            label, sex = self._one("SELECT label, sex FROM role WHERE id_role = ?", (role,))
+            if sex:
+                given.append((mid, sex, label))
+        for ref in n.relations:
+            mid = self._evidence_mention(ref.code, citation_code, n.line)
+            target = self._evidence_mention(ref.target, citation_code, n.line)
+            rid, label, sex = self._relation_type(ref.relation, n.line)
+            if mid == target:
+                self._error(f"a mention cannot be linked to itself ({ref.code} as {label} "
+                            f"of {ref.target})", n.line)
+            if (mid, rid, target) in relations:
+                self._error(f"duplicate link: {mid} as {label} of {target}", n.line)
+            relations.append((mid, rid, target))
+            if sex:
+                given.append((mid, sex, f"{label} of {target}"))
+        sexes = self._check_sexes(given, n.line)
         code, gen = self._new_code("evidence", n.code, n.line)
         with self._tx(n.line):
             self.conn.execute(
@@ -357,6 +420,14 @@ class Executor:
                 self.conn.execute(
                     "INSERT INTO involvement (id_evidence, id_mention, id_role, id_citation)"
                     " VALUES (?,?,?,?)", (eid, mid, role, citation_id))
+            for mid, rid, target in relations:
+                self.conn.execute(
+                    "INSERT INTO mention_relation (id_evidence, id_mention, id_relation_type,"
+                    " id_mention_to, id_citation) VALUES (?,?,?,?,?)",
+                    (eid, mid, rid, target, citation_id))
+            for mid, sex in sexes.items():
+                self.conn.execute("UPDATE mention SET sex = ? WHERE code = ? AND sex IS NULL",
+                                  (sex, mid))
             self._insert_attributes("evidence", eid, n.attributes, n.line)
             self._insert_date(n.start, "start", n.line, evidence=eid)
             self._insert_date(n.end, "end", n.line, evidence=eid)

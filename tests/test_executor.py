@@ -387,10 +387,10 @@ def test_show_sheets_carry_the_chain_of_their_source(loaded):
     run(loaded, 'from C3:\n    mentions @x\n')
     chain = {"source": {"code": "S3", "title": "Family bible (example)"},
              "citations": [{"code": "C3", "locator": None, "mentions": [
-                 {"code": "M3", "name": None, "persons": [
+                 {"code": "M3", "name": None, "sex": None, "persons": [
                      {"code": "P1", "name": "Frédéric Specht", "status": "proposed",
                       "confidence": "possible"}]},
-                 {"code": "M4", "name": None, "persons": []}]}]}
+                 {"code": "M4", "name": None, "sex": None, "persons": []}]}]}
     for code in ("S3", "C3", "M3"):
         (sheet,) = run(loaded, f"show {code}")
         assert sheet.chain == chain and sheet.to_data()["chain"] == chain
