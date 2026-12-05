@@ -865,8 +865,8 @@ function personSex(sex) {
  *  conclusions each link comes from; a link not retained is greyed. */
 function famLife(p) {
   const parts = [];
-  if (p.birth) parts.push(el("span", { class: "t-date", title: fr(p.birth.type) }, (p.birth.type === "Birth" ? "° " : "bapt. ") + p.birth.date));
-  if (p.death) parts.push(el("span", { class: "t-date", title: fr(p.death.type) }, (p.death.type === "Death" ? "† " : "inh. ") + p.death.date));
+  if (p.birth) parts.push(el("span", { class: "t-date", title: fr(p.birth.type) }, (p.birth.type === "Birth" ? "° " : "b. ") + p.birth.date));
+  if (p.death) parts.push(el("span", { class: "t-date", title: fr(p.death.type) }, (p.death.type === "Death" ? "† " : "(†) ") + p.death.date));
   return parts.length ? el("span", { class: "row fam-life" }, parts) : null;
 }
 
