@@ -37,7 +37,7 @@ check("A evidence", ev1.code == "@e_birth" and ev1.fact_type == "Birth" and ev1.
 ev2 = cb.items[2]
 check("A attributes", [x.kind for x in ev2.attributes] == ["given", "family"])
 ev5 = a.statements[3].items[0].items[3]
-check("A quoted role", ev5.involvements == (RoleRef("@m_baptism", "Baptized person"),))
+check("A baptized role", ev5.involvements == (RoleRef("@m_baptism", "Baptized"),))
 p1 = a.statements[4]
 check("A person from", isinstance(p1, Person) and p1.mention == "@m_birth"
       and p1.code == "@fred" and p1.confidence == "proved")

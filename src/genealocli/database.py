@@ -8,6 +8,8 @@ import sqlite3
 from importlib import resources
 from typing import Optional
 
+from . import roles
+
 # Tables that carry a `code`, with the kind name shown to the user and the
 # prefix used to generate codes (grammar rule 1).
 CODED_TABLES = {
@@ -22,7 +24,7 @@ CODED_TABLES = {
 }
 
 
-SCHEMA_VERSION = 3   # 3: the code is the primary key (PRAGMA user_version)
+SCHEMA_VERSION = 4   # 3: the code is the primary key; 4: roles by fact type (PRAGMA user_version)
 
 # Foreign key columns that hold the code of an object, and its table. Used to
 # migrate a version 2 base, where they held integer ids.
@@ -73,6 +75,7 @@ def connect(path: str = ":memory:", *, check_same_thread: bool = True) -> sqlite
         conn.execute("PRAGMA foreign_keys = ON")
     else:
         _upgrade(conn, path)
+    roles.sync(conn)
     return conn
 
 
@@ -92,6 +95,17 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
         conn.execute("ALTER TABLE source RENAME COLUMN origin TO classification")
     if "id_source" in columns:
         _migrate_to_code_keys(conn, path)
+    # schema 4: kinship of the roles, roles allowed by fact type (filled by roles.sync)
+    if "kinship" not in [r[1] for r in conn.execute("PRAGMA table_info(role)")]:
+        conn.execute("ALTER TABLE role ADD COLUMN kinship TEXT CHECK (kinship IN ('principal',"
+                     " 'father', 'mother', 'husband', 'wife', 'husband_father', 'husband_mother',"
+                     " 'wife_father', 'wife_mother', 'spouse'))")
+    conn.execute("CREATE TABLE IF NOT EXISTS fact_type_role ("
+                 " id_fact_type INTEGER NOT NULL REFERENCES fact_type (id_fact_type),"
+                 " id_role INTEGER NOT NULL REFERENCES role (id_role),"
+                 " PRIMARY KEY (id_fact_type, id_role))")
+    if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
 def _backup(conn: sqlite3.Connection, path: str) -> Optional[str]:

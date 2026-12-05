@@ -19,7 +19,7 @@ source "Baptism record (example)" type "parish register" classification original
         @e_name2 = evidence Name primary direct
             @m_baptism as Holder, given "Frédéric", family "Specht"
         @e_baptism = evidence Baptism primary direct
-            @m_baptism as "Baptized person", on 1986-10-20, at "Ittenheim"
+            @m_baptism as Baptized, on 1986-10-20, at "Ittenheim"
 
 @fred = person from @m_birth proved "Person created from this mention."
 identify @m_baptism as @fred retained probable
@@ -39,6 +39,6 @@ question Name "Name of Frédéric Specht" about @fred:
 
 question Baptism "Baptism of Frédéric Specht" about @fred:
     conclude retained probable
-        @fred as "Baptized person", on 1986-10-20, at @ittenheim
+        @fred as Baptized, on 1986-10-20, at @ittenheim
         supported by @e_baptism
         because "Single record; relies on the probable identification of the baptism mention."

@@ -218,9 +218,13 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
                 for k in (("default", "none") if qlist.group(1).lower() == "with" else ("none",)):
                     if k.startswith(low):
                         items.append({"text": k, "kind": "keyword", "meta": KEYWORD_DOC.get(k, "")})
+        allowed = None
+        if table == "role":
+            fact = _context_fact_type(prefix, conn, names)
+            allowed = _allowed_roles(conn, fact) if fact else None
         if table:
             for label in _labels(conn, table):
-                if label.lower() in listed:
+                if label.lower() in listed or (allowed is not None and label not in allowed):
                     continue
                 shown = label if re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", label) \
                     else f'"{label}"'
@@ -271,6 +275,72 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
 
     out["items"] = items
     return out
+
+
+_EV_TYPE = re.compile(r'\bevidence\s+("[^"]*"|[A-Za-z]\w*)', re.I)
+_CONCLUDE_Q = re.compile(r"\bconclude\s+(@?[A-Za-z][A-Za-z0-9_-]*)", re.I)
+_QUESTION_HEAD = re.compile(
+    r'\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?question\s+("[^"]*"|[A-Za-z]\w*)', re.I)
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def _question_type(prefix: str, conn, names: Optional[dict], ref: str) -> Optional[str]:
+    """Fact type of a question named by its code or a local name."""
+    if ref.startswith("@"):
+        m = re.search(rf"{re.escape(ref)}\s*=\s*question\s+(\"[^\"]*\"|[A-Za-z]\w*)", prefix)
+        if m:
+            return m.group(1).strip('"')
+        ref = (names or {}).get(ref)
+        if not ref:
+            return None
+    if conn is None:
+        return None
+    row = conn.execute("SELECT ft.label FROM question q JOIN fact_type ft USING (id_fact_type)"
+                       " WHERE q.code = ? COLLATE NOCASE", (normalize_code(ref),)).fetchone()
+    return row[0] if row else None
+
+
+def _context_fact_type(prefix: str, conn, names: Optional[dict]) -> Optional[str]:
+    """Fact type of the evidence or conclusion being typed: written after
+    `evidence`, or that of the question of the conclusion (`conclude Q1`,
+    `from Q1:`, `question Birth ...:`)."""
+    lines = prefix.split("\n")
+    for i in range(len(lines) - 1, -1, -1):
+        m = _STMT_LINE.match(lines[i])
+        if m and m.group(1).lower() in ("evidence", "conclude"):
+            break
+    else:
+        return None
+    stmt = "\n".join(lines[i:])
+    if m.group(1).lower() == "evidence":
+        t = _EV_TYPE.search(stmt)
+        return t.group(1).strip('"') if t else None
+    q = _CONCLUDE_Q.search(stmt)
+    if q:
+        fact = _question_type(prefix, conn, names, q.group(1))
+        if fact:
+            return fact
+    for line in reversed(lines[:i]):
+        if line.strip() and _indent(line) < _indent(lines[i]):
+            f = _FROM_LINE.match(line)
+            if f:
+                return _question_type(prefix, conn, names, f.group(1))
+            h = _QUESTION_HEAD.match(line)
+            return h.group(1).strip('"') if h else None
+    return None
+
+
+def _allowed_roles(conn, fact: str) -> Optional[set]:
+    """Roles allowed for a fact type, or None when the type is unknown."""
+    if conn is None:
+        return None
+    rows = conn.execute("SELECT ro.label FROM fact_type_role x JOIN fact_type ft USING (id_fact_type)"
+                        " JOIN role ro USING (id_role) WHERE ft.label = ? COLLATE NOCASE",
+                        (fact,)).fetchall()
+    return {r[0] for r in rows} or None
 
 
 def _block_owner(prefix: str) -> Optional[str]:

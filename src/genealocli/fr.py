@@ -28,7 +28,10 @@ LABELS = {
     # roles
     "Child": "enfant", "Father": "père", "Mother": "mère", "Husband": "époux",
     "Wife": "épouse", "Deceased": "défunt", "Witness": "témoin", "Godfather": "parrain",
-    "Godmother": "marraine", "Holder": "titulaire", "Baptized person": "baptisé",
+    "Godmother": "marraine", "Holder": "titulaire", "Baptized": "baptisé",
+    "HusbandFather": "père de l'époux", "HusbandMother": "mère de l'époux",
+    "WifeFather": "père de l'épouse", "WifeMother": "mère de l'épouse",
+    "Spouse": "conjoint", "Declarant": "déclarant", "Officiant": "officiant",
 }
 
 

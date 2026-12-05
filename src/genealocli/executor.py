@@ -24,6 +24,7 @@ from .dsl.syntax import (
     parse,
 )
 from .results import Changed, Created, DslError
+from .roles import FACT_TYPE_ROLES
 
 ATTRIBUTE_LABELS = {
     "given": "Given name",
@@ -153,6 +154,19 @@ class Executor:
             what = table.replace("_", " ")
             self._error(f"unknown {what} '{label}'; known values: {known}", line)
         return row[0]
+
+    def _role_id(self, fact_id: int, label: str, line: int) -> int:
+        """Id of a role allowed for the fact type (table fact_type_role)."""
+        role = self._label_id("role", label, line)
+        if not self._one("SELECT 1 FROM fact_type_role WHERE id_fact_type = ? AND id_role = ?",
+                         (fact_id, role)):
+            fact_label = self._one("SELECT label FROM fact_type WHERE id_fact_type = ?",
+                                   (fact_id,))[0]
+            allowed = ", ".join(FACT_TYPE_ROLES.get(fact_label, ()))
+            name = self._one("SELECT label FROM role WHERE id_role = ?", (role,))[0]
+            self._error(f"role {name} is not allowed for {fact_label}; allowed roles: "
+                        f"{allowed or 'none'}", line)
+        return role
 
     def _insert_date(self, spec, bound: str, line: int, *, evidence=None, conclusion=None):
         if spec is None:
@@ -330,7 +344,7 @@ class Executor:
             if row[0] != citation_code:
                 self._error(f"mention {ref.code} belongs to citation {row[0]}, "
                             f"not {citation_code}", n.line)
-            involvements.append((mid, self._label_id("role", ref.role, n.line)))
+            involvements.append((mid, self._role_id(fact, ref.role, n.line)))
         code, gen = self._new_code("evidence", n.code, n.line)
         with self._tx(n.line):
             self.conn.execute(
@@ -479,8 +493,9 @@ class Executor:
             self._error(f"evidence {', '.join(sorted(both))} cannot both support and refute "
                         "the conclusion", n.line)
         place = self._ref(n.place, "place", n.line) if n.place else None
+        fact = self._one("SELECT id_fact_type FROM question WHERE code = ?", (qid,))[0]
         participants = [(self._ref(r.code, "person", n.line),
-                         self._label_id("role", r.role, n.line)) for r in n.participations]
+                         self._role_id(fact, r.role, n.line)) for r in n.participations]
         code, gen = self._new_code("conclusion", n.code, n.line)
         with self._tx(n.line):
             kid = code

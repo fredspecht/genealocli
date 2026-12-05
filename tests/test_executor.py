@@ -116,7 +116,7 @@ def test_show_person(loaded):
     assert [e["code"] for e in k1["evidence"]] == ["E1", "E3"]
     assert k1["place"]["label"] == "Strasbourg"
     assert k1["start"] == "31/05/1986" and k1["evidence"][0]["stance"] == "supports"
-    assert k1["participants"] == [{"person": "P1", "role": "Child"}]
+    assert k1["participants"] == [{"person": "P1", "role": "Child", "own": True}]
     assert d.to_data()["result"] == "person"
 
 
@@ -186,7 +186,7 @@ def test_show_mention(loaded):
     assert m.source == {"code": "S2", "title": "Baptism record (example)"}
     assert m.name == "Frédéric Specht" and m.local_names == ["@m_baptism"]
     assert [(e["code"], e["roles"]) for e in m.evidences] == [
-        ("E3", ["Child"]), ("E4", ["Holder"]), ("E5", ["Baptized person"])]
+        ("E3", ["Child"]), ("E4", ["Holder"]), ("E5", ["Baptized"])]
     assert m.identifications[0]["person"] == "P1"
     assert m.identifications[0]["name"] == "Frédéric Specht"
     assert (m.identifications[0]["status"], m.identifications[0]["confidence"]) == (

@@ -3,7 +3,7 @@
 from @src:
     citation locator "f° 4 r°, acte n° 12" text "Baptême de Jean, fils de Michel Specht et Marie Ehrhart":
         mentions @m1_jean, @m1_michel, @m1_marie
-        @e1 = evidence Baptism primary direct @m1_jean as "Baptized person", @m1_michel as Father, @m1_marie as Mother, on 1755-03-12, at "Ittenheim"
+        @e1 = evidence Baptism primary direct @m1_jean as Baptized, @m1_michel as Father, @m1_marie as Mother, on 1755-03-12, at "Ittenheim"
         @n1_jean = evidence Name primary direct @m1_jean as Holder, given "Jean", family "Specht"
         @n1_michel = evidence Name primary direct @m1_michel as Holder, given "Michel", family "Specht"
         @n1_marie = evidence Name primary direct @m1_marie as Holder, given "Marie", family "Ehrhart"
@@ -17,7 +17,7 @@ question Name "Nom de Michel Specht" about @michel:
 question Name "Nom de Marie Ehrhart" about @marie:
     conclude retained proved @marie as Holder, given "Marie", family "Ehrhart" supported by @n1_marie
 question Baptism "Baptême de Jean Specht" about @jean:
-    conclude retained proved @jean as "Baptized person", @michel as Father, @marie as Mother, on 1755-03-12, at @itt supported by @e1
+    conclude retained proved @jean as Baptized, @michel as Father, @marie as Mother, on 1755-03-12, at @itt supported by @e1
 question Birth "Naissance de Jean Specht" about @jean:
     conclude retained proved @jean as Child, @michel as Father, @marie as Mother, on 1755-03-11, at @itt supported by @e1
 from @src:
@@ -34,7 +34,7 @@ question Marriage "Mariage de Jean Specht et Anne Muller" about @jean, @anne:
 from @src:
     citation locator "f° 22 r°, acte n° 31" text "Baptême de Michel":
         mentions @m3_michel2, @m3_jean, @m3_anne
-        @e3 = evidence Baptism primary direct @m3_michel2 as "Baptized person", @m3_jean as Father, @m3_anne as Mother, on 1779-09-02, at "Ittenheim"
+        @e3 = evidence Baptism primary direct @m3_michel2 as Baptized, @m3_jean as Father, @m3_anne as Mother, on 1779-09-02, at "Ittenheim"
         @n3_michel2 = evidence Name primary direct @m3_michel2 as Holder, given "Michel", family "Specht"
 @michel2 = person from @m3_michel2 proved
 identify @m3_jean as @jean retained probable "Même nom, même paroisse."
@@ -46,7 +46,7 @@ question Birth "Naissance de Michel Specht" about @michel2:
 from @src:
     citation locator "f° 25 v°, acte n° 14" text "Baptême de Marie-Anne":
         mentions @m4_marianne, @m4_jean, @m4_anne
-        @e4 = evidence Baptism primary direct @m4_marianne as "Baptized person", @m4_jean as Father, @m4_anne as Mother, on 1781-04-23, at "Ittenheim"
+        @e4 = evidence Baptism primary direct @m4_marianne as Baptized, @m4_jean as Father, @m4_anne as Mother, on 1781-04-23, at "Ittenheim"
         @n4_marianne = evidence Name primary direct @m4_marianne as Holder, given "Marie-Anne", family "Specht"
 @marianne = person from @m4_marianne proved
 identify @m4_jean as @jean retained probable "Même nom, même paroisse."
@@ -58,7 +58,7 @@ question Birth "Naissance de Marie-Anne Specht" about @marianne:
 from @src:
     citation locator "f° 29 r°, acte n° 52" text "Baptême de Joseph":
         mentions @m5_joseph, @m5_jean, @m5_anne
-        @e5 = evidence Baptism primary direct @m5_joseph as "Baptized person", @m5_jean as Father, @m5_anne as Mother, on 1783-12-08, at "Ittenheim"
+        @e5 = evidence Baptism primary direct @m5_joseph as Baptized, @m5_jean as Father, @m5_anne as Mother, on 1783-12-08, at "Ittenheim"
         @n5_joseph = evidence Name primary direct @m5_joseph as Holder, given "Joseph", family "Specht"
 @joseph = person from @m5_joseph proved
 identify @m5_jean as @jean retained probable "Même nom, même paroisse."
@@ -88,7 +88,7 @@ question Marriage "Mariage de Jean Specht et Catherine Weber" about @jean, @cath
 from @src:
     citation locator "f° 36 r°, acte n° 22" text "Baptême de Georges":
         mentions @m8_georges, @m8_jean, @m8_cath
-        @e8 = evidence Baptism primary direct @m8_georges as "Baptized person", @m8_jean as Father, @m8_cath as Mother, on 1787-06-19, at "Ittenheim"
+        @e8 = evidence Baptism primary direct @m8_georges as Baptized, @m8_jean as Father, @m8_cath as Mother, on 1787-06-19, at "Ittenheim"
         @n8_georges = evidence Name primary direct @m8_georges as Holder, given "Georges", family "Specht"
 @georges = person from @m8_georges proved
 identify @m8_jean as @jean retained probable "Même nom, même paroisse."
@@ -100,7 +100,7 @@ question Birth "Naissance de Georges Specht" about @georges:
 from @src:
     citation locator "f° 41 v°, acte n° 7" text "Baptême de Catherine":
         mentions @m9_catherine2, @m9_jean, @m9_cath
-        @e9 = evidence Baptism primary direct @m9_catherine2 as "Baptized person", @m9_jean as Father, @m9_cath as Mother, on 1790-02-01, at "Ittenheim"
+        @e9 = evidence Baptism primary direct @m9_catherine2 as Baptized, @m9_jean as Father, @m9_cath as Mother, on 1790-02-01, at "Ittenheim"
         @n9_catherine2 = evidence Name primary direct @m9_catherine2 as Holder, given "Catherine", family "Specht"
 @catherine2 = person from @m9_catherine2 proved
 identify @m9_jean as @jean retained probable "Même nom, même paroisse."
