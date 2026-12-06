@@ -862,6 +862,20 @@ function lifeMilestones(d) {
   return row;
 }
 
+/** What a mention is in its evidences: "baptisé E3 · père de Jean Muller E4". */
+function mentionRoles(roles) {
+  if (!roles || !roles.length) return null;
+  const node = el("div", { class: "pm-roles" });
+  roles.forEach((r, i) => {
+    if (i) node.append(el("span", { class: "pm-sep" }, " · "));
+    node.append(r.role ? el("span", { class: "pm-role" }, fr(r.role))
+      : el("span", { class: "pm-role" }, `${r.link} `,
+        r.name ? codeLink(r.mention, r.name) : codeLink(r.mention)),
+    " ", codeLink(r.evidence));
+  });
+  return node;
+}
+
 function renderPerson(d) {
   const card = el("div", { class: "person sectioned" },
     el("h3", {}, codeLink(d.code),
@@ -876,6 +890,7 @@ function renderPerson(d) {
     el("div", { class: "row" }, codeLink(i.mention),
       el("span", {}, codeLink(i.citation, i.locator || i.citation)),
       badges(i.status, i.confidence)),
+    mentionRoles(i.roles),
     i.justification ? el("div", { class: "because" }, i.justification) : null)))
     : el("div", { class: "empty" }, NONE));
 

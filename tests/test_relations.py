@@ -238,3 +238,16 @@ def test_help_links():
     topic = help_for("help relations").topic
     assert topic.name == "relations" and "Daughter (fille de)" in topic.syntax
     assert help_for("aide sexe").topic.name == "relations"
+
+
+def test_person_mentions_give_roles_and_links(ex):
+    """show P, Mentions: what each mention is in its evidences."""
+    ids = {i["mention"]: i["roles"] for i in run(ex, "show P5")[0].identifications}
+    assert ids["M7"] == [
+        {"evidence": "E2", "role": "Godfather"},
+        {"evidence": "E2", "link": "oncle de", "mention": "M4", "name": ids["M7"][1]["name"]}]
+    assert [(r["evidence"], r.get("link")) for r in ids["M11"]] == [("E3", "frère de")]
+    pierre = {i["mention"]: i["roles"] for i in run(ex, "show P1")[0].identifications}
+    assert [r.get("role") for r in pierre["M2"]] == ["Father"]
+    # Only the links written from the mention: none from Pierre's death mention.
+    assert pierre["M8"] == [{"evidence": "E3", "role": "Deceased"}]

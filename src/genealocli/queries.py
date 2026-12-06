@@ -525,7 +525,7 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
             " JOIN citation c ON c.code = m.id_citation"
             " JOIN source s ON s.code = c.id_source"
             " WHERE i.id_person = ? ORDER BY m.code COLLATE code_order", (person_id,)):
-        dossier.identifications.append(dict(r))
+        dossier.identifications.append({**dict(r), "roles": _mention_roles(conn, r["mention"])})
 
     for r in conn.execute(
             "SELECT q.code, q.label, ft.label AS fact_type"
@@ -699,6 +699,21 @@ def mention_sheet(conn: sqlite3.Connection, mention_id: str, code: str,
     sheet.chain = _chain(conn, r[2])
     return sheet
 
+
+
+def _mention_roles(conn, mention_id: str) -> list:
+    """What a mention is in its evidences, in evidence order: its roles and
+    the links written from it (`M as Daughter of M`). The Holder role of the
+    Name evidences is left out when the mention has another role or link."""
+    out = [{"evidence": r[0], "role": r[1]} for r in conn.execute(
+        "SELECT i.id_evidence, ro.label FROM involvement i JOIN role ro USING (id_role)"
+        " WHERE i.id_mention = ? ORDER BY i.id_evidence COLLATE code_order, ro.label", (mention_id,))]
+    out += [{"evidence": x["evidence"], "link": x["label"], "mention": x["mention"], "name": x["name"]}
+            for x in _mention_relations(conn, mention_id) if x["direct"]]
+    if any(x.get("role") != "Holder" for x in out):
+        out = [x for x in out if x.get("role") != "Holder"]
+    out.sort(key=lambda x: _code_key(x["evidence"]))
+    return out
 
 
 def _mention_sex(conn, mention_id: str) -> dict:
