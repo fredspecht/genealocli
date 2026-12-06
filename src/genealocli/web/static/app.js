@@ -844,8 +844,8 @@ function timeBetween(a, b) {
 }
 
 /** Birth, baptism, death and burial as four milestones in a row: a pill
- *  with the full label, then the date, the codes of the question and of the
- *  conclusion side by side, the place, then the confidence. The
+ *  with the full label, then the date, the place, and the codes of the
+ *  question and of the conclusion side by side. The
  *  pill's colour is the confidence (dark green proved, light green probable,
  *  ochre possible, red improbable), its shape the status (filled retained,
  *  outlined proposed, dashed and struck rejected, grey dashed none). Each
@@ -877,10 +877,8 @@ function lifeMilestones(d) {
       el("div", { class: "ms-head" }, el("span", { class: "ms-pill" }, f.label), seg),
       k ? [
         el("div", {}, f.date ? el("span", { class: "t-date" }, f.date) : el("span", { class: "dim" }, "date inconnue"),
-          el("span", { class: "ms-codes" }, codeLink(f.q.code), codeLink(k.code)),
-          k.place ? [" ", el("span", { class: "ms-place" }, k.place.label)] : null),
-        el("div", { class: "ms-k" }, fr(k.confidence) || "",
-          k.status !== "retained" ? el("span", { class: "ms-status" }, ` · ${STATUS_FR[k.status]}`) : null),
+          k.place ? [", ", el("span", { class: "ms-place" }, k.place.label)] : null,
+          " ", el("span", { class: "ms-codes" }, codeLink(f.q.code), codeLink(k.code))),
       ] : el("div", { class: "dim" }, "—")));
   });
   return row;
