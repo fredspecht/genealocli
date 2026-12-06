@@ -19,7 +19,8 @@ def make():
     conn = connect(":memory:")
     ex = Executor(conn)
     list(ex.run(BASE))
-    list(ex.run("person from M1 proved with questions Baptism"))
+    # no default question, so that the codes stay short: Q1 is the baptism
+    list(ex.run("set default questions none\nperson from M1 proved\nquestion Baptism about P1"))
     return conn, ex
 
 

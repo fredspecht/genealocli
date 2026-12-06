@@ -2,7 +2,7 @@
 
 Console web pour saisir et interroger une base généalogique **centrée sur la preuve** avec un DSL : SQLite, Python, mots-clés du DSL en anglais, coloration syntaxique de la saisie.
 
-La grammaire (version 0.20) est décrite dans [`docs/genealogy_dsl_grammar.md`](docs/genealogy_dsl_grammar.md) et le modèle de données dans [`docs/genealogy_mld.md`](docs/genealogy_mld.md).
+La grammaire (version 0.21) est décrite dans [`docs/genealogy_dsl_grammar.md`](docs/genealogy_dsl_grammar.md) et le modèle de données dans [`docs/genealogy_mld.md`](docs/genealogy_mld.md).
 
 ## Installation
 
@@ -33,7 +33,7 @@ On tape des instructions du DSL en bas de page ; chaque résultat s'affiche comm
 - complétion par Tab des mots-clés et des codes existants (menu quand il y a plusieurs choix, avec le type de chaque code) ;
 - historique gardé dans `~/.genealocli_history` (même fichier qu'avant : l'historique de l'ancienne console du terminal est conservé) ;
 - résultats dessinés, en français : tableaux pour `list`, fiches pour `show P1` (mentions, famille, questions en tableau : conclusion retenue condensée et nombre des autres conclusions, avec lien vers le cheminement), `show S1`, `show C1` et `show M1` (enchaînement source → citations → mentions → personnes dessiné en arbre, l'élément affiché surligné, les branches hors de son chemin repliées), `show Q1` (cheminement d'une question en colonnes : conclusions concurrentes, preuves pour et contre, citations et sources, mentions et personnes, liens entre conclusions) ;
-- choix des questions d'une nouvelle personne : sous `created person P3` (sans clause `with questions`), une carte propose les types de faits à cocher (types par défaut cochés, libellés modifiables) et envoie les instructions `question … about P3` correspondantes ;
+- questions d'une nouvelle personne : toute création de personne crée aussitôt les questions des types par défaut (réglés par `set default questions`), affichées sous `created person P3` ;
 - codes cliquables : une personne, une source, une citation, une mention, une preuve ou une question lance `show`, les autres codes s'insèrent dans la saisie ;
 - glisser-déposer d'un fichier `.gen` pour l'exécuter, `.load FICHIER`, `.json` (vue JSON brute), `.clear` ou Ctrl+L ;
 - `pin` épingle dans le panneau de droite une copie figée du résultat de la dernière commande ; les épingles s'empilent (la plus récente en haut), × en retire une, `unpin` retire la dernière épinglée et `unpin all` les retire toutes.
@@ -84,7 +84,7 @@ show P1
 
 ## Ce qui est implémenté
 
-- **Toute la grammaire 0.10** : sources, citations, lieux, mentions (`mentions @jean, @marie`, seule forme de création), preuves, personnes (avec leurs questions : `with questions Name, Birth` ou `default`, réglage `set default questions`), identifications, questions, conclusions, `retain` / `reject` / `propose`, `link`, blocs `from` imbriqués.
+- **Toute la grammaire 0.10** : sources, citations, lieux, mentions (`mentions @jean, @marie`, seule forme de création), preuves, personnes (avec leurs questions par défaut, réglage `set default questions`), identifications, questions, conclusions, `retain` / `reject` / `propose`, `link`, blocs `from` imbriqués.
 - **Codes attribués automatiquement** : on crée un objet sans code, l'application attribue le suivant (`S`, `C`, `M`, `E`, `P`, `Q`, `K`, `L` + numéro libre) et l'affiche dans le message de création. Une création de source, de citation ou de question terminée par `:` ouvre son bloc ; `@nom = …` donne un nom local, utilisable à la place d'un code pendant le script ou la session.
 - **Requêtes de lecture** : `list sources`, `list places`, `list citations [of S]`, `list questions [of P]`, `list evidences [of C|S|P]`, `show P|S|C|M|E|Q` (dossier complet d'une personne : identifications, questions, conclusions et preuves avec citation et source ; fiche d'une source, d'une citation, d'une mention, d'une preuve ; cheminement d'une question). Le résultat des requêtes est en français, les mots-clés restent en anglais.
 - **Règles sémantiques** de la grammaire : code unique dans toute la base, type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.

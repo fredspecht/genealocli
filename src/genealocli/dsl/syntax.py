@@ -180,10 +180,6 @@ class Person:
     mention: Optional[str] = None       # "person from M1 ..."
     confidence: Optional[str] = None
     justification: Optional[str] = None
-    # `with questions ...`: None without the clause, "default", "none", or
-    # "list" with the fact types in `questions`.
-    with_questions: Optional[str] = None
-    questions: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -302,7 +298,7 @@ KEYWORDS = frozenset("""
     retained proposed rejected proved probable possible improbable
     original derivative authored gregorian julian republican
     sources places citations questions evidences
-    with set default none
+    set default none
 """.split())
 
 # Console commands of the web console, outside the grammar: `pin` puts the
@@ -967,22 +963,9 @@ class _Parser:
             tok = cur.peek()
             if tok is not None and tok.kind == "STRING":
                 justification = cur.string()
-        mode, types = None, ()
         if not cur.at_end():
-            if cur.peek().kind == ",":
-                cur.next()
-            tok = cur.peek()
-            if not cur.is_word(tok, "with"):
-                cur.unexpected("'with questions' or the end of the statement", tok)
-            cur.next()
-            cur.expect("questions")
-            if cur.accept("default"):
-                mode = "default"
-            elif cur.accept("none"):
-                mode = "none"
-            else:
-                mode, types = "list", self._fact_type_list(cur)
-        return Person(kw.line, code, mention, confidence, justification, mode, types)
+            cur.unexpected("the end of the statement", cur.peek())
+        return Person(kw.line, code, mention, confidence, justification)
 
     def _fact_type_list(self, cur) -> tuple:
         """NAME { [","] NAME } up to the end of the statement, no repeats."""

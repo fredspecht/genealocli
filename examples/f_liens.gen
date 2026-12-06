@@ -28,19 +28,19 @@ identify @d_pierre as @pierre retained probable
 identify @d_anne as @anne retained probable
 identify @d_marie as @marie retained probable
 identify @d_jean as @jean retained probable
-question Name "Nom de Pierre Specht" about @pierre:
+from @pierre_name:
     conclude retained proved supported by @nd1
-question Name "Nom de Marie Specht" about @marie:
+from @marie_name:
     conclude retained proved supported by @nb
-question Name "Nom de Joseph Specht" about @joseph:
+from @joseph_name:
     conclude retained proved supported by @nj
-question Name "Nom de Jean Specht" about @jean:
+from @jean_name:
     conclude retained proved supported by @nj2
-question Name "Nom de Anne Muller" about @anne:
+from @anne_name:
     conclude retained proved supported by @nd3
 question Baptism "Baptême de Marie" about @marie:
     conclude retained proved supported by @eb
 question Baptism "Baptême de Joseph" about @joseph:
     conclude retained proved supported by @ej
-question Death "Décès de Pierre Specht" about @pierre:
+from @pierre_death:
     conclude retained proved supported by @ed

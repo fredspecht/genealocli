@@ -10,15 +10,15 @@ from @src:
 @jean = person from @m1_jean proved
 @michel = person from @m1_michel proved
 @marie = person from @m1_marie proved
-question Name "Nom de Jean Specht" about @jean:
+from @jean_name:
     conclude retained proved supported by @n1_jean
-question Name "Nom de Michel Specht" about @michel:
+from @michel_name:
     conclude retained proved supported by @n1_michel
-question Name "Nom de Marie Ehrhart" about @marie:
+from @marie_name:
     conclude retained proved supported by @n1_marie
 question Baptism "Baptême de Jean Specht" about @jean:
     conclude retained proved supported by @e1
-question Birth "Naissance de Jean Specht" about @jean:
+from @jean_birth:
     conclude retained proved on 1755-03-11, at @itt supported by @e1
 from @src:
     citation locator "f° 20 v°, acte n° 5" text "Mariage de Jean Specht et Anne Muller":
@@ -27,7 +27,7 @@ from @src:
         @n2_anne = evidence Name primary direct @m2_anne as Holder, given "Anne", family "Muller"
 identify @m2_jean as @jean retained probable "Même nom, même paroisse."
 @anne = person from @m2_anne proved
-question Name "Nom de Anne Muller" about @anne:
+from @anne_name:
     conclude retained proved supported by @n2_anne
 question Marriage "Mariage de Jean Specht et Anne Muller" about @jean, @anne:
     conclude retained proved supported by @e2
@@ -39,9 +39,9 @@ from @src:
 @michel2 = person from @m3_michel2 proved
 identify @m3_jean as @jean retained probable "Même nom, même paroisse."
 identify @m3_anne as @anne retained probable "Même nom, même paroisse."
-question Name "Nom de Michel Specht" about @michel2:
+from @michel2_name:
     conclude retained proved supported by @n3_michel2
-question Birth "Naissance de Michel Specht" about @michel2:
+from @michel2_birth:
     conclude retained proved on 1779-09-02, at @itt supported by @e3
 from @src:
     citation locator "f° 25 v°, acte n° 14" text "Baptême de Marie-Anne":
@@ -51,9 +51,9 @@ from @src:
 @marianne = person from @m4_marianne proved
 identify @m4_jean as @jean retained probable "Même nom, même paroisse."
 identify @m4_anne as @anne retained probable "Même nom, même paroisse."
-question Name "Nom de Marie-Anne Specht" about @marianne:
+from @marianne_name:
     conclude retained proved supported by @n4_marianne
-question Birth "Naissance de Marie-Anne Specht" about @marianne:
+from @marianne_birth:
     conclude retained proved on 1781-04-23, at @itt supported by @e4
 from @src:
     citation locator "f° 29 r°, acte n° 52" text "Baptême de Joseph":
@@ -63,9 +63,9 @@ from @src:
 @joseph = person from @m5_joseph proved
 identify @m5_jean as @jean retained probable "Même nom, même paroisse."
 identify @m5_anne as @anne retained probable "Même nom, même paroisse."
-question Name "Nom de Joseph Specht" about @joseph:
+from @joseph_name:
     conclude retained proved supported by @n5_joseph
-question Birth "Naissance de Joseph Specht" about @joseph:
+from @joseph_birth:
     conclude retained proved on 1783-12-08, at @itt supported by @e5
 from @src:
     citation locator "f° 31 r°, acte n° 9" text "Inhumation d'Anne Muller":
@@ -81,7 +81,7 @@ from @src:
         @n7_cath = evidence Name primary direct @m7_cath as Holder, given "Catherine", family "Weber"
 identify @m7_jean as @jean retained probable "Même nom, même paroisse."
 @cath = person from @m7_cath proved
-question Name "Nom de Catherine Weber" about @cath:
+from @cath_name:
     conclude retained proved supported by @n7_cath
 question Marriage "Mariage de Jean Specht et Catherine Weber" about @jean, @cath:
     conclude retained proved supported by @e7
@@ -93,9 +93,9 @@ from @src:
 @georges = person from @m8_georges proved
 identify @m8_jean as @jean retained probable "Même nom, même paroisse."
 identify @m8_cath as @cath retained probable "Même nom, même paroisse."
-question Name "Nom de Georges Specht" about @georges:
+from @georges_name:
     conclude retained proved supported by @n8_georges
-question Birth "Naissance de Georges Specht" about @georges:
+from @georges_birth:
     conclude retained proved on 1787-06-19, at @itt supported by @e8
 from @src:
     citation locator "f° 41 v°, acte n° 7" text "Baptême de Catherine":
@@ -105,9 +105,9 @@ from @src:
 @catherine2 = person from @m9_catherine2 proved
 identify @m9_jean as @jean retained probable "Même nom, même paroisse."
 identify @m9_cath as @cath retained probable "Même nom, même paroisse."
-question Name "Nom de Catherine Specht" about @catherine2:
+from @catherine2_name:
     conclude retained proved supported by @n9_catherine2
-question Birth "Naissance de Catherine Specht" about @catherine2:
+from @catherine2_birth:
     conclude proposed possible on 1790-02-01, at @itt supported by @e9
 from @src:
     citation locator "f° 44 r°, acte n° 15" text "Baptême de Thérèse":
@@ -117,5 +117,5 @@ from @src:
 @therese = person from @m10_therese proved
 identify @m10_jean as @jean retained probable "Même nom, même paroisse."
 identify @m10_cath as @cath retained probable "Même nom, même paroisse."
-question Name "Nom de Thérèse Specht" about @therese:
+from @therese_name:
     conclude retained proved supported by @n10_therese

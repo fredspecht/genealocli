@@ -34,7 +34,7 @@ from .. import __version__
 from ..fr import LABELS
 from ..assist import complete, hint_topic, signature
 from ..database import CODED_TABLES, resolve
-from ..queries import linked_mentions, question_offer
+from ..queries import linked_mentions
 from ..dsl.syntax import KEYWORDS, console_command
 from ..executor import DslError, DslSyntaxError, Executor
 from ..help import help_for, is_help_command
@@ -205,20 +205,14 @@ class Console:
         return {"results": [], "error": {"message": f"unknown command {name}; type help"}}
 
     def execute(self, text: str, offer: bool = True) -> dict:
-        """Runs DSL text. With `offer`, a person created without `with
-        questions` comes with the list of questions the console offers to
-        create (fact types, defaults, generated labels)."""
+        """Runs DSL text. With `offer`, a new person comes with its relatives
+        still mentions, that the console offers to create."""
         results: list = []
         error = None
         with self.lock:
             try:
                 for result in self.executor.run(text):
-                    data = result.to_data()
-                    if offer and data.get("offer_questions"):
-                        found = resolve(self.conn, result.code)
-                        if found:
-                            data["offer"] = question_offer(self.conn, found[1], result.code)
-                    results.append(data)
+                    results.append(result.to_data())
             except DslSyntaxError as exc:
                 error = {"kind": "syntax", "message": exc.message, "line": exc.line,
                          "column": exc.column, "source": exc.source_line,

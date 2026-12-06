@@ -18,10 +18,7 @@ class Created:
     line: int
     generated: bool = False
     name: Optional[str] = None      # local name given with `@name = ...`
-    label: Optional[str] = None     # generated label of a question (`with questions`)
-    # A person created without `with questions`: the web console offers to
-    # choose its questions.
-    offer_questions: bool = False
+    label: Optional[str] = None     # generated label of a question
     # A conclusion: what it took from its main evidence, and what it could
     # not take (French lines, rule 5 bis).
     inherited: Optional[str] = None
@@ -37,8 +34,6 @@ class Created:
                 del data[key]
         if data["label"] is None:
             del data["label"]
-        if not data["offer_questions"]:
-            del data["offer_questions"]
         return data
 
 

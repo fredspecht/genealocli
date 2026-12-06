@@ -415,7 +415,7 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: var(--fs-ba
   .hints span:nth-child(n+4) { display: none; }
 }
 
-/* ---------------------------------------------------------------- questions of a new person */
+/* ---------------------------------------------------------------- cards under a new person */
 .offer {
   border: 1px solid var(--faint); border-radius: 10px; padding: .7rem .9rem;
   max-width: 36rem; background: var(--bg-soft);
@@ -427,14 +427,6 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: var(--fs-ba
 .offer-opt:hover { background: var(--bg); }
 .offer-opt input { accent-color: var(--accent); }
 .offer-en { margin-left: auto; color: var(--t-label); font-size: var(--fs-sm); }
-.offer-quick { margin-top: .4rem; font-size: var(--fs-base); display: flex; gap: 1rem; flex-wrap: wrap; }
-.offer-labels { display: flex; flex-direction: column; gap: .25rem; margin-top: .5rem; }
-.offer-labels label { display: flex; gap: .5rem; align-items: center; font-size: var(--fs-base); color: var(--dim); }
-.offer-labels label span { width: 7em; flex: none; }
-.offer-labels input {
-  flex: 1; min-width: 0; font: inherit; font-size: var(--fs-base); color: var(--fg); background: var(--bg);
-  border: 1px solid var(--faint); border-radius: 6px; padding: .1rem .4rem;
-}
 .offer-acts { display: flex; gap: .5rem; margin-top: .7rem; flex-wrap: wrap; }
 .offer-acts button {
   border-radius: 6px; padding: .25rem .8rem; cursor: pointer; font-size: var(--fs-base);

@@ -6,7 +6,7 @@ source "Family bible (example)" classification derivative:
 
 identify @m_bible as P1 proposed possible "Same name; the date differs by one day."
 
-from Q1:
+from Q2:
     conclude proposed possible
         P1 as Child, on 1986-05-30
         supported by @e_bible

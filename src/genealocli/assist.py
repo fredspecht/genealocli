@@ -61,9 +61,8 @@ _FROM_LINE = re.compile(r"\s*from\s+(@?[A-Za-z][A-Za-z0-9_-]*)\s*:\s*$", re.I)
 _HEAD_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?(source|citation|question)\b.*:\s*$",
                         re.I)
 
-# `person ... with questions Name, Birth, ` / `set default questions Name, `:
-# a list of fact types being typed (group 1: the keyword before `questions`).
-_QUESTION_LIST = re.compile(r"\b(with|default)\s+questions\b((?:\s*,?\s*(?:\w+|\"[^\"]*\"))*)\s*,?\s*$",
+# `set default questions Name, `: a list of fact types being typed.
+_QUESTION_LIST = re.compile(r"\b(default)\s+questions\b((?:\s*,?\s*(?:\w+|\"[^\"]*\"))*)\s*,?\s*$",
                             re.I)
 
 _MULTI = {"supported": "supported by", "refuted": "refuted by", "derives": "derives from"}
@@ -215,9 +214,9 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
             table = "fact_type"
             listed = {w.strip('"').lower() for w in re.findall(r'\w+|"[^"]*"', qlist.group(2))}
             if not listed:     # right after `questions`: default, none
-                for k in (("default", "none") if qlist.group(1).lower() == "with" else ("none",)):
-                    if k.startswith(low):
-                        items.append({"text": k, "kind": "keyword", "meta": KEYWORD_DOC.get(k, "")})
+                if "none".startswith(low):
+                    items.append({"text": "none", "kind": "keyword",
+                                  "meta": KEYWORD_DOC.get("none", "")})
         allowed = None
         if table == "role":
             fact = _context_fact_type(prefix, conn, names)

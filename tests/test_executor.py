@@ -81,25 +81,25 @@ def test_list_questions_of_a_person(loaded):
     @e_dad = evidence Birth primary direct
         @m_dad as Father
 @dad = person from @m_dad probable "Father named in the birth record."
-question Birth "Birth of the father" about @dad
-from Q1:
+from Q2:
     conclude proposed possible
         P1 as Child, @dad as Father
         supported by @e_dad""")
     all_q, of_p1, of_dad = run(loaded, "list questions\nlist questions of P1\nlist questions of @dad")
     assert all_q.columns == ["code", "type", "libellé", "conclusions", "retenue"]
-    assert [r[0] for r in all_q.rows] == ["Q1", "Q2", "Q3", "Q4"]
-    assert all_q.rows[0] == ("Q1", "Naissance", "Birth of Frédéric Specht", 3, "K1")
-    assert all_q.rows[3] == ("Q4", "Naissance", "Birth of the father", 0, None)
+    # the default questions of each person (Name, Birth, Death), then Baptism
+    assert [r[0] for r in all_q.rows] == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7"]
+    assert all_q.rows[1] == ("Q2", "Naissance", "Naissance de Frédéric Specht", 3, "K1")
+    assert all_q.rows[5] == ("Q6", "Naissance", "Naissance de P2", 0, None)
     assert of_p1.title == "Questions de P1"
-    # by priority of the fact type: Name (Q2), Birth (Q1), Baptism (Q3)
-    assert [r[0] for r in of_p1.rows] == ["Q2", "Q1", "Q3"]
-    # Q4 is about the father; Q1 makes him a participant (as Father).
+    # by priority of the fact type: Name, Birth, Baptism, Death
+    assert [r[0] for r in of_p1.rows] == ["Q1", "Q2", "Q4", "Q3"]
+    # Q6 is about the father; Q2 makes him a participant (as Father).
     assert of_dad.title == "Questions de P2"
-    assert [r[0] for r in of_dad.rows] == ["Q1", "Q4"]   # same type: creation order
+    assert [r[0] for r in of_dad.rows] == ["Q5", "Q2", "Q6", "Q7"]   # same type: creation order
     # Same definition as the Questions section of show.
     dossier = run(loaded, "show P2")[0]
-    assert [q["code"] for q in dossier.questions] == ["Q1", "Q4"]
+    assert [q["code"] for q in dossier.questions] == ["Q5", "Q2", "Q6", "Q7"]
 
 
 def test_show_person(loaded):
@@ -108,9 +108,9 @@ def test_show_person(loaded):
     assert isinstance(d, Dossier)
     assert d.name == "Frédéric Specht"
     assert [i["mention"] for i in d.identifications] == ["M1", "M2", "M3"]
-    assert [q["code"] for q in d.questions][:3] == ["Q2", "Q1", "Q3"]
+    assert [q["code"] for q in d.questions][:4] == ["Q1", "Q2", "Q4", "Q3"]
     q1 = d.questions[1]
-    assert q1["code"] == "Q1"
+    assert q1["code"] == "Q2"
     k1, k4 = q1["conclusions"]
     assert k1["status"] == "rejected" and k4["status"] == "retained"
     assert k4["links"][0]["type"] == "replaces" and k4["links"][0]["target"] == "K1"
@@ -140,7 +140,6 @@ def test_show_identifications_give_locator_and_source_title(loaded):
 def test_questions_of_a_person_are_sorted_by_fact_type(loaded):
     run(loaded, 'question Occupation "Occupation" about P1\n'
                 'question Burial "Burial" about P1\n'
-                'question Death "Death" about P1\n'
                 'question Marriage "Marriage" about P1\n'
                 'question Residence "Residence" about P1')
     expected = ["Nom", "Naissance", "Baptême", "Mariage", "Décès", "Inhumation",
@@ -179,10 +178,10 @@ def test_show_evidence(loaded):
 
 def test_show_question(loaded):
     run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
-    run(loaded, "from Q1:\n    conclude proposed possible P1 as Child, on 1986-05-29 supported by E1 refuted by E6\n"
+    run(loaded, "from Q2:\n    conclude proposed possible P1 as Child, on 1986-05-29 supported by E1 refuted by E6\n"
                 "link K5 derives from K3")
-    (q,) = run(loaded, "show q1")
-    assert isinstance(q, QuestionSheet) and q.code == "Q1" and q.fact_type == "Birth"
+    (q,) = run(loaded, "show q2")
+    assert isinstance(q, QuestionSheet) and q.code == "Q2" and q.fact_type == "Birth"
     assert q.persons == [{"code": "P1", "name": "Frédéric Specht"}]
     # retained, then proposed, then rejected; code order within a status
     assert [(k["code"], k["status"]) for k in q.conclusions] == [
@@ -200,7 +199,7 @@ def test_show_question(loaded):
     assert q.evidences[1]["source"] == {"code": "S1", "title": "Civil birth record (example)"}
     assert q.mentions["M1"]["persons"][0]["code"] == "P1"
     # a conclusion of another question named by a link
-    assert [(k["code"], k["question"], k["fact_type"]) for k in q.linked] == [("K3", "Q3", "Baptism")]
+    assert [(k["code"], k["question"], k["fact_type"]) for k in q.linked] == [("K3", "Q4", "Baptism")]
     assert q.to_data()["result"] == "question"
 
 
@@ -264,13 +263,13 @@ def test_generated_codes_continue_numbering(loaded):
     ("from C1:\n    evidence Birthday M1 as Child", "unknown fact type 'Birthday'"),
     ("from C1:\n    evidence Birth M1 as Cousin", "unknown role 'Cousin'"),
     ("from C1:\n    evidence Birth M1 as Child on 1986-02-30", "day 30 out of range"),
-    ("from Q1:\n    conclude retained possible supported by E6", "already has a retained conclusion (K1)"),
+    ("from Q2:\n    conclude retained possible supported by E6", "already has a retained conclusion (K1)"),
     ("retain K4", "first write: reject K1"),
     ("link K4 replaces K2", "different questions"),
     ("retain M2", "as PERSON"),
     ("identify M1 as P1 retained possible", None),
     ("person from M1 proved", "already identified as P1"),
-    ("from Q1:\n    conclude possible supported by E1 refuted by E1", "both support and refute"),
+    ("from Q2:\n    conclude possible supported by E1 refuted by E1", "both support and refute"),
 ])
 def test_semantic_errors(loaded, text, fragment):
     if fragment is None:
@@ -331,14 +330,16 @@ def test_creation_without_code_and_local_names(ex):
     created = [r for r in results if isinstance(r, Created)]
     assert [(r.kind, r.code, r.name) for r in created] == [
         ("source", "S1", None), ("citation", "C1", None), ("mention", "M1", "@fred"),
-        ("evidence", "E1", None), ("person", "P1", "@p")]
+        ("evidence", "E1", None), ("person", "P1", "@p"), ("question", "Q1", "@p_name"),
+        ("question", "Q2", "@p_birth"), ("question", "Q3", "@p_death")]
     assert all(r.generated for r in created)
     assert created[2].to_data()["name"] == "@fred"
     assert isinstance(results[-1], Dossier) and results[-1].code == "P1"
     # the names live as long as the session (the executor)
     (r,) = run(ex, "from C1:\n    evidence Name primary direct @fred as Holder, given \"F\"")
     assert r.code == "E2"
-    assert ex.names == {"@fred": "M1", "@p": "P1"}
+    assert ex.names == {"@fred": "M1", "@p": "P1", "@p_name": "Q1", "@p_birth": "Q2",
+                        "@p_death": "Q3"}
 
 
 def test_local_name_can_open_a_block_and_be_rebound(ex):
