@@ -170,7 +170,7 @@ function showSignature(text, sig) {
   if (console_) {
     const what = console_[1].toLowerCase().replace(/\s+/g, " ");
     sigBar.replaceChildren(el("span", { class: "dim" }, {
-      "pin": "pin : épingle à droite le résultat de la dernière commande",
+      "pin": "pin : déplace à droite le résultat de la dernière commande",
       "unpin": "unpin : retire la dernière épingle  ·  unpin all : les retire toutes",
       "unpin all": "unpin all : retire toutes les épingles du panneau droit",
     }[what] + "  · "), helpLink("help console"));
@@ -443,12 +443,18 @@ async function execute(text, tokens, opts, entry, body, out) {
     }
     if (res.client === "clear") { transcript.replaceChildren(); return; }
     if (res.client === "json") { toggleJson(); entry.remove(); return; }
-    if (res.client === "pin") { out.replaceChildren(pin()); return; }
+    if (res.client === "pin") {
+      // pin moves the result: on success both the result and the pin line
+      // leave the conversation; only a refusal stays in it.
+      const refused = pin();
+      if (refused) out.replaceChildren(refused); else entry.remove();
+      return;
+    }
     if (res.client === "unpin") { out.replaceChildren(unpinLast()); return; }
     if (res.client === "unpin all") { out.replaceChildren(unpinAll()); return; }
-    // What `pin` would put in the right panel: the last result without error.
+    // What `pin` would move to the right panel: the last result without error.
     state.last = res.error || !res.results.length ? null
-      : { res, cmd: body.cloneNode(true), loaded: res.loaded };
+      : { res, cmd: body.cloneNode(true), loaded: res.loaded, entry };
     out.replaceChildren(...renderResults(res));
     if (res.loaded) {
       const pre = el("pre");
@@ -1399,12 +1405,14 @@ function renderQuestion(q) {
 
 const pinPanel = $("#right-panel");
 
-/** Puts a frozen copy of the last result at the top of the right panel. */
+/** Moves the last result to the top of the right panel, as a frozen copy:
+ *  its entry leaves the conversation. Returns the refusal to show, or null
+ *  when it is done. */
 function pin() {
   const last = state.last;
   if (!last) {
     return el("div", { class: "note" },
-      "rien à épingler : la dernière commande n'a pas de résultat.");
+      "rien à épingler : la dernière commande n'a pas de résultat, ou il est déjà épinglé.");
   }
   // The card offering to create persons stays in the console only.
   const res = { ...last.res, results: last.res.results.map((r) => ({ ...r, linked: undefined })) };
@@ -1423,9 +1431,9 @@ function pin() {
     el("div", { class: "pin-body" }, renderResults(res)));
   state.pins++;
   paintPins(card);
-  const what = el("span", { class: "pin-what" }, last.cmd.cloneNode(true));
-  return el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "),
-    "résultat de ", what, " épinglé à droite");
+  last.entry.remove();
+  state.last = null;   // it has moved: a second pin has nothing left to take
+  return null;
 }
 
 /** Removes the pin made last: the top card, as the newest is on top. */
@@ -1455,7 +1463,7 @@ function paintPins(added) {
   if (added) cards.unshift(added);
   if (!state.pins) {
     pinPanel.replaceChildren(el("div", { class: "pins-empty dim" },
-      "Tapez ", el("b", {}, "pin"), " pour épingler ici le résultat de la dernière commande."));
+      "Tapez ", el("b", {}, "pin"), " pour déplacer ici le résultat de la dernière commande."));
     return;
   }
   const n = state.pins;
