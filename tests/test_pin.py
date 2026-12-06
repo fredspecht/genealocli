@@ -42,3 +42,10 @@ def test_help_pin_opens_the_console_topic():
     assert help_for("help pin").topic.name == "console"
     assert help_for("help unpin").topic.name == "console"
     assert "unpin all" in help_for("help unpin").topic.syntax
+
+
+def test_help_says_pin_moves_the_result():
+    topic = help_for("help pin").topic
+    assert "déplace" in topic.syntax
+    assert "quitte la conversation" in topic.text
+    assert "ne revient pas" in topic.text

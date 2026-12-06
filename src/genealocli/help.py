@@ -698,7 +698,7 @@ TOPICS = (
               '.load FICHIER     exécute un script\n'
               '.json             bascule l\'affichage JSON des résultats\n'
               '.clear            efface l\'écran (aussi Ctrl+L)\n'
-              'pin               épingle à droite le résultat de la dernière commande\n'
+              'pin               déplace à droite le résultat de la dernière commande\n'
               'unpin             retire la dernière épingle\n'
               'unpin all         retire toutes les épingles',
        text="Entrée exécute une instruction d'une ligne. Une ligne qui finit par : "
@@ -709,9 +709,12 @@ TOPICS = (
             "rôles. La ligne sous la saisie rappelle la syntaxe de l'instruction en cours. "
             "Haut et Bas parcourent l'historique. Les codes sont "
             "cliquables, comme les exemples de l'aide, et on peut déposer un fichier "
-            ".gen sur la page. pin copie le résultat de la dernière commande dans le "
-            "panneau de droite : les épingles s'empilent, la plus récente en haut, "
-            "chacune a son bouton ×, unpin retire la dernière épinglée et unpin all les retire toutes. Une épingle est une copie "
+            ".gen sur la page. pin déplace le résultat de la dernière commande dans le "
+            "panneau de droite : il quitte la conversation, avec la ligne pin elle-même. "
+            "Les épingles s'empilent, la plus récente en haut, "
+            "chacune a son bouton ×, unpin retire la dernière épinglée et unpin all les retire toutes. "
+            "Une épingle retirée ne revient pas dans la conversation : relancez la commande "
+            "(flèche Haut) pour la revoir. Une épingle est une copie "
             "figée : elle ne change pas si la base change ensuite.",
        examples=('help evidence', 'help dates', 'help example'),
        see=("example", "codes"),
@@ -766,7 +769,7 @@ KEYWORD_DOC = {
     "places": "tous les lieux", "citations": "citations",
     "questions": "questions", "evidences": "preuves",
     "set": "set default questions : questions par défaut",
-    "pin": "épingler à droite le résultat de la dernière commande",
+    "pin": "déplacer à droite le résultat de la dernière commande",
     "unpin": "retirer la dernière épingle du panneau droit",
     "unpin all": "retirer toutes les épingles du panneau droit",
     "default": "les questions par défaut", "none": "aucune question",
