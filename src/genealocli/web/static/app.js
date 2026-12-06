@@ -862,8 +862,8 @@ function lifeMilestones(d) {
       el("div", { class: "ms-label" }, f.label,
         i === deathAt && ageAtDeath ? [" à ", el("span", { class: "ms-age-v" }, ageAtDeath)] : null),
       f.k ? [
-        el("div", {}, f.date ? el("span", { class: "t-date" }, f.date) : el("span", { class: "dim" }, "date inconnue")),
-        f.k.place ? el("div", { class: "ms-place" }, f.k.place.label) : null,
+        el("div", {}, f.date ? el("span", { class: "t-date" }, f.date) : el("span", { class: "dim" }, "date inconnue"),
+          f.k.place ? [", ", el("span", { class: "ms-place" }, f.k.place.label)] : null),
         el("div", { class: "ms-k" }, codeLink(f.k.code), " ", fr(f.k.confidence) || ""),
       ] : el("div", { class: "dim" }, "—")));
   }
