@@ -488,15 +488,17 @@ class Executor:
         taken from it, receive the person with the role of the mention (rule
         5 ter). Returns the French lines of the message, {kind, text}:
         ok (completed), skip (not completed, why), dim (rejected, untouched)."""
-        rows = self.conn.execute(
+        found = self.conn.execute(
             "SELECT k.code, k.status, k.participants_written, q.label, q.id_fact_type,"
-            " e.code, e.id_fact_type, r.id_role, r.label, r.kinship"
-            " FROM involvement v JOIN evidence e ON e.code = v.id_evidence"
-            " JOIN role r ON r.id_role = v.id_role"
-            " JOIN conclusion k ON k.id_main_evidence = e.code"
+            " e.code, e.id_fact_type FROM conclusion k"
+            " JOIN evidence e ON e.code = k.id_main_evidence"
             " JOIN question q ON q.code = k.id_question"
-            " WHERE v.id_mention = ? ORDER BY k.code COLLATE code_order, v.rowid",
-            (mention,)).fetchall()
+            " WHERE e.code IN (SELECT id_evidence FROM involvement WHERE id_mention = ?"
+            "  UNION SELECT id_evidence FROM mention_relation"
+            "  WHERE id_mention = ? OR id_mention_to = ?)"
+            " ORDER BY k.code COLLATE code_order", (mention, mention, mention)).fetchall()
+        rows = [(*k, role_id, label, kinship) for k in found
+                for m, role_id, label, kinship in self._evidence_roles(k[5]) if m == mention]
         lines, seen = [], set()
         who = queries._person_name(self.conn, person) or queries.mention_name_of(self.conn, person)
         for (kid, status, written, qlabel, fact, evidence, ev_fact,
@@ -734,12 +736,58 @@ class Executor:
             return role_id
         return next((i for i, (_, k) in allowed.items() if kinship and k == kinship), None)
 
-    def _inherit_participants(self, evidence: str, fact: int, same: bool, line: int,
-                              out: dict) -> list:
-        rows = self.conn.execute(
+    # A link to a mention of the evidence holding a family role gives the
+    # kinship of the linked mention: (kind of link, kinship of the target)
+    # -> kinship, the sex choosing between father and mother.
+    _LINK_KINSHIP = {
+        ("parent", "principal"): ("father", "mother"),
+        ("parent", "husband"): ("husband_father", "husband_mother"),
+        ("parent", "wife"): ("wife_father", "wife_mother"),
+        ("spouse", "principal"): ("spouse", "spouse"),
+    }
+
+    def _evidence_roles(self, evidence: str) -> list:
+        """[(mention, id_role, label, kinship)] of an evidence: its roles, then
+        the roles its links give (rule 5 bis): `M2 as Father of M1` (or
+        `M1 as Son of M2`) with M1 baptized makes M2 the father, as
+        `M2 as Father` would, when the fact type has that role and M2 has no
+        role of that kinship already. A link without sex (Parent) takes the
+        sex of the mention."""
+        rows = [tuple(r) for r in self.conn.execute(
             "SELECT i.id_mention, r.id_role, r.label, r.kinship FROM involvement i"
             " JOIN role r USING (id_role) WHERE i.id_evidence = ?"
-            " ORDER BY i.rowid", (evidence,)).fetchall()
+            " ORDER BY i.rowid", (evidence,))]
+        family = {m: k for m, _, _, k in rows if k in ("principal", "husband", "wife")}
+        roles = {r[2]: (r[0], r[1]) for r in self.conn.execute(
+            "SELECT r.id_role, r.label, r.kinship FROM evidence e"
+            " JOIN fact_type_role f USING (id_fact_type) JOIN role r USING (id_role)"
+            " WHERE e.code = ? AND r.kinship IS NOT NULL", (evidence,))}
+        links = self.conn.execute(
+            "SELECT l.id_mention, t.kind, t.sex, l.id_mention_to, m.sex, n.sex"
+            " FROM mention_relation l JOIN relation_type t USING (id_relation_type)"
+            " JOIN mention m ON m.code = l.id_mention JOIN mention n ON n.code = l.id_mention_to"
+            " WHERE l.id_evidence = ? ORDER BY l.rowid", (evidence,)).fetchall()
+        have = {(m, k) for m, _, _, k in rows}
+        for frm, kind, sex, to, frm_sex, to_sex in links:
+            if kind == "child" and frm in family:
+                # `M1 as Son of M2`: M2 is a parent of M1
+                frm, to, kind, sex, frm_sex = to, frm, "parent", None, to_sex
+            if kind not in ("parent", "spouse") or to not in family:
+                continue
+            pair = self._LINK_KINSHIP.get((kind, family[to]))
+            sex = sex or frm_sex
+            if pair is None or (pair[0] != pair[1] and sex not in ("M", "F")):
+                continue
+            kinship = pair[0] if sex != "F" else pair[1]
+            if kinship in roles and (frm, kinship) not in have:
+                have.add((frm, kinship))
+                role_id, label = roles[kinship]
+                rows.append((frm, role_id, label, kinship))
+        return rows
+
+    def _inherit_participants(self, evidence: str, fact: int, same: bool, line: int,
+                              out: dict) -> list:
+        rows = self._evidence_roles(evidence)
         allowed = {r[0]: (r[1], r[2]) for r in self.conn.execute(
             "SELECT r.id_role, r.label, r.kinship FROM fact_type_role f JOIN role r USING (id_role)"
             " WHERE f.id_fact_type = ? ORDER BY r.id_role", (fact,))}
