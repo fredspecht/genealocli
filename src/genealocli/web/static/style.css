@@ -528,3 +528,8 @@ table.fam-others tr.off { opacity: .55; }
 .linked-opts .code { font-family: var(--mono, monospace); color: var(--accent); }
 .fam-tree .mention-only, table.fam-others tr.mention-only { color: var(--dim); }
 .badge.mention-only { color: var(--dim); font-style: italic; }
+
+/* show P, Mentions : rôle de la mention dans chaque preuve */
+.pm-roles { font-size: var(--fs-base); padding-left: 2ch; margin-top: .1rem; }
+.pm-role { color: var(--fg); }
+.pm-sep { color: var(--dim-soft); }
