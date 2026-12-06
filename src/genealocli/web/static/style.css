@@ -221,6 +221,29 @@ tr:hover td { background: var(--bg-soft); }
   display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap;
 }
 .person h3 .name { font-size: 18px; }
+.person h3 .sex-icon { font-size: 20px; line-height: 1; }
+.sex-icon.M { color: #2f6fd0; }
+.sex-icon.F { color: #d6458f; }
+.sex-icon.conflict { color: var(--t-confidence); font-size: 16px; }
+
+/* show P: birth, baptism, death, burial as four milestones */
+.milestones { display: grid; grid-template-columns: repeat(4, 1fr); position: relative; margin: .5rem 0 .2rem; }
+.ms { text-align: center; position: relative; padding: 0 .4rem; min-width: 0; }
+.ms::before { content: ""; position: absolute; top: 15px; left: 0; right: 0; border-top: 2px solid #f3d9cf; }
+.ms:first-child::before { left: 50%; }
+.ms:last-child::before { right: 50%; }
+.ms.none::before { border-top: 2px dashed var(--faint); }
+.ms-sign { position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 600; font-size: 13px; }
+.ms.approx .ms-sign { background: var(--bg); color: var(--accent); border: 1.5px dashed var(--accent); }
+.ms.none .ms-sign { background: var(--bg); color: var(--dim-soft); border: 1.5px dashed var(--faint); }
+.ms-label { font-size: 13px; color: var(--dim-soft); margin-top: .2rem; }
+.ms-place { color: var(--dim); font-size: 15px; overflow-wrap: anywhere; }
+.ms-k { color: var(--dim-soft); font-size: 13px; margin-top: .1rem; }
+.ms-gap { position: absolute; top: 5px; transform: translateX(-50%); font-size: 12px; line-height: 1.6;
+  color: var(--accent); background: var(--bg); padding: 0 .35rem; white-space: nowrap; }
+.ms-age { text-align: center; font-size: 13px; color: var(--dim); margin-top: .35rem; }
+.ms-age-v { color: var(--accent); }
 .person h4 {
   margin: .8rem 0 .25rem; font-size: 13px; font-weight: 600;
   color: var(--dim); text-transform: uppercase; letter-spacing: .06em;

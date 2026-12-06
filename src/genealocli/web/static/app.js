@@ -792,9 +792,10 @@ const extButton = (url) => el("a", { class: "ext-button", href: url, target: "_b
                                      title: `Ouvrir ${url} dans un nouvel onglet (hors de genealocli)` },
   "consulter", el("span", { class: "ext-arrow", "aria-hidden": "true" }, "↗"));
 
-/** Key facts of a person under its name: the retained conclusion of its
- *  first question of each type, or "—". */
-const KEY_FACTS = [["Birth", "naissance"], ["Baptism", "baptême"], ["Death", "décès"], ["Burial", "inhumation"]];
+/** Key facts of a person, shown as four milestones under its name: the
+ *  retained conclusion of its first question of each type. */
+const KEY_FACTS = [["Birth", "naissance", "°"], ["Baptism", "baptême", "b."],
+                   ["Death", "décès", "†"], ["Burial", "inhumation", "(†)"]];
 
 /** A conclusion where the person has no role of their own (`own`: only the
  *  father in the birth of a child, a witness...) is not a key fact of theirs. */
@@ -804,21 +805,78 @@ function keyFact(questions, type, code) {
     if (!k) continue;
     const mine = k.participants.filter((x) => x.person === code);
     if (mine.length && !mine.some((x) => x.own)) continue;
-    const parts = [];
-    if (k.start) parts.push(el("span", { class: "t-date" }, period(k.start, k.end)));
-    if (k.place) parts.push(el("span", {}, k.place.label));
-    if (!parts.length) continue;
-    return parts.flatMap((x, i) => (i ? [", ", x] : [x]));
+    if (!k.start && !k.place) continue;
+    return k;
   }
-  return "—";
+  return null;
+}
+
+/** Calendar position of a displayed date (JJ/MM/AAAA, MM/AAAA, AAAA, with
+ *  "vers", "avant"...): {y, m, d, approx}, or null when it has no year. */
+function dateParts(s) {
+  if (!s) return null;
+  let m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return { y: +m[3], m: +m[2], d: +m[1], approx: /vers|avant|après|entre|julien|\ban\b/.test(s) };
+  if ((m = s.match(/(\d{1,2})\/(\d{4})/))) return { y: +m[2], m: +m[1], d: 15, approx: true };
+  if ((m = s.match(/(\d{4})/))) return { y: +m[1], m: 7, d: 1, approx: true };
+  return null;
+}
+
+/** Whole years from a to b, "≈ " in front when a date is not exact. */
+function yearsBetween(a, b) {
+  let n = b.y - a.y;
+  if (b.m < a.m || (b.m === a.m && b.d < a.d)) n--;
+  return `${a.approx || b.approx ? "≈ " : ""}${n} an${n > 1 ? "s" : ""}`;
+}
+
+/** Time from a to b: days under two months, then months, then years. */
+function timeBetween(a, b) {
+  const days = Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 864e5);
+  if (days < 0) return null;
+  const approx = a.approx || b.approx;
+  if (days < 60 && !approx) return days === 1 ? "1 jour" : `${days} jours`;
+  if (days < 365) return `${approx ? "≈ " : ""}${Math.max(1, Math.round(days / 30.44))} mois`;
+  return yearsBetween(a, b);
+}
+
+/** Birth, baptism, death and burial as four milestones in a row: sign,
+ *  date, place, conclusion and confidence; the time between two known
+ *  milestones on the line; a missing one dashed. Then the age at death. */
+function lifeMilestones(d) {
+  const facts = KEY_FACTS.map(([type, label, sign]) => {
+    const k = keyFact(d.questions, type, d.code);
+    const date = k && k.start ? period(k.start, k.end) : null;
+    return { type, label, sign, k, date, at: dateParts(date) };
+  });
+  const row = el("div", { class: "milestones" });
+  for (const f of facts) {
+    const cls = "ms" + (!f.k ? " none" : f.at && f.at.approx ? " approx" : "");
+    row.append(el("div", { class: cls, title: f.k ? fr(f.type) : `${fr(f.type)} : aucune conclusion retenue` },
+      el("span", { class: "ms-sign" }, f.sign),
+      el("div", { class: "ms-label" }, f.label),
+      f.k ? [
+        el("div", {}, f.date ? el("span", { class: "t-date" }, f.date) : el("span", { class: "dim" }, "date inconnue")),
+        f.k.place ? el("div", { class: "ms-place" }, f.k.place.label) : null,
+        el("div", { class: "ms-k" }, codeLink(f.k.code), " ", fr(f.k.confidence) || ""),
+      ] : el("div", { class: "dim" }, "—")));
+  }
+  // time between two known neighbours, on the line between them
+  for (let i = 0; i < 3; i++) {
+    const a = facts[i].at, b = facts[i + 1].at;
+    const t = a && b ? timeBetween(a, b) : null;
+    if (t) row.append(el("span", { class: "ms-gap", style: `left:${(i + 1) * 25}%` }, t));
+  }
+  const born = facts[0].at || facts[1].at, died = facts[2].at || facts[3].at;
+  return [row, born && died && (died.y > born.y || died.m >= born.m)
+    ? el("div", { class: "ms-age" }, "âge au décès : ", el("span", { class: "ms-age-v" }, yearsBetween(born, died))) : null];
 }
 
 function renderPerson(d) {
   const card = el("div", { class: "person sectioned" },
     el("h3", {}, codeLink(d.code),
-      d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)")),
-    el("div", { class: "fields" }, cardField("sexe", personSex(d.sex)),
-      KEY_FACTS.map(([type, label]) => cardField(label, keyFact(d.questions, type, d.code)))));
+      d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)"),
+      personSex(d.sex)),
+    lifeMilestones(d));
 
   card.append(...renderFamily(d));
 
@@ -880,14 +938,15 @@ function personQuestions(questions) {
 const SEX = { M: "masculin", F: "féminin" };
 const SEX_SIGN = { M: "♂", F: "♀" };
 
-/** Sex of a person, from their mentions: "contradictoire" with the mentions
- *  of each sex when the documents disagree. */
+/** Sex of a person, from their mentions, as an icon beside its name (none
+ *  when unknown); when the documents disagree, both signs, with the mentions
+ *  of each sex in the tooltip. */
 function personSex(sex) {
-  if (!sex || !sex.value) return "—";
-  if (sex.value !== "conflict") return SEX[sex.value];
-  return el("span", {}, "contradictoire ", el("span", { class: "dim" }, "(",
-    ["M", "F"].flatMap((x, i) => [i ? " ; " : "", SEX[x], " : ",
-      ...sex.mentions.filter((m) => m.sex === x).flatMap((m, j) => [j ? ", " : "", codeLink(m.mention)])]), ")"));
+  if (!sex || !sex.value) return null;
+  if (sex.value !== "conflict")
+    return el("span", { class: `sex-icon ${sex.value}`, title: `sexe : ${SEX[sex.value]}` }, SEX_SIGN[sex.value]);
+  const who = ["M", "F"].map((x) => `${SEX[x]} : ` + sex.mentions.filter((m) => m.sex === x).map((m) => m.mention).join(", "));
+  return el("span", { class: "sex-icon conflict", title: `sexe contradictoire (${who.join(" ; ")})` }, "♂?♀");
 }
 
 /** Family of a person, as a tree: parents, the person (highlighted), each
