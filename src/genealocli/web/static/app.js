@@ -794,8 +794,7 @@ const extButton = (url) => el("a", { class: "ext-button", href: url, target: "_b
 
 /** Key facts of a person, shown as four milestones under its name: the
  *  retained conclusion of its first question of each type. */
-const KEY_FACTS = [["Birth", "naissance", "°"], ["Baptism", "baptême", "b."],
-                   ["Death", "décès", "†"], ["Burial", "inhumation", "(†)"]];
+const KEY_FACTS = [["Birth", "naissance"], ["Baptism", "baptême"], ["Death", "décès"], ["Burial", "inhumation"]];
 
 /** A conclusion where the person has no role of their own (`own`: only the
  *  father in the birth of a child, a witness...) is not a key fact of theirs. */
@@ -839,28 +838,20 @@ function timeBetween(a, b) {
   return yearsBetween(a, b);
 }
 
-/** Birth, baptism, death and burial as four milestones in a row: sign,
- *  date, place, conclusion and confidence; the time between two known
- *  milestones on the line; a missing one dashed. The age at death beside the
- *  "décès" label (beside "inhumation" when only the burial is known). */
+/** Birth, baptism, death and burial as four milestones in a row: a pill
+ *  with the full label, then date and place, conclusion and confidence; the
+ *  time between two known milestones on the line; a missing one dashed. */
 function lifeMilestones(d) {
-  const facts = KEY_FACTS.map(([type, label, sign]) => {
+  const facts = KEY_FACTS.map(([type, label]) => {
     const k = keyFact(d.questions, type, d.code);
     const date = k && k.start ? period(k.start, k.end) : null;
-    return { type, label, sign, k, date, at: dateParts(date) };
+    return { type, label, k, date, at: dateParts(date) };
   });
-  const born = facts[0].at || facts[1].at;
-  const deathAt = facts[2].at ? 2 : facts[3].at ? 3 : -1;
-  const died = deathAt >= 0 ? facts[deathAt].at : null;
-  const ageAtDeath = born && died && Date.UTC(died.y, died.m - 1, died.d) >= Date.UTC(born.y, born.m - 1, born.d)
-    ? yearsBetween(born, died) : null;
   const row = el("div", { class: "milestones" });
-  for (const [i, f] of facts.entries()) {
+  for (const f of facts) {
     const cls = "ms" + (!f.k ? " none" : f.at && f.at.approx ? " approx" : "");
     row.append(el("div", { class: cls, title: f.k ? fr(f.type) : `${fr(f.type)} : aucune conclusion retenue` },
-      el("span", { class: "ms-sign" }, f.sign),
-      el("div", { class: "ms-label" }, f.label,
-        i === deathAt && ageAtDeath ? [" à ", el("span", { class: "ms-age-v" }, ageAtDeath)] : null),
+      el("span", { class: "ms-pill" }, f.label),
       f.k ? [
         el("div", {}, f.date ? el("span", { class: "t-date" }, f.date) : el("span", { class: "dim" }, "date inconnue"),
           f.k.place ? [", ", el("span", { class: "ms-place" }, f.k.place.label)] : null),
