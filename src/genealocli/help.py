@@ -265,7 +265,12 @@ TOPICS = (
             "questions none n'en crée aucune. Sans la clause, aucune question n'est "
             "créée ; la console web propose alors de les cocher. Si la personne a un nom "
             "local (@jean), chaque question en reçoit un : @jean_name, @jean_birth…, "
-            "utilisable aussitôt dans from @jean_birth:.",
+            "utilisable aussitôt dans from @jean_birth:. Les parents, conjoint, "
+            "enfants et autres liens lus dans les preuves de la mention restent sur "
+            "les mentions : ils deviennent des liens entre personnes dès que chaque "
+            "mention liée est identifiée. En attendant, la Famille de show P les montre "
+            "avec leur code M, et la console web propose de créer leurs personnes "
+            "(person from M… proved).",
        examples=(
            '@fred = person from M1 proved "Personne créée à partir de l\'acte de naissance."',
            '@jean = person from @m_jean proved with questions Name, Birth, Marriage, Death',

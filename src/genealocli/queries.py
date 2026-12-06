@@ -254,7 +254,18 @@ def _day(conn, conclusion_id: Optional[str], column: str = "id_conclusion") -> f
     return r[0] if r and r[0] is not None else float("inf")
 
 
+def _is_mention(conn, code: str) -> bool:
+    """A relative may be a mention that no person stands for yet (no
+    identification that is not rejected). Codes are unique in the whole base."""
+    return conn.execute("SELECT 1 FROM mention WHERE code = ?", (code,)).fetchone() is not None
+
+
 def _relative(conn, person_id: str) -> dict:
+    if _is_mention(conn, person_id):
+        # `mention`: the link is read in an evidence, the relative has no person
+        # yet; the console offers to create it (`person from M…`).
+        return {"code": person_id, "name": _mention_name(conn, person_id),
+                "birth": None, "death": None, "mention": True}
     return {"code": person_id, "name": _person_name(conn, person_id), **_life(conn, person_id)}
 
 
@@ -278,7 +289,8 @@ def _family_facts(conn, person_id: str) -> list:
     """The facts that can give family links to a person: the conclusions that
     are not rejected where the person takes part, then the evidences where a
     mention is identified with the person (identification not rejected), the
-    mentions standing for the persons they are identified with."""
+    mentions standing for the persons they are identified with, or for
+    themselves when no person stands for them yet."""
     facts = {}
     for r in conn.execute(
             "SELECT k.code, k.status, k.confidence, ft.label AS fact_type,"
@@ -302,14 +314,15 @@ def _family_facts(conn, person_id: str) -> list:
     evidences = {}
     for r in conn.execute(
             "SELECT e.code, ft.label AS fact_type, e.place_text, ro.label AS role, ro.kinship,"
-            " i.id_person FROM evidence e JOIN fact_type ft USING (id_fact_type)"
+            " COALESCE(i.id_person, inv.id_mention) AS id_person"
+            " FROM evidence e JOIN fact_type ft USING (id_fact_type)"
             " JOIN involvement inv ON inv.id_evidence = e.code JOIN role ro USING (id_role)"
-            " JOIN identification i ON i.id_mention = inv.id_mention AND i.status <> 'rejected'"
+            " LEFT JOIN identification i ON i.id_mention = inv.id_mention AND i.status <> 'rejected'"
             " WHERE ro.kinship IS NOT NULL AND e.code IN ("
             "   SELECT inv2.id_evidence FROM involvement inv2 JOIN identification i2"
             "   ON i2.id_mention = inv2.id_mention"
             "   WHERE i2.id_person = ? AND i2.status <> 'rejected')"
-            " ORDER BY i.id_person COLLATE code_order", (person_id,)):
+            " ORDER BY 6 COLLATE code_order", (person_id,)):
         k = evidences.setdefault(r["code"], {"from": "evidence", "code": r["code"], "status": None,
                                              "confidence": None, "type": r["fact_type"],
                                              "place": r["place_text"], "kin": {}, "role": {}})
@@ -323,6 +336,9 @@ def person_sex(conn, person_id: str) -> dict:
     """Sex of a person, from the mentions identified with them (identification
     not rejected): value M, F, None (unknown) or "conflict" when the
     documents disagree; `mentions`: (mention, sex) of those that give one."""
+    if _is_mention(conn, person_id):     # a relative with no person yet
+        r = conn.execute("SELECT sex FROM mention WHERE code = ?", (person_id,)).fetchone()
+        return {"value": r[0], "mentions": [{"mention": person_id, "sex": r[0]}] if r[0] else []}
     rows = [tuple(r) for r in conn.execute(
         "SELECT m.code, m.sex FROM identification i JOIN mention m ON m.code = i.id_mention"
         " WHERE i.id_person = ? AND i.status <> 'rejected' AND m.sex IS NOT NULL"
@@ -336,15 +352,16 @@ def _person_relations(conn, person_id: str) -> list:
     """The links between mentions (evidences) that concern a person, seen
     from the person: (evidence, kind of the person towards the other, French
     label, other person). A link is read through the identifications that
-    are not rejected."""
+    are not rejected; a mention with none stands for itself."""
     out = []
     for r in conn.execute(
-            "SELECT x.id_evidence, t.label, t.kind, i1.id_person AS a, i2.id_person AS b"
+            "SELECT * FROM (SELECT x.id_evidence, t.label, t.kind,"
+            " COALESCE(i1.id_person, x.id_mention) AS a, COALESCE(i2.id_person, x.id_mention_to) AS b"
             " FROM mention_relation x JOIN relation_type t USING (id_relation_type)"
-            " JOIN identification i1 ON i1.id_mention = x.id_mention AND i1.status <> 'rejected'"
-            " JOIN identification i2 ON i2.id_mention = x.id_mention_to AND i2.status <> 'rejected'"
-            " WHERE (i1.id_person = ? OR i2.id_person = ?) AND i1.id_person <> i2.id_person"
-            " ORDER BY x.id_evidence COLLATE code_order", (person_id, person_id)):
+            " LEFT JOIN identification i1 ON i1.id_mention = x.id_mention AND i1.status <> 'rejected'"
+            " LEFT JOIN identification i2 ON i2.id_mention = x.id_mention_to AND i2.status <> 'rejected')"
+            " WHERE (a = ? OR b = ?) AND a <> b"
+            " ORDER BY id_evidence COLLATE code_order", (person_id, person_id)):
         if r["a"] == person_id:
             label = RELATIONS[r["label"]][2] if r["label"] in RELATIONS else r["label"]
             out.append((r["id_evidence"], r["kind"], label, r["b"]))
@@ -448,12 +465,14 @@ def person_family(conn: sqlite3.Connection, person_id: str, siblings: bool = Tru
             entry = others.get((label, other))
             if entry is None:
                 entry = others[(label, other)] = _new_link({**_relative(conn, other),
-                                                            "label": label})
+                                                            "label": label, "kind": kind})
             _link(entry, k)
 
     # The other children of the parents are siblings too.
     if siblings:
         for (_, p) in parents:
+            if _is_mention(conn, p):
+                continue
             for u in person_family(conn, p, siblings=False)["unions"]:
                 for c in u["children"]:
                     if c["code"] == person_id:
@@ -888,3 +907,40 @@ def question_offer(conn: sqlite3.Connection, person_id: str, code: str) -> dict:
             "types": [{"type": t, "label": fr(t), "default": d,
                        "question": question_label(t, who)}
                       for t, d in question_fact_types(conn)]}
+
+
+def linked_mentions(conn: sqlite3.Connection, person_id: str) -> list:
+    """The relatives of a person that are still mentions (no person stands for
+    them): what the web console offers to create under a new person. Each:
+    mention code, written name, link seen from the person (« père »), and the
+    evidences that give it."""
+    f = person_family(conn, person_id)
+    found: dict = {}
+
+    def add(entry, kind):
+        if not entry or not entry.get("mention"):
+            return
+        label = kind_label(kind, person_sex(conn, entry["code"])["value"])
+        label = label[:-3] if label.endswith(" de") else label
+        item = found.setdefault(entry["code"], {"mention": entry["code"], "name": entry["name"],
+                                                "links": [], "evidence": []})
+        if label not in item["links"]:
+            item["links"].append(label)
+        for e in entry.get("evidence", []):
+            if e not in item["evidence"]:
+                item["evidence"].append(e)
+
+    for p in f["parents"]:
+        add(p, "parent")
+    for u in f["unions"]:
+        m = u["marriage"]
+        if u["spouse"]:
+            add({**u["spouse"], "evidence": [m["code"]] if m and m["from"] == "evidence" else []},
+                "spouse")
+        for c in u["children"]:
+            add(c, "child")
+    for s in f["siblings"]:
+        add(s, "sibling")
+    for o in f["others"]:       # the kind of the person towards the other
+        add(o, INVERSE.get(o["kind"], o["kind"]))
+    return sorted(found.values(), key=lambda x: _code_key(x["mention"]))
