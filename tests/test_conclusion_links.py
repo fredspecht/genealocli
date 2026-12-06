@@ -148,8 +148,10 @@ def test_other_fact_type_still_takes_the_links():
 def test_dossier_lists_the_links_of_a_conclusion():
     conn, ex = make("identify M4 as P1 retained probable\n")
     list(ex.run("conclude Q1 retained proved supported by E3"))
-    d = queries.person_dossier(conn, "P1", "P1")
+    d = queries.person_dossier(conn, "P2", "P2")
     (q,) = [q for q in d.questions if q["code"] == "Q1"]
+    # Jean is only a witness (and son) at the burial: not one of his questions
+    assert "Q1" not in [q["code"] for q in queries.person_dossier(conn, "P1", "P1").questions]
     assert q["conclusions"][0]["relations"] == [
         {"person": "P1", "name": "Jean Muller", "label": "fils de", "to": "P2", "to_name": "Judith Roth"}]
 

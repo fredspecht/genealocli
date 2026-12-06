@@ -94,12 +94,37 @@ from Q2:
     assert of_p1.title == "Questions de P1"
     # by priority of the fact type: Name, Birth, Baptism, Death
     assert [r[0] for r in of_p1.rows] == ["Q1", "Q2", "Q4", "Q3"]
-    # Q6 is about the father; Q2 makes him a participant (as Father).
+    # Q2 (birth of P1) makes the father a participant only as Father: it is
+    # not one of his questions (the link stays in the family).
     assert of_dad.title == "Questions de P2"
-    assert [r[0] for r in of_dad.rows] == ["Q5", "Q2", "Q6", "Q7"]   # same type: creation order
+    assert [r[0] for r in of_dad.rows] == ["Q5", "Q6", "Q7"]
     # Same definition as the Questions section of show.
     dossier = run(loaded, "show P2")[0]
-    assert [q["code"] for q in dossier.questions] == ["Q5", "Q2", "Q6", "Q7"]
+    assert [q["code"] for q in dossier.questions] == ["Q5", "Q6", "Q7"]
+    assert dossier.family["parents"] or dossier.family["unions"]
+
+
+def test_person_questions_need_an_own_role(loaded):
+    """A conclusion adds the question to the person only through a role that
+    makes the fact theirs (Child, Husband...), not Father, Witness..."""
+    run(loaded, """from C1:
+    mentions @m_dad, @m_wit
+    @e_dad = evidence Birth primary direct
+        @m_dad as Father, @m_wit as Witness
+@dad = person from @m_dad probable
+@wit = person from @m_wit probable
+question Birth "Naissance du témoin" about @wit
+from Q2:
+    conclude proposed possible
+        P1 as Child, @dad as Father, @wit as Witness
+        supported by @e_dad""")
+    of_p1, of_dad, of_wit = run(loaded, "list questions of P1\nlist questions of @dad\n"
+                                        "list questions of @wit")
+    assert "Q2" in [r[0] for r in of_p1.rows]
+    assert "Q2" not in [r[0] for r in of_dad.rows]
+    # a question `about` the person stays, whatever the roles
+    assert "Q2" not in [r[0] for r in of_wit.rows]
+    assert "Naissance du témoin" in [r[2] for r in of_wit.rows]
 
 
 def test_show_person(loaded):

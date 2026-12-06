@@ -16,14 +16,20 @@ from .relations import FAMILY_KINDS, INVERSE, RELATIONS, kind_label
 from .roles import OWN_ROLES, PARENT_KINSHIPS, SPOUSE_KINSHIPS
 
 
-# Questions linked to a person (shared by `list questions of P` and `show P`):
-# the questions about the person, and those of which a conclusion makes the
-# person a participant. Takes the person id twice.
+# Questions of a person (shared by `list questions of P` and `show P`): the
+# questions about the person, and those of which a conclusion gives the
+# person a role that makes the fact their own (OWN_ROLES: the child of a
+# birth, the spouses of a marriage, the holder of a name...). A question where
+# the person is only a relative or a witness (father of the child, witness)
+# is left out: the link stays visible in the Family. Takes the person id twice.
+_OWN_ROLE_LABELS = ", ".join(f"'{r}'" for r in sorted(OWN_ROLES))
 _PERSON_QUESTIONS = (
     "q.code IN (SELECT id_question FROM question_person WHERE id_person = ?)"
     " OR q.code IN (SELECT k.id_question FROM conclusion k"
     "                      JOIN participation p ON p.id_conclusion = k.code"
-    "                      WHERE p.id_person = ?)")
+    "                      JOIN role ro ON ro.id_role = p.id_role"
+    "                      WHERE p.id_person = ?"
+    f"                      AND ro.label IN ({_OWN_ROLE_LABELS}))")
 
 
 # Order of the questions of a person (show P, list questions of P): by
