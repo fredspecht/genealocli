@@ -847,10 +847,9 @@ function timeBetween(a, b) {
  *  with the full label, then date and place, conclusion and confidence. The
  *  pill's colour is the confidence (dark green proved, light green probable,
  *  ochre possible, red improbable), its shape the status (filled retained,
- *  outlined proposed, dashed and struck rejected, grey dashed none). The
- *  first milestone is on the left margin of the card, the last one against its
- *  right edge, the space between them shared; the time between two retained
- *  neighbours is written on the line. */
+ *  outlined proposed, dashed and struck rejected, grey dashed none). Each
+ *  milestone starts its column, so the first one is on the left margin of the
+ *  card; the time between two retained neighbours is written on the line. */
 const STATUS_FR = { retained: "retenue", proposed: "proposée", rejected: "écartée" };
 const MILESTONE_LEGEND = "Couleur = confiance : vert foncé prouvée, vert clair probable, ocre possible, rouge improbable.\n"
   + "Forme = statut : pleine retenue, contour proposée, pointillé barré écartée, gris pointillé aucune conclusion.";
@@ -864,23 +863,23 @@ function lifeMilestones(d) {
   const row = el("div", { class: "milestones" });
   facts.forEach((f, i) => {
     const k = f.k;
-    const next = facts[i + 1];
-    const missing = next && (!k || !next.k);
-    const cls = "ms " + (k ? `s-${k.status} c-${k.confidence}` : "s-none") + (missing ? " seg-missing" : "");
+    const cls = "ms " + (k ? `s-${k.status} c-${k.confidence}` : "s-none");
     const what = k ? `${fr(f.type)} : conclusion ${STATUS_FR[k.status]}, ${fr(k.confidence)}` : `${fr(f.type)} : aucune conclusion`;
+    // the line to the next milestone, with the time between two retained ones
+    let seg = null;
+    if (i < facts.length - 1) {
+      const next = facts[i + 1];
+      const t = f.at && next.at ? timeBetween(f.at, next.at) : null;
+      seg = el("span", { class: "ms-seg" + (!k || !next.k ? " missing" : "") }, t ? el("span", { class: "ms-gap" }, t) : null);
+    }
     row.append(el("div", { class: cls, title: `${what}\n\n${MILESTONE_LEGEND}` },
-      el("div", { class: "ms-head" }, el("span", { class: "ms-pill" }, f.label)),
+      el("div", { class: "ms-head" }, el("span", { class: "ms-pill" }, f.label), seg),
       k ? [
         el("div", {}, f.date ? el("span", { class: "t-date" }, f.date) : el("span", { class: "dim" }, "date inconnue"),
           k.place ? [", ", el("span", { class: "ms-place" }, k.place.label)] : null),
         el("div", { class: "ms-k" }, codeLink(k.code), " ", fr(k.confidence) || "",
           k.status !== "retained" ? el("span", { class: "ms-status" }, ` · ${STATUS_FR[k.status]}`) : null),
       ] : el("div", { class: "dim" }, "—")));
-    // the line to the next milestone, with the time between two retained ones
-    if (next) {
-      const t = f.at && next.at ? timeBetween(f.at, next.at) : null;
-      row.append(el("span", { class: "ms-seg" + (missing ? " missing" : "") }, t ? el("span", { class: "ms-gap" }, t) : null));
-    }
   });
   return row;
 }

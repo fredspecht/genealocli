@@ -227,15 +227,10 @@ tr:hover td { background: var(--bg-soft); }
 .sex-icon.conflict { color: var(--t-confidence); font-size: 16px; }
 
 /* show P: birth, baptism, death, burial as four milestones */
-.milestones { display: flex; align-items: flex-start; margin: .5rem 0 .2rem; }
-.ms { flex: none; max-width: 24%; min-width: 0; font-size: 14px; line-height: 1.4; }
+.milestones { display: grid; grid-template-columns: repeat(4, 1fr); position: relative; margin: .5rem 0 .2rem; }
+.ms { position: relative; min-width: 0; font-size: 14px; line-height: 1.4; }
 .ms-head { display: flex; align-items: center; margin-bottom: .2rem; }
-/* line from the pill to the end of its milestone, then a segment to the next */
-.ms-head::after { content: ""; flex: 1; border-top: 2px solid #f3d9cf; }
-.ms.seg-missing .ms-head::after { border-top: 2px dashed var(--faint); }
-.ms:last-child .ms-head::after { display: none; }
-.ms-seg { flex: 1; min-width: 2rem; margin-top: 11px; position: relative; display: flex; justify-content: center;
-  border-top: 2px solid #f3d9cf; }
+.ms-seg { flex: 1; position: relative; border-top: 2px solid #f3d9cf; display: flex; justify-content: center; }
 .ms-seg.missing { border-top: 2px dashed var(--faint); }
 .ms-pill { position: relative; display: inline-flex; align-items: center; justify-content: center;
   flex: none; height: 24px; border-radius: 12px; padding: 0 .75rem;
