@@ -232,12 +232,20 @@ tr:hover td { background: var(--bg-soft); }
 .ms::before { content: ""; position: absolute; top: 12px; left: 0; right: 0; border-top: 2px solid #f3d9cf; }
 .ms:first-child::before { left: 50%; }
 .ms:last-child::before { right: 50%; }
-.ms.none::before { border-top: 2px dashed var(--faint); }
 .ms-pill { position: relative; display: inline-flex; align-items: center; justify-content: center;
   height: 24px; border-radius: 12px; padding: 0 .75rem; margin-bottom: .2rem;
-  background: var(--accent); color: #fff; font-weight: 600; font-size: 12px; letter-spacing: .02em; }
-.ms.approx .ms-pill { background: var(--bg); color: var(--accent); border: 1.5px dashed var(--accent); }
-.ms.none .ms-pill { background: var(--bg); color: var(--dim-soft); border: 1.5px dashed var(--faint); }
+  font-weight: 600; font-size: 12px; letter-spacing: .02em; --c: var(--faint); }
+.ms.c-proved .ms-pill { --c: #2f7d4f; }
+.ms.c-probable .ms-pill { --c: #7fae5a; }
+.ms.c-possible .ms-pill { --c: #d39a2c; }
+.ms.c-improbable .ms-pill { --c: #c0392b; }
+.ms.s-retained .ms-pill { background: var(--c); color: #fff; border: 1.5px solid var(--c); }
+.ms.s-proposed .ms-pill { background: var(--bg); color: var(--c); border: 1.5px solid var(--c); }
+.ms.s-rejected .ms-pill { background: var(--bg); color: var(--c); border: 1.5px dashed var(--c); text-decoration: line-through; opacity: .75; }
+.ms.s-rejected .t-date, .ms.s-rejected .ms-place { text-decoration: line-through; opacity: .6; }
+.ms.s-none .ms-pill { background: var(--bg); color: var(--dim-soft); border: 1.5px dashed var(--faint); }
+.ms.s-none::before { border-top: 2px dashed var(--faint); }
+.ms-status { font-style: italic; }
 .ms-place { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
 .ms-k { color: var(--dim-soft); font-size: 12px; margin-top: .1rem; }
 .ms-gap { position: absolute; top: 3px; transform: translateX(-50%); font-size: 11px; line-height: 1.6;

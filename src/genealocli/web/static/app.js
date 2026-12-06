@@ -792,22 +792,27 @@ const extButton = (url) => el("a", { class: "ext-button", href: url, target: "_b
                                      title: `Ouvrir ${url} dans un nouvel onglet (hors de genealocli)` },
   "consulter", el("span", { class: "ext-arrow", "aria-hidden": "true" }, "↗"));
 
-/** Key facts of a person, shown as four milestones under its name: the
- *  retained conclusion of its first question of each type. */
+/** Key facts of a person, shown as four milestones under its name. */
 const KEY_FACTS = [["Birth", "naissance"], ["Baptism", "baptême"], ["Death", "décès"], ["Burial", "inhumation"]];
+const CONFIDENCE_ORDER = ["proved", "probable", "possible", "improbable"];
+const STATUS_ORDER = ["retained", "proposed", "rejected"];
 
-/** A conclusion where the person has no role of their own (`own`: only the
- *  father in the birth of a child, a witness...) is not a key fact of theirs. */
+/** The conclusion a milestone shows: the retained one, else the most
+ *  confident proposed one, else the most confident rejected one, among the
+ *  questions of that type. A conclusion where the person has no role of their
+ *  own (`own`: only the father in the birth of a child, a witness...) is not
+ *  a key fact of theirs. */
 function keyFact(questions, type, code) {
+  const all = [];
   for (const q of questions.filter((x) => x.fact_type === type)) {
-    const k = q.conclusions.find((c) => c.status === "retained");
-    if (!k) continue;
-    const mine = k.participants.filter((x) => x.person === code);
-    if (mine.length && !mine.some((x) => x.own)) continue;
-    if (!k.start && !k.place) continue;
-    return k;
+    for (const k of q.conclusions) {
+      const mine = k.participants.filter((x) => x.person === code);
+      if (mine.length && !mine.some((x) => x.own)) continue;
+      all.push(k);
+    }
   }
-  return null;
+  const rank = (k) => STATUS_ORDER.indexOf(k.status) * 10 + CONFIDENCE_ORDER.indexOf(k.confidence);
+  return all.filter((k) => STATUS_ORDER.includes(k.status)).sort((x, y) => rank(x) - rank(y))[0] || null;
 }
 
 /** Calendar position of a displayed date (JJ/MM/AAAA, MM/AAAA, AAAA, with
@@ -839,26 +844,36 @@ function timeBetween(a, b) {
 }
 
 /** Birth, baptism, death and burial as four milestones in a row: a pill
- *  with the full label, then date and place, conclusion and confidence; the
- *  time between two known milestones on the line; a missing one dashed. */
+ *  with the full label, then date and place, conclusion and confidence. The
+ *  pill's colour is the confidence (dark green proved, light green probable,
+ *  ochre possible, red improbable), its shape the status (filled retained,
+ *  outlined proposed, dashed and struck rejected, grey dashed none). The time
+ *  between two retained neighbours is written on the line. */
+const STATUS_FR = { retained: "retenue", proposed: "proposée", rejected: "écartée" };
+const MILESTONE_LEGEND = "Couleur = confiance : vert foncé prouvée, vert clair probable, ocre possible, rouge improbable.\n"
+  + "Forme = statut : pleine retenue, contour proposée, pointillé barré écartée, gris pointillé aucune conclusion.";
+
 function lifeMilestones(d) {
   const facts = KEY_FACTS.map(([type, label]) => {
     const k = keyFact(d.questions, type, d.code);
     const date = k && k.start ? period(k.start, k.end) : null;
-    return { type, label, k, date, at: dateParts(date) };
+    return { type, label, k, date, at: k && k.status === "retained" ? dateParts(date) : null };
   });
   const row = el("div", { class: "milestones" });
   for (const f of facts) {
-    const cls = "ms" + (!f.k ? " none" : f.at && f.at.approx ? " approx" : "");
-    row.append(el("div", { class: cls, title: f.k ? fr(f.type) : `${fr(f.type)} : aucune conclusion retenue` },
+    const k = f.k;
+    const cls = "ms " + (k ? `s-${k.status} c-${k.confidence}` : "s-none");
+    const what = k ? `${fr(f.type)} : conclusion ${STATUS_FR[k.status]}, ${fr(k.confidence)}` : `${fr(f.type)} : aucune conclusion`;
+    row.append(el("div", { class: cls, title: `${what}\n\n${MILESTONE_LEGEND}` },
       el("span", { class: "ms-pill" }, f.label),
-      f.k ? [
+      k ? [
         el("div", {}, f.date ? el("span", { class: "t-date" }, f.date) : el("span", { class: "dim" }, "date inconnue"),
-          f.k.place ? [", ", el("span", { class: "ms-place" }, f.k.place.label)] : null),
-        el("div", { class: "ms-k" }, codeLink(f.k.code), " ", fr(f.k.confidence) || ""),
+          k.place ? [", ", el("span", { class: "ms-place" }, k.place.label)] : null),
+        el("div", { class: "ms-k" }, codeLink(k.code), " ", fr(k.confidence) || "",
+          k.status !== "retained" ? el("span", { class: "ms-status" }, ` · ${STATUS_FR[k.status]}`) : null),
       ] : el("div", { class: "dim" }, "—")));
   }
-  // time between two known neighbours, on the line between them
+  // time between two retained neighbours, on the line between them
   for (let i = 0; i < 3; i++) {
     const a = facts[i].at, b = facts[i + 1].at;
     const t = a && b ? timeBetween(a, b) : null;
