@@ -522,3 +522,17 @@ table.fam-others tr.off { opacity: .55; }
 .fl-key.supports { border-color: var(--ok); }
 .fl-key.refutes { border-color: var(--err); border-top-style: dashed; }
 .fl-key.link { border-color: var(--t-meta); }
+
+/* Relatives read in an evidence that no person stands for yet (show P,
+   Famille) and the card that offers to create them under a new person. */
+
+.fam-create {
+  font: inherit; font-size: var(--fs-sm); padding: 0 .5rem; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--accent); background: transparent; color: var(--accent);
+}
+.fam-create:hover { background: var(--accent); color: #fff; }
+.fam-create:disabled { opacity: .5; cursor: default; background: transparent; color: var(--accent); }
+.linked-opts { grid-template-columns: minmax(0, 1fr); }
+.linked-opts .code { font-family: var(--mono, monospace); color: var(--accent); }
+.fam-tree .mention-only, table.fam-others tr.mention-only { color: var(--dim); }
+.badge.mention-only { color: var(--dim); font-style: italic; }

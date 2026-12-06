@@ -506,6 +506,8 @@ function renderResults(res) {
       }
       // A new person: offer to create its questions, under its creation line.
       if (r.offer) { flush(); nodes.push(renderOffer(r.offer)); }
+      // ...and to create the persons of its relatives still mentions.
+      if (r.linked) { flush(); nodes.push(renderLinked(r.linked)); }
       continue;
     }
     flush();
@@ -689,6 +691,48 @@ function renderOffer(offer) {
       + ` about ${offer.person}`).join("\n");
     close(`${names.length} question${names.length > 1 ? "s" : ""} demandée${names.length > 1 ? "s" : ""} pour ${offer.person}.`);
     run(text);
+  }
+  refresh();
+  return card;
+}
+
+// ------------------------------------------------------------------ relatives of a new person
+
+/** Card under `created person P3`: the mentions linked to its mention in the
+ *  evidences (father, mother...) that no person stands for yet, all ticked.
+ *  It sends ordinary `person from M… proved` statements. */
+function renderLinked(linked) {
+  const boxes = linked.mentions.map((m) => el("input", {
+    type: "checkbox", "data-mention": m.mention, checked: "", onchange: refresh }));
+  const opts = el("div", { class: "offer-opts linked-opts" }, linked.mentions.map((m, i) =>
+    el("label", { class: "offer-opt" }, boxes[i],
+      el("span", { class: "code" }, m.mention),
+      el("span", {}, m.name || "(sans nom)"),
+      el("span", { class: "dim" }, m.links.join(", ")),
+      el("span", { class: "offer-en" }, m.evidence.join(", ")))));
+  const go = el("button", { type: "button", class: "offer-go", onclick: create });
+  const later = el("button", { type: "button", class: "offer-later", onclick: () => close(
+    `Aucune personne liée créée pour ${linked.person}.`) }, "Plus tard");
+  const card = el("div", { class: "offer linked" },
+    el("div", { class: "title" }, `Personnes liées à ${linked.person}`),
+    el("div", { class: "dim" }, "Mentions liées dans les preuves, sans personne encore. "
+      + "Une personne par mention cochée (person from … proved)."),
+    opts,
+    el("div", { class: "offer-acts" }, go, later));
+  const chosen = () => boxes.filter((b) => b.checked).map((b) => b.dataset.mention);
+  function refresh() {
+    const n = chosen().length;
+    go.textContent = n ? `Créer ${n} personne${n > 1 ? "s" : ""}` : "Aucune mention cochée";
+    go.disabled = !n;
+  }
+  function close(text) {
+    card.replaceWith(el("div", { class: "offer-done dim" }, text));
+  }
+  function create() {
+    const codes = chosen();
+    if (!codes.length) return;
+    close(`${codes.length} personne${codes.length > 1 ? "s" : ""} demandée${codes.length > 1 ? "s" : ""} (${codes.join(", ")}).`);
+    run(codes.map((c) => `person from ${c} proved`).join("\n"));
   }
   refresh();
   return card;
@@ -962,6 +1006,8 @@ function personSex(sex) {
   return el("span", { class: "sex-icon conflict", title: `sexe contradictoire (${who.join(" ; ")})` }, "♂?♀");
 }
 
+const famName = (x) => x.name || (x.mention ? "(sans nom)" : "(aucun nom conclu)");
+
 /** Family of a person, as a tree: parents, the person (highlighted), each
  *  union (marriage date, spouse) and its children. The grey K codes are the
  *  conclusions each link comes from; a link not retained is greyed. */
@@ -981,10 +1027,18 @@ const famCodes = (x) => {
     : (x.conclusions.length ? x.conclusions : x.evidence);
   return codes.length ? el("span", { class: "fam-k" }, codes.join(", ")) : null;
 };
-const famBadges = (x) => famOnlyEvidence(x)
+/** A relative read in an evidence that no person stands for yet: its
+ *  mention, a badge, and a button that creates the person. */
+const famMention = (x) => x && x.mention
+  ? [el("span", { class: "badge mention-only", title: "mention liée dans une preuve, sans personne" }, "sans personne"),
+     el("button", { type: "button", class: "fam-create", title: `person from ${x.code} proved`,
+       onclick: (e) => { e.currentTarget.disabled = true; run(`person from ${x.code} proved`); } },
+       "Créer la personne")]
+  : null;
+const famBadges = (x) => x && x.mention ? famMention(x) : famOnlyEvidence(x)
   ? el("span", { class: "badge evidence-only", title: "lien lu dans une preuve, sans conclusion" }, "preuve seule")
   : x && x.status && x.status !== "retained" ? badges(x.status, x.confidence) : null;
-const famOff = (x) => (famOnlyEvidence(x) ? " off evidence-only"
+const famOff = (x) => (x && x.mention ? " mention-only" : famOnlyEvidence(x) ? " off evidence-only"
   : x && x.status && x.status !== "retained" ? " off" : "");
 
 function renderFamily(d) {
@@ -995,11 +1049,11 @@ function renderFamily(d) {
   const others = f.others.length ? el("table", { class: "fam-others" }, el("tbody", {}, f.others.map((o, i) =>
     el("tr", { class: famOff(o).trim() }, el("td", { class: "fam-role" }, i ? "" : "autres liens"),
       el("td", { class: "rel" }, o.label),
-      el("td", {}, el("span", { class: "row" }, codeLink(o.code), el("span", {}, o.name || "(aucun nom conclu)"), famLife(o))),
+      el("td", {}, el("span", { class: "row" }, codeLink(o.code), el("span", {}, famName(o)), famLife(o))),
       el("td", {}, el("span", { class: "row" }, famCodes(o), famBadges(o))))))) : null;
   const siblings = f.siblings.map((c) => el("li", {},
     el("div", { class: "tn" + famOff(c) },
-      codeLink(c.code), el("span", {}, c.name || "(aucun nom conclu)"), famLife(c), famBadges(c), famCodes(c))));
+      codeLink(c.code), el("span", {}, famName(c)), famLife(c), famBadges(c), famCodes(c))));
 
   const me = el("li", {}, el("div", { class: "tn current" }, codeLink(d.code),
     el("span", {}, d.name || "(aucun nom conclu)")));
@@ -1011,12 +1065,12 @@ function renderFamily(d) {
         el("span", { class: "fam-ring", title: "union" }, "x"),
         m && m.date ? el("span", { class: "t-date" }, m.date) : null,
         !m ? el("span", { class: "dim" }, "sans mariage connu") : null,
-        s ? [codeLink(s.code), el("span", {}, s.name || "(aucun nom conclu)"), famLife(s)]
+        s ? [codeLink(s.code), el("span", {}, famName(s)), famLife(s), famMention(s)]
           : el("span", { class: "dim" }, "autre parent inconnu"),
         famBadges(m), famCodes(m)));
       if (u.children.length) {
         li.append(el("ul", {}, u.children.map((c) => el("li", {},
-          el("div", { class: "tn" + famOff(c) }, codeLink(c.code), el("span", {}, c.name || "(aucun nom conclu)"),
+          el("div", { class: "tn" + famOff(c) }, codeLink(c.code), el("span", {}, famName(c)),
             famLife(c), famBadges(c), famCodes(c))))));
       }
       return li;
@@ -1027,7 +1081,7 @@ function renderFamily(d) {
   if (f.parents.length) {
     root = el("li", {}, el("div", { class: "tn" },
       f.parents.flatMap((p, i) => [i ? el("span", { class: "fam-ring" }, "x") : null,
-        el("span", { class: "row" + famOff(p) }, codeLink(p.code), el("span", {}, p.name || "(aucun nom conclu)"),
+        el("span", { class: "row" + famOff(p) }, codeLink(p.code), el("span", {}, famName(p)),
           famBadges(p), famCodes(p))])));
     root.append(el("ul", {}, me, siblings));
   } else {
@@ -1424,8 +1478,8 @@ function pin() {
     return el("div", { class: "note" },
       "rien à épingler : la dernière commande n'a pas de résultat.");
   }
-  // The card offering to create questions stays in the console only.
-  const res = { ...last.res, results: last.res.results.map((r) => ({ ...r, offer: undefined })) };
+  // The cards offering to create questions or persons stay in the console only.
+  const res = { ...last.res, results: last.res.results.map((r) => ({ ...r, offer: undefined, linked: undefined })) };
   const now = new Date();
   const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const card = el("section", { class: "pin-card" });

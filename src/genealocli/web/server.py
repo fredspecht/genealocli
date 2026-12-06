@@ -34,7 +34,7 @@ from .. import __version__
 from ..fr import LABELS
 from ..assist import complete, hint_topic, signature
 from ..database import CODED_TABLES, resolve
-from ..queries import question_offer
+from ..queries import linked_mentions, question_offer
 from ..dsl.syntax import KEYWORDS, console_command
 from ..executor import DslError, DslSyntaxError, Executor
 from ..help import help_for, is_help_command
@@ -226,6 +226,16 @@ class Console:
             except DslError as exc:
                 error = {"kind": "semantic", "message": exc.message, "line": exc.line,
                          "source": exc.source_line, "hint": exc.hint, "topic": hint_topic(exc)}
+            if offer:
+                # The relatives of each new person read in the evidences that
+                # no person stands for yet, once the whole text has run: the
+                # console offers to create them.
+                for data in results:
+                    if data["result"] == "created" and data["kind"] == "person":
+                        found = resolve(self.conn, data["code"])
+                        linked = linked_mentions(self.conn, found[1]) if found else []
+                        if linked:
+                            data["linked"] = {"person": data["code"], "mentions": linked}
             codes = self.codes()
         out = {"results": results, "codes": codes}
         if error:

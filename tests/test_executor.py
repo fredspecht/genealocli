@@ -476,7 +476,9 @@ def test_family_links_read_in_evidence_without_conclusion(ex):
     first = jean.family["unions"][0]["children"][0]
     assert first["conclusions"] == ["K9"] and first["evidence"] == ["E7"]
     assert first["status"] == "retained"
-    # a rejected identification gives no link
+    # a rejected identification links no person: the mention, with no person
+    # left, stands for itself
     run(ex, "identify M25 as P1 rejected possible")
     (therese,) = run(ex, "show P11")
-    assert [p["code"] for p in therese.family["parents"]] == ["P8"]
+    assert [(p["code"], p.get("mention")) for p in therese.family["parents"]] == \
+        [("M25", True), ("P8", None)]
