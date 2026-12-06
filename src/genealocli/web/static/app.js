@@ -797,7 +797,7 @@ const KEY_FACTS = [["Birth", "naissance"], ["Baptism", "baptême"], ["Death", "d
 const CONFIDENCE_ORDER = ["proved", "probable", "possible", "improbable"];
 const STATUS_ORDER = ["retained", "proposed", "rejected"];
 
-/** The conclusion a milestone shows: the retained one, else the most
+/** The conclusion a milestone shows, with its question ({k, q}): the retained one, else the most
  *  confident proposed one, else the most confident rejected one, among the
  *  questions of that type. A conclusion where the person has no role of their
  *  own (`own`: only the father in the birth of a child, a witness...) is not
@@ -808,11 +808,11 @@ function keyFact(questions, type, code) {
     for (const k of q.conclusions) {
       const mine = k.participants.filter((x) => x.person === code);
       if (mine.length && !mine.some((x) => x.own)) continue;
-      all.push(k);
+      all.push({ k, q });
     }
   }
-  const rank = (k) => STATUS_ORDER.indexOf(k.status) * 10 + CONFIDENCE_ORDER.indexOf(k.confidence);
-  return all.filter((k) => STATUS_ORDER.includes(k.status)).sort((x, y) => rank(x) - rank(y))[0] || null;
+  const rank = ({ k }) => STATUS_ORDER.indexOf(k.status) * 10 + CONFIDENCE_ORDER.indexOf(k.confidence);
+  return all.filter(({ k }) => STATUS_ORDER.includes(k.status)).sort((x, y) => rank(x) - rank(y))[0] || null;
 }
 
 /** Calendar position of a displayed date (JJ/MM/AAAA, MM/AAAA, AAAA, with
@@ -844,7 +844,8 @@ function timeBetween(a, b) {
 }
 
 /** Birth, baptism, death and burial as four milestones in a row: a pill
- *  with the full label, then date and place, conclusion and confidence. The
+ *  with the full label, then the date, the codes of the question and of the
+ *  conclusion side by side, the place, then the confidence. The
  *  pill's colour is the confidence (dark green proved, light green probable,
  *  ochre possible, red improbable), its shape the status (filled retained,
  *  outlined proposed, dashed and struck rejected, grey dashed none). Each
@@ -856,9 +857,9 @@ const MILESTONE_LEGEND = "Couleur = confiance : vert foncé prouvée, vert clair
 
 function lifeMilestones(d) {
   const facts = KEY_FACTS.map(([type, label]) => {
-    const k = keyFact(d.questions, type, d.code);
+    const { k, q } = keyFact(d.questions, type, d.code) || {};
     const date = k && k.start ? period(k.start, k.end) : null;
-    return { type, label, k, date, at: k && k.status === "retained" ? dateParts(date) : null };
+    return { type, label, k, q, date, at: k && k.status === "retained" ? dateParts(date) : null };
   });
   const row = el("div", { class: "milestones" });
   facts.forEach((f, i) => {
@@ -876,8 +877,9 @@ function lifeMilestones(d) {
       el("div", { class: "ms-head" }, el("span", { class: "ms-pill" }, f.label), seg),
       k ? [
         el("div", {}, f.date ? el("span", { class: "t-date" }, f.date) : el("span", { class: "dim" }, "date inconnue"),
-          k.place ? [", ", el("span", { class: "ms-place" }, k.place.label)] : null),
-        el("div", { class: "ms-k" }, codeLink(k.code), " ", fr(k.confidence) || "",
+          el("span", { class: "ms-codes" }, codeLink(f.q.code), codeLink(k.code)),
+          k.place ? [" ", el("span", { class: "ms-place" }, k.place.label)] : null),
+        el("div", { class: "ms-k" }, fr(k.confidence) || "",
           k.status !== "retained" ? el("span", { class: "ms-status" }, ` · ${STATUS_FR[k.status]}`) : null),
       ] : el("div", { class: "dim" }, "—")));
   });

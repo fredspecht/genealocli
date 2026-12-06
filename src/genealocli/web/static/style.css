@@ -252,6 +252,7 @@ tr:hover td { background: var(--bg-soft); }
 .ms.s-rejected .t-date, .ms.s-rejected .ms-place { text-decoration: line-through; opacity: .6; }
 .ms.s-none .ms-pill { background: var(--bg); color: var(--dim-soft); border: 1.5px dashed var(--faint); }
 .ms-status { font-style: italic; }
+.ms-codes { display: inline-flex; gap: .25rem; margin: 0 .2rem 0 .35rem; vertical-align: baseline; }
 .ms-place { color: var(--dim); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ms-k { color: var(--dim-soft); font-size: var(--fs-xs); margin-top: .1rem; }
 .ms-gap { position: absolute; top: -.85em; font-size: var(--fs-xs); line-height: 1.6;
