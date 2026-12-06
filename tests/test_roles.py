@@ -126,8 +126,10 @@ def test_family_from_parents_of_spouses_and_from_a_death():
     assert alone["spouse"] is None and [c["code"] for c in alone["children"]] == ["P6"]
     (kid,) = run(ex, "show P6")
     assert [(p["role"], p["code"]) for p in kid.family["parents"]] == [("Father", "P1")]
-    # the father at a death is not the person's own death
-    d = next(q for q in pa.questions if q["fact_type"] == "Death" and q["conclusions"])
+    # the father at a death is not the person's own death: the question is
+    # only in the dossier of the deceased
+    assert not [q for q in pa.questions if q["fact_type"] == "Death" and q["conclusions"]]
+    d = next(q for q in kid.questions if q["fact_type"] == "Death" and q["conclusions"])
     assert d["conclusions"][0]["participants"] == [
         {"person": "P1", "role": "Father", "own": False},
         {"person": "P3", "role": "Spouse", "own": False},
