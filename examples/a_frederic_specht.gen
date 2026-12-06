@@ -25,12 +25,12 @@ source "Baptism record (example)" type "parish register" classification original
 identify @m_baptism as @fred retained probable
     "Same name, birth date and place as the birth record; no document links the two records; a homonym is not excluded."
 
-question Birth "Birth of Frédéric Specht" about @fred:
+from @fred_birth:
     conclude retained proved
         supported by @e_birth, @e_birth2
         because "The civil record states the birth explicitly; the baptism record confirms it."
 
-question Name "Name of Frédéric Specht" about @fred:
+from @fred_name:
     conclude retained proved
         supported by @e_name, @e_name2
         because "Both records give the same name."

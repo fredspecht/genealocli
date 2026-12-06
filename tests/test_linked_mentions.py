@@ -77,8 +77,11 @@ def test_web_offers_the_linked_persons():
     assert [m["mention"] for m in linked["mentions"]] == ["M2", "M3"]
     # what the card sends is ordinary DSL; computed once the whole text ran
     res = c.run("person from M2 proved\nperson from M3 proved", remember=False)["results"]
-    assert [r["code"] for r in res if r["result"] == "created"] == ["P2", "P3"]
-    assert "linked" not in res[0] and "linked" not in res[1]
+    persons = [r for r in res if r["result"] == "created" and r["kind"] == "person"]
+    assert [r["code"] for r in persons] == ["P2", "P3"]
+    assert all("linked" not in r for r in res)
+    # each one comes with its default questions (Name, Birth, Death)
+    assert [r["code"] for r in res if r["kind"] == "question"] == ["Q4", "Q5", "Q6", "Q7", "Q8", "Q9"]
     # a person created without a mention offers nothing
     res = c.run("person", remember=False)["results"]
     assert "linked" not in res[0]

@@ -860,7 +860,7 @@ def source_sheet(conn: sqlite3.Connection, source_id: str, code: str,
 
 
 # ---------------------------------------------------------------------------
-# Questions created with a person (`person ... with questions`, web card)
+# Questions created with a person (default questions)
 # ---------------------------------------------------------------------------
 
 def question_fact_types(conn: sqlite3.Connection) -> list:
@@ -897,16 +897,6 @@ def question_label(fact_type: str, who: str) -> str:
     """Generated label: « Naissance de Jean Muller », « Nom d'Anne Roth »."""
     elided = who[:1].lower() in "aeiouyhàâéèêëîïôöûü" and not who[:1].isdigit()
     return f"{fr(fact_type)} {'d' + chr(39) if elided else 'de '}{who}"
-
-
-def question_offer(conn: sqlite3.Connection, person_id: str, code: str) -> dict:
-    """What the web console offers under a new person: the fact types, those
-    checked by default, and the generated labels."""
-    who = mention_name_of(conn, person_id) or code
-    return {"person": code, "name": mention_name_of(conn, person_id),
-            "types": [{"type": t, "label": fr(t), "default": d,
-                       "question": question_label(t, who)}
-                      for t, d in question_fact_types(conn)]}
 
 
 def linked_mentions(conn: sqlite3.Connection, person_id: str) -> list:

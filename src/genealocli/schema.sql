@@ -34,7 +34,7 @@ PRAGMA user_version = 6;
 CREATE TABLE fact_type (
     id_fact_type     INTEGER PRIMARY KEY,
     label            TEXT NOT NULL UNIQUE,
-    -- 1: a question of this type is created by `person ... with questions default`
+    -- 1: a question of this type is created with every new person
     default_question INTEGER NOT NULL DEFAULT 0 CHECK (default_question IN (0, 1))
 );
 

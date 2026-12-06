@@ -506,9 +506,7 @@ function renderResults(res) {
       }
       // A person from a mention: the conclusions completed with it.
       if (r.completions) { flush(); nodes.push(...renderCompletions(r.completions)); }
-      // A new person: offer to create its questions, under its creation line.
-      if (r.offer) { flush(); nodes.push(renderOffer(r.offer)); }
-      // ...and to create the persons of its relatives still mentions.
+      // A new person: offer to create the persons of its relatives still mentions.
       if (r.linked) { flush(); nodes.push(renderLinked(r.linked)); }
       continue;
     }
@@ -624,87 +622,6 @@ function renderCreated(list) {
     if (r.name) div.append(el("span", { class: "note" }, ` (${r.name})`));
   });
   return div;
-}
-
-// ------------------------------------------------------------------ questions of a new person
-
-/** DSL text of a string or a name. */
-function dslString(text) {
-  return '"' + String(text).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
-}
-function dslName(text) {
-  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(text) ? text : dslString(text);
-}
-
-/** Card under `created person P3`: the fact types to tick, the default ones
- *  ticked. It sends ordinary `question TYPE "label" about P3` statements. */
-function renderOffer(offer) {
-  const who = offer.name ? `${offer.person} · ${offer.name}` : offer.person;
-  const labels = {};
-  const boxes = offer.types.map((t) => el("input", {
-    type: "checkbox", "data-type": t.type, checked: t.default ? "" : null,
-    onchange: refresh,
-  }));
-  const opts = el("div", { class: "offer-opts" }, offer.types.map((t, i) =>
-    el("label", { class: "offer-opt" }, boxes[i],
-      el("span", {}, t.label), el("span", { class: "offer-en" }, t.type))));
-  const edits = el("div", { class: "offer-labels", hidden: "" });
-  const go = el("button", { type: "button", class: "offer-go", onclick: create });
-  const later = el("button", { type: "button", class: "offer-later", onclick: () => close(
-    `Aucune question créée pour ${offer.person}.`) }, "Plus tard");
-  const editLink = el("a", { class: "help-link", onclick: toggleLabels }, "Modifier les libellés");
-  const card = el("div", { class: "offer", onkeydown: (e) => {
-    if (e.key === "Enter" && e.target.tagName === "INPUT" && !go.disabled) { e.preventDefault(); create(); }
-  } },
-    el("div", { class: "title" }, `Questions à rattacher à ${who}`),
-    el("div", { class: "dim" }, `Une question par type coché, liée à ${offer.person} par about.`),
-    opts,
-    el("div", { class: "offer-quick" },
-      el("a", { class: "help-link", onclick: () => tick(() => true) }, "Tout cocher"),
-      el("a", { class: "help-link", onclick: () => tick(() => false) }, "Aucune"),
-      el("a", { class: "help-link", onclick: () => tick((t) => t.default) }, "Présélection"),
-      editLink),
-    edits,
-    el("div", { class: "offer-acts" }, go, later));
-
-  const typeOf = (name) => offer.types.find((t) => t.type === name);
-  const chosen = () => boxes.filter((b) => b.checked).map((b) => b.dataset.type);
-  const labelOf = (name) => labels[name] ?? typeOf(name).question;
-
-  function tick(pred) {
-    boxes.forEach((b) => { b.checked = pred(typeOf(b.dataset.type)); });
-    refresh();
-  }
-  function toggleLabels() {
-    edits.hidden = !edits.hidden;
-    editLink.textContent = edits.hidden ? "Modifier les libellés" : "Masquer les libellés";
-    refresh();
-  }
-  function refresh() {
-    const n = chosen().length;
-    go.textContent = n ? `Créer ${n} question${n > 1 ? "s" : ""}` : "Aucune question cochée";
-    go.disabled = !n;
-    if (edits.hidden) return;
-    edits.replaceChildren(...chosen().map((name) => {
-      const field = el("input", { type: "text", value: labelOf(name),
-        oninput: (e) => { labels[name] = e.target.value; } });
-      return el("label", {}, el("span", {}, typeOf(name).label), field);
-    }));
-  }
-  function close(text) {
-    card.replaceWith(el("div", { class: "offer-done dim" }, text));
-  }
-  function create() {
-    const names = chosen();
-    if (!names.length) return;
-    const text = names.map((name) =>
-      `question ${dslName(name)} ${dslString(labelOf(name).trim() || typeOf(name).question)}`
-      + ` about ${offer.person}`).join("\n");
-    close(`${names.length} question${names.length > 1 ? "s" : ""} demandée${names.length > 1 ? "s" : ""} pour ${offer.person}.`);
-    run(text);
-  }
-  refresh();
-  return card;
 }
 
 // ------------------------------------------------------------------ relatives of a new person
@@ -1489,8 +1406,8 @@ function pin() {
     return el("div", { class: "note" },
       "rien à épingler : la dernière commande n'a pas de résultat.");
   }
-  // The cards offering to create questions or persons stay in the console only.
-  const res = { ...last.res, results: last.res.results.map((r) => ({ ...r, offer: undefined, linked: undefined })) };
+  // The card offering to create persons stays in the console only.
+  const res = { ...last.res, results: last.res.results.map((r) => ({ ...r, linked: undefined })) };
   const now = new Date();
   const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const card = el("section", { class: "pin-card" });

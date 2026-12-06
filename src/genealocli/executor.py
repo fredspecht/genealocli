@@ -205,7 +205,7 @@ class Executor:
             yield from self._from_block(node, parent=None)
             return
         result = self._statement(node, owner=None)
-        # `person ... with questions` creates the person and its questions.
+        # `person` creates the person and its default questions.
         yield from (result if isinstance(result, list) else [result])
 
     def _from_block(self, node: FromBlock, parent: Optional[tuple]) -> Iterator:
@@ -455,7 +455,7 @@ class Executor:
                             f"(retained); reject that identification first", n.line)
         types = self._question_types(n)
         code, gen = self._new_code("person", n.code, n.line)
-        created = [Created("person", code, n.line, gen, offer_questions=n.with_questions is None)]
+        created = [Created("person", code, n.line, gen, )]
         with self._tx(n.line):
             self.conn.execute("INSERT INTO person (code) VALUES (?)", (code,))
             pid = code
@@ -541,18 +541,11 @@ class Executor:
         return lines
 
     def _question_types(self, n: Person) -> list:
-        """[(id, label)] of the fact types of `with questions`, in the order of
-        the questions of a person."""
-        if n.with_questions == "default":
-            rows = self.conn.execute(
-                "SELECT id_fact_type, label FROM fact_type WHERE default_question = 1").fetchall()
-        elif n.with_questions == "list":
-            rows = [(self._label_id("fact_type", t, n.line), t) for t in n.questions]
-            # the label as stored, whatever the case typed
-            rows = [(i, self._one("SELECT label FROM fact_type WHERE id_fact_type = ?", (i,))[0])
-                    for i, _ in rows]
-        else:
-            return []
+        """[(id, label)] of the default fact types (`set default questions`):
+        every new person gets one question of each, in the order of the
+        questions of a person."""
+        rows = self.conn.execute(
+            "SELECT id_fact_type, label FROM fact_type WHERE default_question = 1").fetchall()
         order = [t for t, _ in queries.question_fact_types(self.conn)]
         return sorted(rows, key=lambda r: order.index(r[1]))
 
@@ -600,7 +593,7 @@ class Executor:
         persons = list(dict.fromkeys(persons))
         label = n.label
         if label is None:
-            # Label omitted: generated like `person ... with questions`
+            # Label omitted: generated like the default questions of a person
             # (« Naissance de Jean Muller »), the type alone without a person.
             stored = self._one("SELECT label FROM fact_type WHERE id_fact_type = ?", (fact,))[0]
             names = [queries.mention_name_of(self.conn, pid) or pid for pid in persons]

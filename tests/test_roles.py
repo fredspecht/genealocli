@@ -51,9 +51,9 @@ def test_role_not_allowed_for_the_fact_type_of_a_conclusion(ex):
     run(ex, "from C1:\n    evidence Birth M1 as Child\nperson from M1 proved\n"
             'question Marriage "m" about P1')
     with pytest.raises(DslError) as err:
-        run(ex, "conclude Q1 possible P1 as Child supported by E1")
+        run(ex, "conclude Q4 possible P1 as Child supported by E1")   # Q1-Q3: default questions
     assert "role Child is not allowed for Marriage" in str(err.value)
-    run(ex, "conclude Q1 possible P1 as Husband supported by E1")
+    run(ex, "conclude Q4 possible P1 as Husband supported by E1")
 
 
 def test_old_label_is_an_unknown_role(ex):
@@ -127,7 +127,7 @@ def test_family_from_parents_of_spouses_and_from_a_death():
     (kid,) = run(ex, "show P6")
     assert [(p["role"], p["code"]) for p in kid.family["parents"]] == [("Father", "P1")]
     # the father at a death is not the person's own death
-    d = next(q for q in pa.questions if q["fact_type"] == "Death")
+    d = next(q for q in pa.questions if q["fact_type"] == "Death" and q["conclusions"])
     assert d["conclusions"][0]["participants"] == [
         {"person": "P1", "role": "Father", "own": False},
         {"person": "P3", "role": "Spouse", "own": False},
@@ -151,8 +151,8 @@ def test_completion_offers_the_roles_of_the_fact_type(base):
     assert _texts("from C1:\n    evidence Baptism M1 as ", base) == [
         "Baptized", "Father", "Godfather", "Godmother", "Mother", "Officiant", "Witness"]
     assert _texts("from C1:\n    evidence Name M1 as ", base) == ["Holder"]
-    # conclusion: the fact type of the question (Q3 is a Baptism)
-    assert "Baptized" in _texts("from Q3:\n    conclude possible P1 as ", base)
-    assert "Child" not in _texts("from Q3:\n    conclude possible P1 as ", base)
-    assert _texts("conclude Q2 possible P1 as ", base) == ["Holder"]
+    # conclusion: the fact type of the question (Q4 is a Baptism, Q1 a Name)
+    assert "Baptized" in _texts("from Q4:\n    conclude possible P1 as ", base)
+    assert "Child" not in _texts("from Q4:\n    conclude possible P1 as ", base)
+    assert _texts("conclude Q1 possible P1 as ", base) == ["Holder"]
     assert "HusbandFather" in _texts('question Marriage "m":\n    conclude possible P1 as ', base)
