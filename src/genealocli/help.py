@@ -347,7 +347,8 @@ TOPICS = (
               '    [@nom =] conclude [STATUT] CONFIANCE [clauses…] supported by PREUVE…\n'
               '\n'
               'clauses facultatives, reprises de la preuve principale si absentes :\n'
-              '           PERSONNE as ROLE   on DATE   until DATE   at LIEU\n'
+              '           PERSONNE as ROLE   PERSONNE as LIEN of PERSONNE\n'
+              '           on DATE   until DATE   at LIEU\n'
               '           given/family/nickname/occupation "…"   attribute TYPE "…"\n'
               'autres :   note "…"   refuted by PREUVE {, PREUVE}   because "justification"',
        text="Une conclusion répond à une question : elle reprend un fait sous forme "
@@ -370,7 +371,15 @@ TOPICS = (
             "retenue est une erreur ; une autre mention non identifiée, ou un lieu "
             "écrit sans lieu normalisé de même nom, est laissé de côté et signalé ; "
             "la mention laissée est ajoutée plus tard, quand sa personne est créée "
-            "(person from M2) ou son identification retenue. Le "
+            "(person from M2) ou son identification retenue. "
+            "Les liens entre mentions de la preuve principale (@jean as Son of @judith) "
+            "deviennent des liens entre personnes de la conclusion (P1 fils de P2) "
+            "quand les deux mentions ont une identification retenue, quel que soit le "
+            "type de fait ; un lien déjà dit par les rôles n'est pas répété, un lien "
+            "dont une mention attend sa personne est complété avec elle. PERSONNE as "
+            "LIEN of PERSONNE écrit les liens : ils remplacent alors ceux de la preuve. "
+            "La section Famille de show P montre le code de la conclusion au lieu de "
+            "« preuve seule ». Le "
             "message de création dit ce qui a été repris. Ici at désigne un lieu "
             "normalisé (code L…), pas un texte.",
        examples=(
@@ -382,6 +391,7 @@ TOPICS = (
            '    conclude retained proved on 11/03/1755, at L1 supported by E7',
            'conclude Q1 proposed possible P1 as Child, on 30/05/1986\n'
            '    supported by E6 refuted by E1 because "Source dérivée ; contredit K1."',
+           'conclude Q8 retained proved P1 as Son of P2 supported by E4',
        ),
        see=("question", "retain", "link", "dates", "attributes", "values"),
        aliases=("conclusion", "conclusions", "conclure", "supported", "refuted",
@@ -640,8 +650,10 @@ TOPICS = (
             "identifiées (« contradictoire » si les documents divergent). Les liens "
             "parent, enfant, conjoint et frère ou sœur complètent la section Famille "
             "de la fiche d'une personne (« preuve seule » sans conclusion) ; les "
-            "autres sont affichés sur la ligne « autres liens ». Les liens ne sont "
-            "pas encore permis dans les conclusions.",
+            "autres sont affichés sur la ligne « autres liens ». Une conclusion "
+            "reprend les liens de sa preuve principale entre les personnes des "
+            "mentions, ou les écrit : conclude … P1 as Son of P2 supported by E4 "
+            "(help conclude).",
        examples=('from C3:\n    evidence Death primary direct @pierre as Deceased, '
                  '@marie as Declarant,\n        @marie as Daughter of @pierre, '
                  '@anne as Widow of @pierre, on 04/01/1802',

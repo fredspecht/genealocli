@@ -97,8 +97,9 @@ class RoleRef:
 
 @dataclass(frozen=True)
 class RelationRef:
-    """`CODE as RELATION of CODE`, in an evidence: a link between two
-    mentions, as written (`@marie as Daughter of @pierre`)."""
+    """`CODE as RELATION of CODE`: a link between two mentions, in an
+    evidence (`@marie as Daughter of @pierre`), or between two persons, in a
+    conclusion (`P1 as Son of P2`)."""
     code: str
     relation: str
     target: str
@@ -216,6 +217,7 @@ class Conclude:
     confidence: str
     status: Optional[str] = None
     participations: tuple = ()          # tuple of RoleRef (person code, role)
+    relations: tuple = ()               # tuple of RelationRef (person, link, person)
     start: Optional[DateSpec] = None
     end: Optional[DateSpec] = None
     place: Optional[str] = None         # place code
@@ -343,7 +345,7 @@ _BLOCK_OWNERS = (Source, Citation, Question)
 _EVIDENCE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', primary, secondary, direct, "
                       "indirect, on, until, at, given, family, nickname, "
                       "occupation, attribute, note")
-_CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', on, until, at, given, family, "
+_CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, family, "
                       "nickname, occupation, attribute, note, supported by, "
                       "refuted by, because")
 
@@ -1033,6 +1035,7 @@ class _Parser:
                                 "(proved, probable, possible, improbable)")
         got: dict = {"attributes": []}
         participations: list = []
+        relations: list = []
         handlers = self._common_handlers(cur, got, allow_written=False)
 
         def at(tok_):
@@ -1055,12 +1058,13 @@ class _Parser:
                                            "a string after 'because'"),
         })
         self._clauses(cur, handlers, _CONCLUDE_EXPECTED,
-                      fallback=self._role_clause(cur, participations))
+                      fallback=self._role_clause(cur, participations, relations))
         if "supported_by" not in got:
             self.err("conclude needs a 'supported by' clause", kw)
         got["attributes"] = tuple(got["attributes"])
         return Conclude(kw.line, code, question, confidence, status,
-                        participations=tuple(participations), **got)
+                        participations=tuple(participations), relations=tuple(relations),
+                        **got)
 
     # ---- revision -------------------------------------------------------------------
 

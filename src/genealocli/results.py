@@ -23,13 +23,15 @@ class Created:
     # not take (French lines, rule 5 bis).
     inherited: Optional[str] = None
     skipped: Optional[list] = None
+    # A conclusion: its links between persons, written or taken (rule 5 quater).
+    links: Optional[list] = None
     # A person created from a mention: the conclusions completed with it
     # (rule 5 ter), [{kind: ok|skip|dim, text}].
     completions: Optional[list] = None
 
     def to_data(self) -> dict:
         data = {"result": "created", **asdict(self)}
-        for key in ("inherited", "skipped", "completions"):
+        for key in ("inherited", "skipped", "links", "completions"):
             if data[key] is None:
                 del data[key]
         if data["label"] is None:

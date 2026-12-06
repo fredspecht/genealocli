@@ -4,7 +4,7 @@ Dérivé du MCD en deux parties (preuves / conclusions). Script correspondant : 
 
 Notation : les attributs avant la barre `|` forment la clé primaire ; `#` désigne une clé étrangère.
 
-Schéma version 6 (`PRAGMA user_version = 6`) : `conclusion.participants_written` vaut 1 quand `conclude` a écrit ses participants, 0 quand ils ont été repris de la preuve principale (et sont complétés quand une mention reçoit sa personne) ; une base plus ancienne reçoit la colonne à l'ouverture (1 quand un participant n'est la personne d'aucune mention de la preuve principale). Version 5 : liens entre mentions et sexe. Version 4 : les rôles ont un sens de parenté (`role.kinship`) et chaque type de fait ses rôles permis (`fact_type_role`), deux référentiels écrits par l'application à chaque ouverture depuis `roles.py`. Depuis la version 3 : le `code` (`S1`, `P12`…) est la clé primaire des huit tables que le DSL nomme. Les clés étrangères vers ces tables gardent leur nom (`id_source`, `id_citation`…) mais contiennent le code de l'objet (texte).
+Schéma version 7 (`PRAGMA user_version = 7`) : table `conclusion_relation`, liens entre personnes d'une conclusion (`P1 as Son of P2`), écrits dans `conclude` ou repris des liens entre mentions de la preuve principale, et colonne `conclusion.relations_written` (1 quand `conclude` a écrit ses liens) ; à l'ouverture, une base plus ancienne reçoit la table et chaque conclusion non écartée reprend les liens de sa preuve principale. Version 6 : `conclusion.participants_written` vaut 1 quand `conclude` a écrit ses participants, 0 quand ils ont été repris de la preuve principale (et sont complétés quand une mention reçoit sa personne) ; une base plus ancienne reçoit la colonne à l'ouverture (1 quand un participant n'est la personne d'aucune mention de la preuve principale). Version 5 : liens entre mentions et sexe. Version 4 : les rôles ont un sens de parenté (`role.kinship`) et chaque type de fait ses rôles permis (`fact_type_role`), deux référentiels écrits par l'application à chaque ouverture depuis `roles.py`. Depuis la version 3 : le `code` (`S1`, `P12`…) est la clé primaire des huit tables que le DSL nomme. Les clés étrangères vers ces tables gardent leur nom (`id_source`, `id_citation`…) mais contiennent le code de l'objet (texte).
 
 ## Référentiels
 
@@ -45,10 +45,11 @@ person(code |)
 question(code | #id_fact_type, label)
 question_person(#id_question, #id_person |)
 conclusion(code | #id_question, status, #confidence, justification,
-                 description, #id_place, participants_written,
+                 description, #id_place, participants_written, relations_written,
                  #(code, id_main_evidence, main_stance))
 conclusion_attribute(#id_conclusion, rank | #id_attribute_type, value)
 participation(#id_conclusion, #id_person, #id_role |)
+conclusion_relation(#id_conclusion, #id_person, #id_relation_type, #id_person_to |)
 conclusion_evidence(#id_conclusion, #id_evidence | stance)
 conclusion_link(#id_conclusion_from, #id_conclusion_to, link_type | reason)
 identification(#id_mention, #id_person | status, #confidence, justification)

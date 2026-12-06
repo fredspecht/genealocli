@@ -8,7 +8,7 @@ import sqlite3
 from importlib import resources
 from typing import Optional
 
-from . import relations, roles
+from . import conclusion_links, relations, roles
 
 # Tables that carry a `code`, with the kind name shown to the user and the
 # prefix used to generate codes (grammar rule 1).
@@ -24,8 +24,9 @@ CODED_TABLES = {
 }
 
 
-SCHEMA_VERSION = 6   # 3: the code is the primary key; 4: roles by fact type;
-                     # 5: links between mentions, sex; 6: conclusion.participants_written
+SCHEMA_VERSION = 7   # 3: the code is the primary key; 4: roles by fact type;
+                     # 5: links between mentions, sex; 6: conclusion.participants_written;
+                     # 7: links between persons in the conclusions
                      # (PRAGMA user_version)
 
 # Foreign key columns that hold the code of an object, and its table. Used to
@@ -75,10 +76,14 @@ def connect(path: str = ":memory:", *, check_same_thread: bool = True) -> sqlite
     if not exists:
         conn.executescript(schema_sql())
         conn.execute("PRAGMA foreign_keys = ON")
+        version = SCHEMA_VERSION
     else:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
         _upgrade(conn, path)
     roles.sync(conn)
     relations.sync(conn)
+    if version < 7:
+        conclusion_links.backfill(conn)
     return conn
 
 
@@ -125,6 +130,15 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
         conn.execute("ALTER TABLE conclusion ADD COLUMN participants_written INTEGER NOT NULL"
                      " DEFAULT 0 CHECK (participants_written IN (0, 1))")
         _fill_participants_written(conn)
+    # schema 7: links between persons in the conclusions (filled by
+    # conclusion_links.backfill once the reference lists are written)
+    if "relations_written" not in [r[1] for r in conn.execute("PRAGMA table_info(conclusion)")]:
+        conn.execute("ALTER TABLE conclusion ADD COLUMN relations_written INTEGER NOT NULL"
+                     " DEFAULT 0 CHECK (relations_written IN (0, 1))")
+    for stmt in _schema_statements():
+        if stmt.startswith("CREATE TABLE conclusion_relation") or "ON conclusion_relation" in stmt:
+            conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1)
+                         .replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
     if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 

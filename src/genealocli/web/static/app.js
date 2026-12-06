@@ -510,6 +510,8 @@ function renderResults(res) {
         if (r.inherited) nodes.push(el("div", { class: "line-inherit" }, linkify(r.inherited)));
         for (const s of r.skipped || []) nodes.push(el("div", { class: "line-inherit line-skipped" }, "⚠ ", linkify(s)));
       }
+      // A conclusion: its links between persons, written or taken.
+      if (r.links) { flush(); for (const l of r.links) nodes.push(el("div", { class: "line-inherit" }, linkify(l))); }
       // A person from a mention: the conclusions completed with it.
       if (r.completions) { flush(); nodes.push(...renderCompletions(r.completions)); }
       // A new person: offer to create the persons of its relatives still mentions.
@@ -899,6 +901,13 @@ function renderPerson(d) {
   return card;
 }
 
+/** A link between persons of a conclusion (`P1 as Son of P2`): « P1 Jean
+ *  Muller fils de P2 Judith Roth » (`short`: without the second name). */
+const relationLine = (x, short) => [codeLink(x.person), " ", x.name || "", " ",
+  el("i", { class: "rel-label" }, x.label), " ", codeLink(x.to), short ? "" : ` ${x.to_name || ""}`];
+const relationLines = (k, cls) => (k.relations || []).map((x) =>
+  el("div", { class: cls }, "lien : ", relationLine(x)));
+
 /** Questions of a person, one row per question: the retained conclusion,
  *  condensed (facts, confidence, evidence codes, reason), and only a count of
  *  the other conclusions, with a link to the path of the question (show Q). */
@@ -922,6 +931,7 @@ function personQuestions(questions) {
         pro.length ? ["soutenue par ", ...codeList(pro)] : null,
         pro.length && con.length ? " · " : null,
         con.length ? ["réfutée par ", ...codeList(con)] : null) : null,
+      relationLines(k, "pq-ev pq-rel"),
       k.because ? el("div", { class: "because pq-because" }, k.because) : null);
   };
   const othersCell = (q) => {
@@ -1286,7 +1296,8 @@ function renderQuestion(q) {
       q.persons.length ? cardField(q.persons.length > 1 ? "personnes" : "personne",
         q.persons.flatMap((p, i) => [i ? ", " : "", codeLink(p.code), " ", p.name || "(aucun nom conclu)"])) : null,
       cardField("réponse retenue", retained
-        ? el("span", { class: "row" }, codeLink(retained.code), conclusionFacts(retained), el("span", { class: "dim" }, `· ${fr(retained.confidence)}`))
+        ? [el("span", { class: "row" }, codeLink(retained.code), conclusionFacts(retained), el("span", { class: "dim" }, `· ${fr(retained.confidence)}`)),
+           ...relationLines(retained, "dim q-rel")]
         : "—"),
       cardField("état", count)));
 
@@ -1306,6 +1317,7 @@ function renderQuestion(q) {
 
   const kNode = (k) => node(k.code, `fl-k ${k.status}`,
     el("div", { class: "fl-l1" }, codeLink(k.code), conclusionFacts(k)),
+    (k.relations || []).map((x) => el("div", { class: "fl-l2" }, relationLine(x, true))),
     el("div", { class: "fl-l1" }, badges(k.status, k.confidence)),
     k.because ? el("div", { class: "fl-why" }, k.because) : null);
   const linkedNode = (k) => node(k.code, "fl-k fl-ext",
