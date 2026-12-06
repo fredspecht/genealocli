@@ -96,3 +96,39 @@ def test_nothing_to_complete_says_nothing():
     (p2,) = list(ex.run("person from M2 proved"))
     assert p2.completions is None
     assert "completions" not in p2.to_data()
+
+
+LINKS = """\
+set default questions Baptism
+source "Register":
+    citation locator "baptism Jean":
+        mentions @jean, @nico, @anne
+        evidence Baptism primary direct @jean as Baptized, {links}
+"""
+
+
+def run_links(links):
+    conn = connect(":memory:")
+    ex = Executor(conn)
+    list(ex.run(LINKS.format(links=links)))
+    list(ex.run("person from M1 proved"))
+    return conn, ex
+
+
+def test_link_to_the_baptized_counts_as_the_role():
+    conn, ex = run_links("@nico as Father of @jean, @anne as Mother of @jean")
+    list(ex.run("person from M3 proved"))                     # P2, the mother
+    (k,) = list(ex.run("conclude Q1 retained proved supported by E1"))
+    assert participants(conn, "K1") == [("P1", "Baptized"), ("P2", "Mother")]
+    assert any("M2 (père) non repris" in s for s in k.skipped)
+    (p3,) = [r for r in ex.run("person from M2 proved") if r.kind == "person"]
+    assert participants(conn, "K1")[-1] == ("P3", "Father")
+    assert p3.completions[0]["kind"] == "ok"
+
+
+def test_inverse_link_takes_the_sex_of_the_parent():
+    # `Son of` gives the sex of the son, not of the parent: no role
+    conn, ex = run_links("@jean as Son of @nico")
+    list(ex.run("person from M2 proved"))
+    list(ex.run("conclude Q1 retained proved supported by E1"))
+    assert participants(conn, "K1") == [("P1", "Baptized")]
