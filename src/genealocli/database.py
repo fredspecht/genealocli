@@ -24,8 +24,9 @@ CODED_TABLES = {
 }
 
 
-SCHEMA_VERSION = 5   # 3: the code is the primary key; 4: roles by fact type;
-                     # 5: links between mentions, sex (PRAGMA user_version)
+SCHEMA_VERSION = 6   # 3: the code is the primary key; 4: roles by fact type;
+                     # 5: links between mentions, sex; 6: conclusion.participants_written
+                     # (PRAGMA user_version)
 
 # Foreign key columns that hold the code of an object, and its table. Used to
 # migrate a version 2 base, where they held integer ids.
@@ -119,6 +120,11 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
                          .replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
     if version < 5:
         _fill_mention_sex(conn)
+    # schema 6: were the participants of a conclusion written or taken from its evidence?
+    if "participants_written" not in [r[1] for r in conn.execute("PRAGMA table_info(conclusion)")]:
+        conn.execute("ALTER TABLE conclusion ADD COLUMN participants_written INTEGER NOT NULL"
+                     " DEFAULT 0 CHECK (participants_written IN (0, 1))")
+        _fill_participants_written(conn)
     if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
@@ -170,6 +176,18 @@ def _schema_statements() -> list:
     return out
 
 
+def _fill_participants_written(conn: sqlite3.Connection) -> None:
+    """Schema 6, for the conclusions made before it: the participants were
+    written when one of them is no person of a mention of the main evidence
+    (retained identification); otherwise they are taken as taken from it."""
+    conn.execute(
+        "UPDATE conclusion SET participants_written = 1 WHERE EXISTS ("
+        " SELECT 1 FROM participation p WHERE p.id_conclusion = conclusion.code"
+        " AND NOT EXISTS (SELECT 1 FROM involvement v JOIN identification i"
+        " ON i.id_mention = v.id_mention AND i.status = 'retained'"
+        " WHERE v.id_evidence = conclusion.id_main_evidence AND i.id_person = p.id_person))")
+
+
 def _migrate_to_code_keys(conn: sqlite3.Connection, path: str) -> None:
     """Schema version 2 -> 3: the `code` replaces the integer `id_xxx` as the
     primary key of the coded tables, and every foreign key to them holds the
@@ -192,7 +210,11 @@ def _migrate_to_code_keys(conn: sqlite3.Connection, path: str) -> None:
         for stmt in _schema_statements():
             conn.execute(stmt)
         for t in tables:
-            new_cols = [r[1] for r in conn.execute(f"PRAGMA table_info({t})")]
+            info = conn.execute(f"PRAGMA table_info({t})").fetchall()
+            # a column added after version 2 with a default keeps its default
+            old_names = {r[1] for r in conn.execute(f"PRAGMA table_info(_v2_{t})")}
+            new_cols = [r[1] for r in info
+                        if r[1] in old_names or r[1] in _CODE_COLUMNS or r[4] is None]
             if not new_cols:
                 continue      # table unknown to the current schema: dropped
             old_cols = {r[1] for r in conn.execute(f"PRAGMA table_info(_v2_{t})")}
@@ -210,6 +232,7 @@ def _migrate_to_code_keys(conn: sqlite3.Connection, path: str) -> None:
                          f" SELECT {', '.join(exprs)} FROM _v2_{t} o ORDER BY o.rowid")
         for t in tables:
             conn.execute(f"DROP TABLE _v2_{t}")
+        _fill_participants_written(conn)
         problems = conn.execute("PRAGMA foreign_key_check").fetchall()
         if problems:
             raise sqlite3.IntegrityError(

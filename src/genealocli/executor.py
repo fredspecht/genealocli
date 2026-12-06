@@ -464,6 +464,8 @@ class Executor:
                     "INSERT INTO identification (id_mention, id_person, status, confidence,"
                     " justification) VALUES (?,?,'retained',?,?)",
                     (mention_id, pid, n.confidence, n.justification))
+                # The conclusions already made from that mention's evidence.
+                created[0].completions = self._complete_conclusions(mention_id, pid) or None
             # One question per fact type, about the new person, in the same
             # statement: the person never exists without them.
             who = queries.mention_name_of(self.conn, pid) or code
@@ -479,6 +481,64 @@ class Executor:
                     if prefix else None
                 created.append(Created("question", qcode, n.line, True, qname, label=label))
         return created if len(created) > 1 else created[0]
+
+    def _complete_conclusions(self, mention: str, person: str) -> list:
+        """A mention got its person (retained identification): the conclusions
+        whose main evidence holds that mention, and whose participants were
+        taken from it, receive the person with the role of the mention (rule
+        5 ter). Returns the French lines of the message, {kind, text}:
+        ok (completed), skip (not completed, why), dim (rejected, untouched)."""
+        rows = self.conn.execute(
+            "SELECT k.code, k.status, k.participants_written, q.label, q.id_fact_type,"
+            " e.code, e.id_fact_type, r.id_role, r.label, r.kinship"
+            " FROM involvement v JOIN evidence e ON e.code = v.id_evidence"
+            " JOIN role r ON r.id_role = v.id_role"
+            " JOIN conclusion k ON k.id_main_evidence = e.code"
+            " JOIN question q ON q.code = k.id_question"
+            " WHERE v.id_mention = ? ORDER BY k.code COLLATE code_order, v.rowid",
+            (mention,)).fetchall()
+        lines, seen = [], set()
+        who = queries._person_name(self.conn, person) or queries.mention_name_of(self.conn, person)
+        for (kid, status, written, qlabel, fact, evidence, ev_fact,
+             role_id, role_label, kinship) in rows:
+            if kid in seen:
+                continue
+            title = f"{kid} · {qlabel}" if qlabel else kid
+            if status == "rejected":
+                seen.add(kid)
+                lines.append({"kind": "dim", "text": f"{kid} (écartée) laissée telle quelle"})
+                continue
+            if written:
+                seen.add(kid)
+                lines.append({"kind": "skip", "text": f"{title} non complétée : "
+                                                     "participants écrits dans conclude"})
+                continue
+            allowed = {r[0]: (r[1], r[2]) for r in self.conn.execute(
+                "SELECT r.id_role, r.label, r.kinship FROM fact_type_role f"
+                " JOIN role r USING (id_role) WHERE f.id_fact_type = ? ORDER BY r.id_role",
+                (fact,))}
+            target = self._target_role(role_id, role_label, kinship, ev_fact == fact, allowed)
+            if target is None:
+                continue        # no equivalent role: reported when concluding
+            seen.add(kid)
+            if self._one("SELECT 1 FROM participation WHERE id_conclusion = ? AND id_person = ?",
+                         (kid, person)):
+                continue
+            target_label, target_kinship = self._one(
+                "SELECT label, kinship FROM role WHERE id_role = ?", (target,))
+            role_fr = fr(target_label).lower()
+            if target_kinship:
+                # A role with a kinship (father, mother, spouse...) is held once.
+                holder = self._one("SELECT id_person FROM participation"
+                                   " WHERE id_conclusion = ? AND id_role = ?", (kid, target))
+                if holder:
+                    lines.append({"kind": "skip", "text": f"{title} non complétée : le rôle "
+                                                         f"{role_fr} est déjà tenu par {holder[0]}"})
+                    continue
+            self.conn.execute("INSERT INTO participation VALUES (?,?,?)", (kid, person, target))
+            name = f"{who} ({person}, {role_fr})" if who else f"{person} ({role_fr})"
+            lines.append({"kind": "ok", "text": f"complété {title} : {name}, d'après {evidence}"})
+        return lines
 
     def _question_types(self, n: Person) -> list:
         """[(id, label)] of the fact types of `with questions`, in the order of
@@ -529,9 +589,10 @@ class Executor:
                     "INSERT INTO identification (id_mention, id_person, status, confidence,"
                     " justification) VALUES (?,?,?,?,?)",
                     (mid, pid, status, n.confidence, n.justification))
+            completions = self._complete_conclusions(mid, pid) if status == "retained" else []
         verb = "updated" if exists else "added"
         return Changed(f"identification {n.mention} as {n.person} {verb} "
-                       f"[{status}, {n.confidence}]", n.line)
+                       f"[{status}, {n.confidence}]", n.line, completions=completions or None)
 
     def _question(self, n: Question, owner):
         fact = self._label_id("fact_type", n.fact_type, n.line)
@@ -592,9 +653,10 @@ class Executor:
             kid = code
             self.conn.execute(
                 "INSERT INTO conclusion (code, id_question, status, confidence, justification,"
-                " description, id_place, id_main_evidence) VALUES (?,?,?,?,?,?,?,?)",
+                " description, id_place, id_main_evidence, participants_written)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
                 (code, qid, status, n.confidence, n.because, n.note, place,
-                 supports[0]))
+                 supports[0], 1 if n.participations else 0))
             for eid in dict.fromkeys(supports):
                 self.conn.execute("INSERT INTO conclusion_evidence VALUES (?,?,'supports')",
                                   (kid, eid))
@@ -668,6 +730,17 @@ class Executor:
                                               for a in attrs))
         return out
 
+    @staticmethod
+    def _target_role(role_id: int, label: str, kinship, same: bool, allowed: dict):
+        """The role, in a conclusion, of a mention having `role_id` in its main
+        evidence (rule 5 bis): the same role for the same fact type, else the
+        role of the same kinship allowed for the question (None: no equivalent)."""
+        if same:
+            return role_id
+        if role_id in allowed and (kinship or label in OWN_ROLES):
+            return role_id
+        return next((i for i, (_, k) in allowed.items() if kinship and k == kinship), None)
+
     def _inherit_participants(self, evidence: str, fact: int, same: bool, line: int,
                               out: dict) -> list:
         rows = self.conn.execute(
@@ -679,13 +752,7 @@ class Executor:
             " WHERE f.id_fact_type = ? ORDER BY r.id_role", (fact,))}
         participants, shown = [], []
         for mention, role_id, label, kinship in rows:
-            if same:
-                target = role_id
-            elif role_id in allowed and (kinship or label in OWN_ROLES):
-                target = role_id
-            else:
-                target = next((i for i, (_, k) in allowed.items() if kinship and k == kinship),
-                              None)
+            target = self._target_role(role_id, label, kinship, same, allowed)
             if target is None:
                 fact_label = self._one("SELECT label FROM fact_type WHERE id_fact_type = ?",
                                        (fact,))[0]
@@ -752,7 +819,9 @@ class Executor:
                 self.conn.execute(
                     "UPDATE identification SET status = ? WHERE id_mention = ? AND id_person = ?",
                     (status, mid, pid))
-            return Changed(f"identification {n.target} as {n.person} is now {status}", n.line)
+                completions = self._complete_conclusions(mid, pid) if status == "retained" else []
+            return Changed(f"identification {n.target} as {n.person} is now {status}", n.line,
+                           completions=completions or None)
         self._error(f"{n.target} is a {CODED_TABLES[table[0]][1]}; '{n.verb}' takes a "
                     "conclusion, or a mention with 'as PERSON'", n.line)
 

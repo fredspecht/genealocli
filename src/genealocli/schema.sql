@@ -25,7 +25,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -235,6 +235,9 @@ CREATE TABLE conclusion (
     id_place         TEXT    REFERENCES place (code),
     id_main_evidence TEXT    NOT NULL,
     main_stance      TEXT NOT NULL DEFAULT 'supports' CHECK (main_stance = 'supports'),
+    -- 1 when `conclude` wrote its participants, 0 when they were taken from
+    -- the main evidence (and are completed when a mention gets its person)
+    participants_written INTEGER NOT NULL DEFAULT 0 CHECK (participants_written IN (0, 1)),
     FOREIGN KEY (code, id_main_evidence, main_stance)
         REFERENCES conclusion_evidence (id_conclusion, id_evidence, stance)
         DEFERRABLE INITIALLY DEFERRED

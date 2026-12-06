@@ -270,7 +270,11 @@ TOPICS = (
             "les mentions : ils deviennent des liens entre personnes dès que chaque "
             "mention liée est identifiée. En attendant, la Famille de show P les montre "
             "avec leur code M, et la console web propose de créer leurs personnes "
-            "(person from M… proved).",
+            "(person from M… proved). Les conclusions déjà faites dont la preuve "
+            "principale cite la mention sont complétées : la personne y prend le rôle de "
+            "la mention (père, mère…), sauf si la conclusion est écartée, si ses "
+            "participants ont été écrits dans conclude, ou si le rôle est déjà tenu ; "
+            "le message de création le dit.",
        examples=(
            '@fred = person from M1 proved "Personne créée à partir de l\'acte de naissance."',
            '@jean = person from @m_jean proved with questions Name, Birth, Marriage, Death',
@@ -306,7 +310,9 @@ TOPICS = (
        text="identify rattache une mention à une personne. Le statut vaut proposed "
             "s'il est omis ; une mention n'a qu'une identification retenue à la fois. "
             "Plusieurs identifications concurrentes d'une même mention sont "
-            "possibles : on en retient une avec retain M2 as P1.",
+            "possibles : on en retient une avec retain M2 as P1. Une identification "
+            "retenue complète les conclusions déjà faites à partir de la preuve de la "
+            "mention, comme person from M1.",
        examples=(
            'identify M2 as P1 retained probable\n'
            '    "Même nom, même date et même lieu de naissance que M1."',
@@ -365,7 +371,9 @@ TOPICS = (
             "date et lieu s'écrivent. Les valeurs sont copiées. Une mention principale "
             "(enfant, baptisé, défunt, époux, épouse, titulaire) sans identification "
             "retenue est une erreur ; une autre mention non identifiée, ou un lieu "
-            "écrit sans lieu normalisé de même nom, est laissé de côté et signalé. Le "
+            "écrit sans lieu normalisé de même nom, est laissé de côté et signalé ; "
+            "la mention laissée est ajoutée plus tard, quand sa personne est créée "
+            "(person from M2) ou son identification retenue. Le "
             "message de création dit ce qui a été repris. Ici at désigne un lieu "
             "normalisé (code L…), pas un texte.",
        examples=(
