@@ -26,10 +26,13 @@ class Created:
     # not take (French lines, rule 5 bis).
     inherited: Optional[str] = None
     skipped: Optional[list] = None
+    # A person created from a mention: the conclusions completed with it
+    # (rule 5 ter), [{kind: ok|skip|dim, text}].
+    completions: Optional[list] = None
 
     def to_data(self) -> dict:
         data = {"result": "created", **asdict(self)}
-        for key in ("inherited", "skipped"):
+        for key in ("inherited", "skipped", "completions"):
             if data[key] is None:
                 del data[key]
         if data["label"] is None:
@@ -44,9 +47,14 @@ class Changed:
     """A status change, an identification or a link."""
     message: str
     line: int
+    # A retained identification: the conclusions completed (rule 5 ter).
+    completions: Optional[list] = None
 
     def to_data(self) -> dict:
-        return {"result": "changed", **asdict(self)}
+        data = {"result": "changed", **asdict(self)}
+        if data["completions"] is None:
+            del data["completions"]
+        return data
 
 
 @dataclass

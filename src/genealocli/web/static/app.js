@@ -504,6 +504,8 @@ function renderResults(res) {
         if (r.inherited) nodes.push(el("div", { class: "line-inherit" }, linkify(r.inherited)));
         for (const s of r.skipped || []) nodes.push(el("div", { class: "line-inherit line-skipped" }, "⚠ ", linkify(s)));
       }
+      // A person from a mention: the conclusions completed with it.
+      if (r.completions) { flush(); nodes.push(...renderCompletions(r.completions)); }
       // A new person: offer to create its questions, under its creation line.
       if (r.offer) { flush(); nodes.push(renderOffer(r.offer)); }
       // ...and to create the persons of its relatives still mentions.
@@ -512,10 +514,19 @@ function renderResults(res) {
     }
     flush();
     nodes.push(renderOne(r));
+    if (r.completions) nodes.push(...renderCompletions(r.completions));
   }
   flush();
   if (res.error) nodes.push(renderError(res.error));
   return nodes;
+}
+
+/** Lines under a person created from a mention (or a retained
+ *  identification): the conclusions completed with it, those left and why. */
+function renderCompletions(lines) {
+  return lines.map((l) => l.kind === "skip"
+    ? el("div", { class: "line-inherit line-skipped" }, "⚠ ", linkify(l.text))
+    : el("div", { class: "line-inherit" + (l.kind === "dim" ? " dim" : "") }, linkify(l.text)));
 }
 
 function renderOne(r) {
