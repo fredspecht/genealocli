@@ -533,3 +533,7 @@ table.fam-others tr.off { opacity: .55; }
 .pm-roles { font-size: var(--fs-base); padding-left: 2ch; margin-top: .1rem; }
 .pm-role { color: var(--fg); }
 .pm-sep { color: var(--dim-soft); }
+
+/* Links between persons of a conclusion (`P1 as Son of P2`) */
+.rel-label { font-style: italic; }
+.q-rel { margin-top: .2rem; }

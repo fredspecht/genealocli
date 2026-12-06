@@ -82,7 +82,7 @@ def test_version_3_base_is_upgraded(tmp_path):
     raw.commit()
     raw.close()
     conn = connect(str(path))
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 7
     assert [tuple(r) for r in conn.execute("SELECT ro.label, ro.kinship FROM involvement JOIN role ro USING (id_role)"
                         )] == [("Baptized", "principal")]
     assert conn.execute("SELECT COUNT(*) FROM fact_type_role").fetchone()[0] == \

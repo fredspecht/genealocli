@@ -84,9 +84,10 @@ def test_link_needs_a_mention_after_of():
         parse("from C1:\n    evidence Name M2 as Son of")
 
 
-def test_no_link_in_a_conclusion():
-    with pytest.raises(DslSyntaxError, match="unexpected 'of'"):
-        parse("conclude Q1 proved P1 as Father of P2")
+def test_link_in_a_conclusion():
+    (k,) = parse("conclude Q1 proved P1 as Father of P2 supported by E1").statements
+    assert [(r.code, r.relation, r.target) for r in k.relations] == [("P1", "Father", "P2")]
+    assert k.participations == ()
 
 
 # ------------------------------------------------------------------ storage
@@ -145,7 +146,7 @@ def test_version_4_base_is_upgraded(tmp_path):
     raw.commit()
     raw.close()
     conn = connect(str(path))
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 7
     sexes = dict(conn.execute("SELECT code, sex FROM mention"))
     assert sexes["M2"] == "M" and sexes["M3"] == "F" and sexes["M7"] == "M"
     assert conn.execute("SELECT COUNT(*) FROM relation_type").fetchone()[0] == len(RELATIONS)

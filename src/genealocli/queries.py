@@ -192,6 +192,13 @@ def _conclusions_for(conn, question_id: str) -> list:
             " JOIN role ro USING (id_role) WHERE pa.id_conclusion = ?"
             " ORDER BY pa.id_person COLLATE code_order",
             (kid,))]
+        who = lambda p: _person_name(conn, p) or mention_name_of(conn, p)  # noqa: E731
+        relations = [{"person": x[0], "name": who(x[0]),
+                      "label": RELATIONS[x[1]][2] if x[1] in RELATIONS else x[1],
+                      "to": x[2], "to_name": who(x[2])} for x in conn.execute(
+            "SELECT x.id_person, t.label, x.id_person_to FROM conclusion_relation x"
+            " JOIN relation_type t USING (id_relation_type) WHERE x.id_conclusion = ?"
+            " ORDER BY x.rowid", (kid,))]
         out.append({
             "code": r["code"], "status": r["status"], "confidence": r["confidence"],
             "start": dates.get("start", {}).get("text"),
@@ -199,6 +206,7 @@ def _conclusions_for(conn, question_id: str) -> list:
             "place": ({"code": r["place_code"], "label": r["place_label"]}
                       if r["place_code"] else None),
             "participants": participants,
+            "relations": relations,
             "attributes": _attributes(conn, "conclusion", kid),
             "note": r["description"],
             "because": r["justification"],
@@ -349,11 +357,28 @@ def person_sex(conn, person_id: str) -> dict:
 
 
 def _person_relations(conn, person_id: str) -> list:
-    """The links between mentions (evidences) that concern a person, seen
-    from the person: (evidence, kind of the person towards the other, French
-    label, other person). A link is read through the identifications that
-    are not rejected; a mention with none stands for itself."""
+    """The links that concern a person, seen from the person: (fact, kind of
+    the person towards the other, French label, other person). The fact is a
+    conclusion that is not rejected (links between persons, rule 5 quater),
+    or an evidence (links between mentions, read through the
+    identifications that are not rejected; a mention with none stands for
+    itself)."""
     out = []
+    for r in conn.execute(
+            "SELECT k.code, k.status, k.confidence, t.label, t.kind, x.id_person AS a,"
+            " x.id_person_to AS b FROM conclusion_relation x"
+            " JOIN conclusion k ON k.code = x.id_conclusion"
+            " JOIN relation_type t USING (id_relation_type)"
+            " WHERE k.status <> 'rejected' AND ? IN (x.id_person, x.id_person_to)"
+            " ORDER BY k.code COLLATE code_order", (person_id,)):
+        fact = {"from": "conclusion", "code": r["code"], "status": r["status"],
+                "confidence": r["confidence"]}
+        if r["a"] == person_id:
+            label = RELATIONS[r["label"]][2] if r["label"] in RELATIONS else r["label"]
+            out.append((fact, r["kind"], label, r["b"]))
+        else:
+            kind = INVERSE.get(r["kind"], r["kind"])
+            out.append((fact, kind, kind_label(kind, person_sex(conn, person_id)["value"]), r["a"]))
     for r in conn.execute(
             "SELECT * FROM (SELECT x.id_evidence, t.label, t.kind,"
             " COALESCE(i1.id_person, x.id_mention) AS a, COALESCE(i2.id_person, x.id_mention_to) AS b"
@@ -362,12 +387,13 @@ def _person_relations(conn, person_id: str) -> list:
             " LEFT JOIN identification i2 ON i2.id_mention = x.id_mention_to AND i2.status <> 'rejected')"
             " WHERE (a = ? OR b = ?) AND a <> b"
             " ORDER BY id_evidence COLLATE code_order", (person_id, person_id)):
+        fact = {"from": "evidence", "code": r["id_evidence"]}
         if r["a"] == person_id:
             label = RELATIONS[r["label"]][2] if r["label"] in RELATIONS else r["label"]
-            out.append((r["id_evidence"], r["kind"], label, r["b"]))
+            out.append((fact, r["kind"], label, r["b"]))
         else:
             kind = INVERSE.get(r["kind"], r["kind"])
-            out.append((r["id_evidence"], kind,
+            out.append((fact, kind,
                         kind_label(kind, person_sex(conn, person_id)["value"]), r["a"]))
     return out
 
@@ -437,10 +463,10 @@ def person_family(conn: sqlite3.Connection, person_id: str, siblings: bool = Tru
                                          "date": (_dates(conn, column, k["code"], "fr")
                                                   .get("start", {}).get("text"))}
 
-    # Links written between mentions (`M1 as Daughter of M2`).
+    # Links between persons of the conclusions (`P1 as Son of P2`), and
+    # links written between mentions (`M1 as Daughter of M2`).
     brothers, others = {}, {}
-    for evidence, kind, label, other in _person_relations(conn, person_id):
-        k = {"from": "evidence", "code": evidence}
+    for k, kind, label, other in _person_relations(conn, person_id):
         if kind == "child":         # the other is a parent
             sex = person_sex(conn, other)["value"]
             side = {"M": "Father", "F": "Mother"}.get(sex, "Parent")

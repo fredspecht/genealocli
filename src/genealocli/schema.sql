@@ -25,7 +25,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -238,6 +238,9 @@ CREATE TABLE conclusion (
     -- 1 when `conclude` wrote its participants, 0 when they were taken from
     -- the main evidence (and are completed when a mention gets its person)
     participants_written INTEGER NOT NULL DEFAULT 0 CHECK (participants_written IN (0, 1)),
+    -- 1 when `conclude` wrote its links between persons (`P1 as Son of P2`),
+    -- 0 when they were taken from the main evidence (and are completed)
+    relations_written INTEGER NOT NULL DEFAULT 0 CHECK (relations_written IN (0, 1)),
     FOREIGN KEY (code, id_main_evidence, main_stance)
         REFERENCES conclusion_evidence (id_conclusion, id_evidence, stance)
         DEFERRABLE INITIALLY DEFERRED
@@ -271,6 +274,18 @@ CREATE TABLE participation (
     id_person     TEXT    NOT NULL REFERENCES person (code),
     id_role       INTEGER NOT NULL REFERENCES role (id_role),
     PRIMARY KEY (id_conclusion, id_person, id_role)
+);
+
+-- A link between two persons concluded by a conclusion: "id_person is
+-- <relation> of id_person_to" (P1 as Son of P2), written in `conclude` or
+-- taken from the links between mentions of its main evidence.
+CREATE TABLE conclusion_relation (
+    id_conclusion    TEXT    NOT NULL REFERENCES conclusion (code) ON DELETE CASCADE,
+    id_person        TEXT    NOT NULL REFERENCES person (code),
+    id_relation_type INTEGER NOT NULL REFERENCES relation_type (id_relation_type),
+    id_person_to     TEXT    NOT NULL REFERENCES person (code),
+    PRIMARY KEY (id_conclusion, id_person, id_relation_type, id_person_to),
+    CHECK (id_person <> id_person_to)
 );
 
 -- Directed association "relates to" between two conclusions.
@@ -353,6 +368,8 @@ CREATE INDEX idx_conclusion_question  ON conclusion (id_question);
 CREATE INDEX idx_conclusion_place     ON conclusion (id_place);
 CREATE INDEX idx_concl_evid_evidence  ON conclusion_evidence (id_evidence);
 CREATE INDEX idx_participation_person ON participation (id_person);
+CREATE INDEX idx_crelation_person     ON conclusion_relation (id_person);
+CREATE INDEX idx_crelation_person_to  ON conclusion_relation (id_person_to);
 CREATE INDEX idx_link_to              ON conclusion_link (id_conclusion_to);
 CREATE INDEX idx_identification_pers  ON identification (id_person);
 CREATE INDEX idx_date_julian_range    ON genealogical_date (julian_day_min, julian_day_max);

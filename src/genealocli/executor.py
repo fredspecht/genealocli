@@ -14,7 +14,7 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
-from . import queries
+from . import conclusion_links, queries
 from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, to_stored
 from .dsl.syntax import (
@@ -26,6 +26,7 @@ from .dsl.syntax import (
 from .fr import fr
 from .results import Changed, Created, DslError
 from .roles import FACT_TYPE_ROLES, OWN_ROLES
+from .relations import RELATIONS
 
 ATTRIBUTE_LABELS = {
     "given": "Given name",
@@ -490,7 +491,7 @@ class Executor:
         ok (completed), skip (not completed, why), dim (rejected, untouched)."""
         found = self.conn.execute(
             "SELECT k.code, k.status, k.participants_written, q.label, q.id_fact_type,"
-            " e.code, e.id_fact_type FROM conclusion k"
+            " e.code, e.id_fact_type, k.relations_written FROM conclusion k"
             " JOIN evidence e ON e.code = k.id_main_evidence"
             " JOIN question q ON q.code = k.id_question"
             " WHERE e.code IN (SELECT id_evidence FROM involvement WHERE id_mention = ?"
@@ -501,7 +502,7 @@ class Executor:
                 for m, role_id, label, kinship in self._evidence_roles(k[5]) if m == mention]
         lines, seen = [], set()
         who = queries._person_name(self.conn, person) or queries.mention_name_of(self.conn, person)
-        for (kid, status, written, qlabel, fact, evidence, ev_fact,
+        for (kid, status, written, qlabel, fact, evidence, ev_fact, _,
              role_id, role_label, kinship) in rows:
             if kid in seen:
                 continue
@@ -540,6 +541,21 @@ class Executor:
             self.conn.execute("INSERT INTO participation VALUES (?,?,?)", (kid, person, target))
             name = f"{who} ({person}, {role_fr})" if who else f"{person} ({role_fr})"
             lines.append({"kind": "ok", "text": f"complété {title} : {name}, d'après {evidence}"})
+        # The links between persons (rule 5 quater), once the roles are in.
+        for kid, status, _, qlabel, _, evidence, _, links_written in found:
+            if status == "rejected" or not self._one(
+                    "SELECT 1 FROM mention_relation WHERE id_evidence = ?"
+                    " AND ? IN (id_mention, id_mention_to)", (evidence, mention)):
+                continue
+            title = f"{kid} · {qlabel}" if qlabel else kid
+            if links_written:
+                lines.append({"kind": "skip", "text": f"{title} : liens non complétés, "
+                                                     "liens écrits dans conclude"})
+                continue
+            for a, label, b in conclusion_links.take(self.conn, kid, evidence)["taken"]:
+                lines.append({"kind": "ok", "text": f"complété {title} : lien {self._who(a)} "
+                                                   f"{RELATIONS[label][2]} {self._who(b)}, "
+                                                   f"d'après {evidence}"})
         return lines
 
     def _question_types(self, n: Person) -> list:
@@ -637,6 +653,7 @@ class Executor:
         fact = self._one("SELECT id_fact_type FROM question WHERE code = ?", (qid,))[0]
         participants = [(self._ref(r.code, "person", n.line),
                          self._role_id(fact, r.role, n.line)) for r in n.participations]
+        written_links = self._written_links(n)
         # What is not written is taken from the main evidence (rule 5 bis).
         inherit = self._inherit(supports[0], fact, n, participants, place)
         if inherit["participants"] is not None:
@@ -648,10 +665,10 @@ class Executor:
             kid = code
             self.conn.execute(
                 "INSERT INTO conclusion (code, id_question, status, confidence, justification,"
-                " description, id_place, id_main_evidence, participants_written)"
-                " VALUES (?,?,?,?,?,?,?,?,?)",
+                " description, id_place, id_main_evidence, participants_written,"
+                " relations_written) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (code, qid, status, n.confidence, n.because, n.note, place,
-                 supports[0], 1 if n.participations else 0))
+                 supports[0], 1 if n.participations else 0, 1 if n.relations else 0))
             for eid in dict.fromkeys(supports):
                 self.conn.execute("INSERT INTO conclusion_evidence VALUES (?,?,'supports')",
                                   (kid, eid))
@@ -660,6 +677,7 @@ class Executor:
                                   (kid, eid))
             for pid, role in dict.fromkeys(participants):
                 self.conn.execute("INSERT INTO participation VALUES (?,?,?)", (kid, pid, role))
+            links = self._conclusion_links(kid, supports[0], written_links, inherit)
             self._insert_attributes("conclusion", kid, n.attributes, n.line)
             self._insert_date(n.start, "start", n.line, conclusion=kid)
             self._insert_date(n.end, "end", n.line, conclusion=kid)
@@ -678,7 +696,60 @@ class Executor:
         return Created("conclusion", code, n.line, gen,
                        inherited=(f"repris de {supports[0]} : " + " ; ".join(inherit["taken"])
                                   if inherit["taken"] else None),
-                       skipped=inherit["skipped"] or None)
+                       skipped=inherit["skipped"] or None, links=links or None)
+
+    def _who(self, person: str) -> str:
+        """« Jean Muller (P1) », or the code alone without a name."""
+        name = queries._person_name(self.conn, person) or queries.mention_name_of(self.conn, person)
+        return f"{name} ({person})" if name else person
+
+    def _mention_or_person(self, mention: str) -> str:
+        """A mention of a link, by its person when it has one (retained)."""
+        person = self._retained_identification(mention)
+        return self._who(person[0]) if person else mention
+
+    def _written_links(self, n: Conclude) -> list:
+        """[(person, id_relation_type, label, person)] written in `conclude`
+        (`P1 as Son of P2`, rule 5 quater)."""
+        out = []
+        for ref in n.relations:
+            a = self._ref(ref.code, "person", n.line)
+            b = self._ref(ref.target, "person", n.line)
+            rid, label, _ = self._relation_type(ref.relation, n.line)
+            if a == b:
+                self._error(f"a person cannot be linked to itself ({ref.code} as {label} "
+                            f"of {ref.target})", n.line)
+            if any((a, rid, b) == (x, y, z) for x, y, _, z in out):
+                self._error(f"duplicate link: {a} as {label} of {b}", n.line)
+            out.append((a, rid, label, b))
+        return out
+
+    def _conclusion_links(self, kid: str, evidence: str, written: list, inherit: dict) -> list:
+        """Writes the links between persons of a new conclusion: those written
+        in `conclude`, else those of its main evidence (rule 5 quater).
+        Returns the French lines of the message; what is not taken goes to
+        the skipped lines of `inherit`."""
+        if written:
+            for a, rid, _, b in written:
+                self.conn.execute("INSERT INTO conclusion_relation (id_conclusion, id_person,"
+                                  " id_relation_type, id_person_to) VALUES (?,?,?,?)",
+                                  (kid, a, rid, b))
+            lines = [f"lien écrit : {self._who(a)} {RELATIONS[label][2]} {self._who(b)}"
+                     for a, _, label, b in written]
+            if self._one("SELECT 1 FROM mention_relation WHERE id_evidence = ?", (evidence,)):
+                lines.append(f"liens de {evidence} non repris : liens écrits dans conclude")
+            return lines
+        got = conclusion_links.take(self.conn, kid, evidence)
+        for frm, label, to, missing in got["waiting"]:
+            inherit["skipped"].append(
+                f"lien {self._mention_or_person(frm)} {RELATIONS[label][2]} "
+                f"{self._mention_or_person(to)} non repris : aucune identification retenue "
+                f"pour {', '.join(missing)} ; il sera complété avec elle")
+        for frm, label, to, person in got["same"]:
+            inherit["skipped"].append(f"lien {frm} {RELATIONS[label][2]} {to} non repris : "
+                                      f"les deux mentions sont identifiées à {person}")
+        return [f"lien repris de {evidence} : {self._who(a)} {RELATIONS[label][2]} {self._who(b)}"
+                for a, label, b in got["taken"]]
 
     def _inherit(self, evidence: str, fact: int, n: Conclude, written_participants,
                  written_place) -> dict:
