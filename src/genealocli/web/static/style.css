@@ -234,7 +234,7 @@ tr:hover td { background: var(--bg-soft); }
 .sex-icon.conflict { color: var(--t-confidence); font-size: var(--fs-base); }
 
 /* show P: birth, baptism, death, burial as four milestones */
-.milestones { display: grid; grid-template-columns: repeat(4, 1fr); position: relative; margin: .5rem 0 .2rem; }
+.milestones { display: grid; grid-template-columns: repeat(4, 1fr); position: relative; margin: .9rem 0 .7rem; }
 .ms { position: relative; min-width: 0; font-size: var(--fs-base); line-height: 1.4; }
 .ms-head { display: flex; align-items: center; margin-bottom: .2rem; }
 .ms-seg { flex: 1; position: relative; border-top: 1px solid var(--faint); display: flex; justify-content: center; }
