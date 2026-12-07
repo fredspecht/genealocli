@@ -188,7 +188,7 @@ def test_person_sheet_v2_client(server):
     conclusion (retained, else the first proposed) and evidences by stance."""
     with urllib.request.urlopen(server + "/app.js") as r:
         js = r.read().decode("utf-8")
-    assert "function famLink(code, name)" in js
+    assert "function famLink(code, name, chain = false)" in js
     assert '["mention", "rôle", "preuve", "citation", "identification", "justification"]' in js
     assert 'q.conclusions.find((x) => x.status === "retained") || q.conclusions.find((x) => x.status === "proposed")' in js
-    assert "preuve qui réfute" in js
+    assert "pq-legend" not in js  # le sens est porté par les flèches, sans légende
