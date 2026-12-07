@@ -889,7 +889,7 @@ function personMentions(ids) {
         el("td", {}, codeLink(i.mention)),
         el("td", { class: "pm-role" }, rs.map((r, n) => [sep(n), r.label]).flat(Infinity)),
         el("td", { class: "pm-ev" }, rs.map((r, n) => [sep(n), ...codeList(r.evidence)]).flat(Infinity)),
-        el("td", {}, codeLink(i.citation, i.locator || i.citation)),
+        el("td", { class: "pm-cit" }, codeLink(i.citation, i.locator || i.citation)),
         el("td", {}, el("span", { class: "row pq-nowrap" },
           i.status !== "retained" ? badges(i.status, null) : null, badges(null, i.confidence))),
         el("td", { class: "pm-why" }, i.justification || ""));

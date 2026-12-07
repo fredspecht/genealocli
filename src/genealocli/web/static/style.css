@@ -555,6 +555,8 @@ table.pm th { text-align: left; font-weight: normal; color: var(--dim-soft); fon
 table.pm td { padding: .28rem .9rem .28rem 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; white-space: nowrap; }
 table.pm td.pm-role { font-weight: 600; }
 table.pm td.pm-why { white-space: normal; color: var(--dim); font-style: italic; }
+/* in a narrow panel, the roles, evidences and the citation wrap instead of scrolling sideways */
+table.pm td.pm-role, table.pm td.pm-ev, table.pm td.pm-cit { white-space: normal; }
 table.pm tr.off td { opacity: .6; }
 .pm-sep { color: var(--dim-soft); }
 
