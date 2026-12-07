@@ -34,9 +34,10 @@ evidence(code | #id_citation, #id_fact_type, information_quality,
 evidence_attribute(#id_evidence, rank | #id_attribute_type, value)
 involvement(#id_evidence, #id_mention, #id_role | #id_citation)
 mention_relation(#id_evidence, #id_mention, #id_relation_type, #id_mention_to | #id_citation)
+mention_age(#id_evidence, #id_mention | #id_citation, years, months, days)
 ```
 
-`mention_relation` : un lien écrit dans une preuve entre deux mentions de sa citation (`M10 as Daughter of M8`), gardé tel qu'écrit ; l'inverse est calculé à la lecture. `relation_type(id_relation_type | label, kind, sex)` est une table de référence remplie par `relations.py` ; `role` reçoit aussi une colonne `sex`. `mention.sex` (M ou F) est le sexe donné par les rôles et les liens de la mention (schéma version 5).
+`mention_relation` : un lien écrit dans une preuve entre deux mentions de sa citation (`M10 as Daughter of M8`), gardé tel qu'écrit ; l'inverse est calculé à la lecture. `relation_type(id_relation_type | label, kind, sex)` est une table de référence remplie par `relations.py` ; `role` reçoit aussi une colonne `sex`. `mention.sex` (M ou F) est le sexe donné par les rôles et les liens de la mention (schéma version 5). `mention_age` : l'âge d'une mention donné par une preuve (`age 57y10m5d`), en années, mois et jours tels qu'écrits, chacun vide s'il n'est pas donné (schéma version 8).
 
 ## Couche conclusion
 

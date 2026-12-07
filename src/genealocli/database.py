@@ -24,9 +24,9 @@ CODED_TABLES = {
 }
 
 
-SCHEMA_VERSION = 7   # 3: the code is the primary key; 4: roles by fact type;
+SCHEMA_VERSION = 8   # 3: the code is the primary key; 4: roles by fact type;
                      # 5: links between mentions, sex; 6: conclusion.participants_written;
-                     # 7: links between persons in the conclusions
+                     # 7: links between persons in the conclusions; 8: age of the mentions
                      # (PRAGMA user_version)
 
 # Foreign key columns that hold the code of an object, and its table. Used to
@@ -139,6 +139,10 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
         if stmt.startswith("CREATE TABLE conclusion_relation") or "ON conclusion_relation" in stmt:
             conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1)
                          .replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
+    # schema 8: age of a mention in an evidence
+    for stmt in _schema_statements():
+        if stmt.startswith("CREATE TABLE mention_age"):
+            conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1))
     if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 

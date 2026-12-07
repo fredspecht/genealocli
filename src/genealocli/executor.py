@@ -19,7 +19,7 @@ from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, to_stored
 from .dsl.syntax import (
     Citation, Conclude, DslSyntaxError, Evidence, FromBlock, Identify, Link,
-    ListQuery, Mention, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, Show,
+    ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, Show,
     Source, StatusChange,
     parse,
 )
@@ -44,6 +44,7 @@ ATTRIBUTE_FR = {"Given name": "prénom", "Family name": "nom", "Nickname": "surn
 _REF_FIELDS = frozenset({
     "source", "parent", "mention", "person", "about", "question", "place",
     "supported_by", "refuted_by", "target", "of", "involvements", "participations", "relations",
+    "ages",
 })
 
 
@@ -136,7 +137,7 @@ class Executor:
                                         target=self._code_of(v.target, node.line))
                     if isinstance(v, RelationRef)
                     else dataclasses.replace(v, code=self._code_of(v.code, node.line))
-                    if isinstance(v, RoleRef) else self._code_of(v, node.line)
+                    if isinstance(v, (RoleRef, MentionAge)) else self._code_of(v, node.line)
                     for v in value)
         return dataclasses.replace(node, **changes) if changes else node
 
@@ -413,6 +414,7 @@ class Executor:
             if sex:
                 given.append((mid, sex, f"{label} of {target}"))
         sexes = self._check_sexes(given, n.line)
+        ages = [(self._evidence_mention(a.code, citation_code, n.line), a) for a in n.ages]
         code, gen = self._new_code("evidence", n.code, n.line)
         with self._tx(n.line):
             self.conn.execute(
@@ -430,6 +432,10 @@ class Executor:
                     "INSERT INTO mention_relation (id_evidence, id_mention, id_relation_type,"
                     " id_mention_to, id_citation) VALUES (?,?,?,?,?)",
                     (eid, mid, rid, target, citation_id))
+            for mid, a in ages:
+                self.conn.execute(
+                    "INSERT INTO mention_age (id_evidence, id_mention, id_citation, years, months,"
+                    " days) VALUES (?,?,?,?,?,?)", (eid, mid, citation_id, a.years, a.months, a.days))
             for mid, sex in sexes.items():
                 self.conn.execute("UPDATE mention SET sex = ? WHERE code = ? AND sex IS NULL",
                                   (sex, mid))

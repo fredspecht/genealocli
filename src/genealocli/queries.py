@@ -9,7 +9,7 @@ import sqlite3
 from typing import Optional
 
 from .dates import format_stored
-from .fr import fr
+from .fr import age_text, fr
 from .results import (CitationSheet, Dossier, EvidenceSheet, MentionSheet, QuestionSheet,
                       SourceSheet, Table)
 from .relations import FAMILY_KINDS, INVERSE, RELATIONS, kind_label
@@ -609,6 +609,13 @@ _EVIDENCE_SQL = ("SELECT e.code, ft.label AS fact_type, e.information_quality,"
                  " JOIN fact_type ft USING (id_fact_type) WHERE {} ORDER BY e.code COLLATE code_order")
 
 
+def _ages(conn, evidence_id: str) -> dict:
+    """Ages given by an evidence: mention -> « 60 ans »."""
+    return {r[0]: age_text(r[1], r[2], r[3]) for r in conn.execute(
+        "SELECT id_mention, years, months, days FROM mention_age WHERE id_evidence = ?",
+        (evidence_id,))}
+
+
 def _evidences(conn, where: str, value: str) -> list:
     """Evidences (fact, dates, place, roles of the mentions, conclusions)."""
     out = []
@@ -628,6 +635,7 @@ def _evidences(conn, where: str, value: str) -> list:
                 " JOIN role ro USING (id_role) WHERE i.id_evidence = ?"
                 " ORDER BY i.id_mention COLLATE code_order",
                 (eid,))],
+            "ages": _ages(conn, eid),
             "relations": [{"mention": x[0], "relation": x[1], "label": _relation_label(x[1]),
                            "target": x[2]} for x in conn.execute(
                 "SELECT x.id_mention, t.label, x.id_mention_to FROM mention_relation x"
@@ -719,6 +727,8 @@ def mention_sheet(conn: sqlite3.Connection, mention_id: str, code: str,
             evidences[e] = {k: entry[k] for k in ("code", "fact_type", "quality", "kind", "date",
                                                   "written", "end", "place", "attributes")}
             evidences[e]["roles"] = []
+    for e, entry in evidences.items():
+        entry["age"] = _ages(conn, e).get(mention_id)
     sheet.evidences = sorted(evidences.values(), key=lambda x: _code_key(x["code"]))
     sheet.sex = _mention_sex(conn, mention_id)
     sheet.relations = _mention_relations(conn, mention_id)

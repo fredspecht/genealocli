@@ -161,6 +161,7 @@ class EvidenceSheet:
     attributes: list = field(default_factory=list)
     roles: list = field(default_factory=list)        # mention, role
     relations: list = field(default_factory=list)    # mention, relation, label, target
+    ages: dict = field(default_factory=dict)         # mention -> age in French (« 60 ans »)
     conclusions: list = field(default_factory=list)
     citation: dict = field(default_factory=dict)     # code, locator, text
     source: dict = field(default_factory=dict)       # code, title, url

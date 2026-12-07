@@ -169,5 +169,5 @@ def test_migration_takes_the_links_of_existing_conclusions(tmp_path):
     raw.commit()
     raw.close()
     migrated = connect(path)
-    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 7
+    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 8
     assert links(migrated, "K1") == [("P1", "Son", "P2")]

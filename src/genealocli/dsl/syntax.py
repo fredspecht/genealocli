@@ -38,7 +38,7 @@ __all__ = [
     "parse", "DslSyntaxError", "KEYWORDS", "CONSOLE_COMMANDS", "console_command",
     "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence",
     "Person", "SetDefaultQuestions", "Identify", "Question", "Conclude", "StatusChange", "Link",
-    "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate",
+    "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate", "MentionAge",
 ]
 
 
@@ -106,6 +106,23 @@ class RelationRef:
 
 
 @dataclass(frozen=True)
+class MentionAge:
+    """`age 57y10m5d` in an evidence: the age of the mention of the `CODE as
+    ...` clause just before it, as the document gives it. Each part is None
+    when not written (`60y`: months and days None)."""
+    code: str
+    years: Optional[int] = None
+    months: Optional[int] = None
+    days: Optional[int] = None
+
+    @property
+    def text(self) -> str:
+        """The age as typed (lower case): 60y, 57y10m5d, 3m."""
+        return "".join(f"{v}{u}" for v, u in ((self.years, "y"), (self.months, "m"),
+                                               (self.days, "d")) if v is not None)
+
+
+@dataclass(frozen=True)
 class Attribute:
     kind: str                           # given | family | nickname | occupation | custom
     value: str
@@ -165,6 +182,7 @@ class Evidence:
     fact_type: str
     involvements: tuple = ()            # tuple of RoleRef (mention code, role)
     relations: tuple = ()               # tuple of RelationRef (mention, link, mention)
+    ages: tuple = ()                    # tuple of MentionAge, one per mention at most
     quality: Optional[str] = None       # primary | secondary
     kind: Optional[str] = None          # direct | indirect
     start: Optional[DateSpec] = None
@@ -293,7 +311,7 @@ KEYWORDS = frozenset("""
     source citation place from mention mentions evidence person question conclude
     identify retain reject propose link list show
     of type classification classif reference ref url repository repo locator text in coords
-    as on until at note given family nickname occupation attribute
+    as on until at age note given family nickname occupation attribute
     primary secondary direct indirect
     about before after between and written
     supported refuted by because replaces derives
@@ -343,7 +361,7 @@ _ASSIGNABLE = frozenset(
 _BLOCK_OWNERS = (Source, Citation, Question)
 
 _EVIDENCE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', primary, secondary, direct, "
-                      "indirect, on, until, at, given, family, nickname, "
+                      "indirect, on, until, at, age, given, family, nickname, "
                       "occupation, attribute, note")
 _CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, family, "
                       "nickname, occupation, attribute, note, supported by, "
@@ -360,6 +378,7 @@ _TOKEN_RE = re.compile(
     r"""
     (?P<WS>[ \t]+)
   | (?P<WORD>@?[A-Za-z][A-Za-z0-9_-]*)
+  | (?P<AGE>(?=\d+[yYmMdD])(?:\d+[yY])?(?:\d+[mM])?(?:\d+[dD])?(?![A-Za-z0-9_]))
   | (?P<NUM>-?[0-9][0-9.\-/]*)
   | (?P<STRING>"(?:[^"\\]|\\.)*")
   | (?P<SYM>[=:,()])
@@ -371,6 +390,8 @@ _ISO_RE = re.compile(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?")
 # one or two digits, year always on four, as in ISO).
 _DMY_RE = re.compile(r"(?:(\d{1,2})/)?(\d{1,2})/(\d{4})")
 _NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
+_AGE_RE = re.compile(r"(?:(\d+)y)?(?:(\d+)m)?(?:(\d+)d)?")
+_AGE_FORMS = "an age: years, months, days (60y, 6m, 15d, 57y10m5d)"
 
 
 @dataclass(frozen=True)
@@ -938,14 +959,37 @@ class _Parser:
             self._once(got, "kind", tok, "kind (direct/indirect)")
             got["kind"] = tok.value.lower()
 
+        ages: dict = {}
+        last: list = [None]
+
+        def age(tok):
+            # The age is that of the mention of the last `CODE as ...` clause.
+            code = last[0]
+            if code is None:
+                self.err("'age' must follow a 'MENTION as ROLE' clause: it gives the age "
+                         "of that mention (@jean as Deceased age 60y)", tok)
+            if code in ages:
+                self.err(f"duplicate age for {code}", tok)
+            ages[code] = self._age(cur, code)
+
         handlers.update({
             "primary": quality, "secondary": quality,
             "direct": kind, "indirect": kind,
             "at": self._string_clause(cur, got, "place_text",
                                       "a string (place as written)"),
+            "age": age,
         })
-        self._clauses(cur, handlers, _EVIDENCE_EXPECTED,
-                      fallback=self._role_clause(cur, got["involvements"], got["relations"]))
+        role_clause = self._role_clause(cur, got["involvements"], got["relations"])
+
+        def fallback(tok):
+            # remembers the mention of the last `CODE as ...` clause, for `age`
+            if role_clause(tok):
+                last[0] = tok.value
+                return True
+            return False
+
+        self._clauses(cur, handlers, _EVIDENCE_EXPECTED, fallback=fallback)
+        got["ages"] = tuple(ages.values())
         if not got["involvements"] and not got["relations"]:
             self.err("evidence needs at least one 'CODE as ROLE' or "
                      "'CODE as LINK of CODE' clause", kw)
@@ -953,6 +997,20 @@ class _Parser:
         got["relations"] = tuple(got["relations"])
         got["attributes"] = tuple(got["attributes"])
         return Evidence(kw.line, code, fact_type, **got)
+
+    def _age(self, cur: _Cursor, code: str) -> MentionAge:
+        tok = cur.peek()
+        if tok is None:
+            cur.fail_end(_AGE_FORMS)
+        if tok.kind == "NUM" and _NUM_RE.fullmatch(tok.raw) and "." not in tok.raw:
+            self.err(f"age '{tok.raw}' needs a unit: {tok.raw}y (years), {tok.raw}m "
+                     f"(months) or {tok.raw}d (days)", tok)
+        if tok.kind != "AGE":
+            cur.unexpected(_AGE_FORMS, tok)
+        cur.next()
+        years, months, days = (int(x) if x is not None else None
+                               for x in _AGE_RE.fullmatch(tok.raw.lower()).groups())
+        return MentionAge(code, years, months, days)
 
     # ---- conclusion layer ----------------------------------------------------------
 

@@ -1086,7 +1086,9 @@ function evidenceFacts(e) {
 function chainEvidences(mention, evidences) {
   const items = evidences.flatMap((e) => e.roles.filter((r) => r.mention === mention).map((r) =>
     el("li", {}, el("div", { class: "tn" }, codeLink(e.code), el("span", { class: "label" }, fr(e.fact_type)),
-      evidenceFacts(e), el("span", { class: "ch-role" }, "comme ", fr(r.role))))));
+      evidenceFacts(e), el("span", { class: "ch-role" }, "comme ", fr(r.role)),
+      e.ages && e.ages[mention] ? el("span", { class: "age", title: "âge donné par la preuve" },
+        `à ${e.ages[mention]}`) : null))));
   return items.length ? el("ul", {}, items) : null;
 }
 
@@ -1178,6 +1180,8 @@ function renderEvidence(e) {
       rs.length ? el("span", { class: "ch-role" }, rs.map((r) => fr(r.role)).join(", ")) : null,
       links.length ? el("span", { class: "rel" }, links.flatMap((l, i) =>
         [i || rs.length ? "· " : "", `${l.label} `, codeLink(l.target), " "])) : null,
+      e.ages && e.ages[code] ? el("span", { class: "age", title: "âge donné par la preuve" },
+        `à ${e.ages[code]}`) : null,
       el("span", { class: "row" }, el("span", { class: "ch-arrow" }, "→"), chainPersons(m.persons))]));
   });
   const citations = el("ul", {}, e.chain.citations.map((c) => {
@@ -1234,6 +1238,7 @@ function renderMention(m) {
     return el("li", {}, el("div", { class: "row" }, codeLink(e.code),
       el("span", { class: "label" }, fr(e.fact_type)), factNode,
       e.roles.length ? el("span", {}, "comme ", e.roles.map(fr).join(", ")) : null,
+      e.age ? el("span", { class: "age", title: "âge donné par la preuve" }, `à ${e.age}`) : null,
       el("span", { class: "dim" }, `${fr(e.quality)}, ${fr(e.kind)}`)));
   })) : el("div", { class: "empty" }, NONE));
 

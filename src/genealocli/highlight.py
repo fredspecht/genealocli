@@ -49,6 +49,8 @@ class GenealogyDslLexer(RegexLexer):
             (r"@[A-Za-z][A-Za-z0-9_-]*", Code),                # local names (@fred)
             (_DMY, Date),
             (_ISO, Date),
+            # ages: 60y, 10m, 5d, 57y10m5d
+            (r"(?=\d+[yYmMdD])(?:\d+[yY])?(?:\d+[mM])?(?:\d+[dD])?(?![A-Za-z0-9_])", Number),
             (r"-?\d+(?:\.\d+)?", Number),
             (r"(\()(\s*)((?i:gregorian|julian|republican))(\s*)(\))",
              bygroups(Date, Whitespace, Date, Whitespace, Date)),

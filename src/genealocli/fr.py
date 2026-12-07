@@ -40,3 +40,16 @@ def fr(value: Optional[str]) -> Optional[str]:
     if value is None:
         return None
     return LABELS.get(value, value)
+
+
+def age_text(years: Optional[int], months: Optional[int], days: Optional[int]) -> str:
+    """An age in French, as written in the evidence: « 60 ans »,
+    « 57 ans 10 mois 5 jours », « 1 an », « 3 mois »."""
+    parts = []
+    if years is not None:
+        parts.append(f"{years} an" + ("s" if years > 1 else ""))
+    if months is not None:
+        parts.append(f"{months} mois")
+    if days is not None:
+        parts.append(f"{days} jour" + ("s" if days > 1 else ""))
+    return " ".join(parts)

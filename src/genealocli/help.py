@@ -207,7 +207,7 @@ TOPICS = (
        "ce qu'une citation affirme : un fait, ses mentions, sa date et son lieu tels "
        "qu'écrits",
        signature="[@nom =] evidence TYPE [primary|secondary] [direct|indirect] "
-                 "MENTION as ROLE | MENTION as LIEN of MENTION [on DATE] [until DATE] "
+                 "MENTION as ROLE [age ÂGE] | MENTION as LIEN of MENTION [on DATE] [until DATE] "
                  "[at \"lieu écrit\"] [given …] [note \"…\"]",
        syntax='from CITATION:\n'
               '    [@nom =] evidence TYPE_DE_FAIT\n'
@@ -215,6 +215,7 @@ TOPICS = (
               '        MENTION as ROLE { , MENTION as ROLE }\n'
               '        MENTION as LIEN of MENTION { , … }      (au moins un rôle ou un lien)\n'
               '        [on DATE] [until DATE] [at "lieu tel qu\'écrit"]\n'
+              '        [age ÂGE]           (âge de la dernière MENTION as …)\n'
               '        [given "…"] [family "…"] [nickname "…"] [occupation "…"]\n'
               '        [attribute TYPE "valeur"] [note "…"]',
        text="Une preuve (evidence) dit ce qu'une citation affirme, sans l'interpréter. "
@@ -225,7 +226,11 @@ TOPICS = (
             "mentions de la même citation. primary/secondary "
             "est la qualité de l'information (témoin direct ou non), direct/indirect "
             "dit si elle répond directement à la question. La date peut garder sa "
-            "forme écrite (written), le lieu reste du texte libre. Les clauses sont "
+            "forme écrite (written), le lieu reste du texte libre. age donne l'âge "
+            "que le document attribue à une mention : en années (60y), mois (10m) "
+            "et jours (5d), seuls ou combinés dans cet ordre (57y10m5d) ; il vaut "
+            "pour la mention de la dernière clause MENTION as … écrite avant lui, "
+            "et une mention n'a qu'un âge par preuve. Les clauses sont "
             "séparées par des virgules facultatives et peuvent continuer sur les "
             "lignes suivantes, plus indentées.",
        examples=(
@@ -238,11 +243,17 @@ TOPICS = (
            'from C2:\n'
            '    mentions @jean, @marie\n'
            '    evidence Marriage primary direct\n'
-           '        @jean as Husband, @marie as Wife, on 18/06/1955, at "Ittenheim"',
+           '        @jean as Husband age 25y, @marie as Wife age 21y,\n'
+           '        on 18/06/1955, at "Ittenheim"',
+           'from C3:\n'
+           '    mentions @jean\n'
+           '    evidence Death primary direct\n'
+           '        @jean as Deceased on 31/05/1986 at "Barr" age 60y',
        ),
        see=("mention", "dates", "attributes", "values", "conclude"),
        aliases=("preuve", "preuves", "fait", "faits", "naissance", "baptême",
-                "mariage", "décès", "primary", "secondary", "direct", "indirect")),
+                "mariage", "décès", "primary", "secondary", "direct", "indirect",
+                "âge", "age")),
 
     # ------------------------------------------------------------- conclusion layer
     _T("person", "person : créer une personne", "Couche conclusion",
@@ -765,7 +776,7 @@ KEYWORD_DOC = {
     "repository": "dépôt : lieu de conservation de la source", "repo": "dépôt (abréviation de repository)", "locator": "emplacement dans la source",
     "text": "transcription", "in": "lieu parent", "coords": "latitude longitude",
     "as": "rôle", "on": "date (début)", "until": "date de fin",
-    "at": "lieu", "note": "note libre", "given": "prénom", "family": "nom de famille",
+    "at": "lieu", "age": "âge de la mention : 60y, 57y10m5d", "note": "note libre", "given": "prénom", "family": "nom de famille",
     "nickname": "surnom", "occupation": "profession", "attribute": "autre attribut",
     "primary": "information de première main", "secondary": "information de seconde main",
     "direct": "répond directement", "indirect": "répond indirectement",
