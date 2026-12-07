@@ -204,5 +204,6 @@ def test_person_sheet_v2_client(server):
         js = r.read().decode("utf-8")
     assert "function famLink(code, name, chain = false)" in js
     assert '["mention", "rôle", "preuve", "citation", "statut", "confiance", "justification"]' in js
-    assert 'q.conclusions.find((x) => x.status === "retained") || q.conclusions.find((x) => x.status === "proposed")' in js
+    assert 'const ORDER = { retained: 0, proposed: 1, rejected: 2 };' in js
+    assert "OTHER_STATUS" not in js
     assert "pqArrow" not in js  # plus de flèches : colonne preuves (soutenue par, réfutée par, autres)

@@ -928,13 +928,12 @@ const relationLine = (x, short) => [codeLink(x.person), " ", x.name || "", " ",
 const relationLines = (k, cls) => (k.relations || []).map((x) =>
   el("div", { class: cls }, "lien : ", relationLine(x)));
 
-/** Questions of a person, one row per question: the question, its
- *  conclusion and the evidences. One conclusion only: the retained one, else
- *  the first proposed one (marked « proposée »). The evidences of the
- *  conclusion (code and date) are grouped by stance, one line each (soutenue
- *  par, then réfutée par); under them, in the same column, the other
- *  conclusions are counted, with a link to the path of the question (show Q). */
-const OTHER_STATUS = [["proposed", "proposée", "proposées"], ["rejected", "écartée", "écartées"]];
+/** Questions of a person: every conclusion of a question on its own row,
+ *  retained first, then proposed, then rejected (greyed), in creation order
+ *  within a status; the question is written once, over all its rows. Each
+ *  row gives the conclusion, its status, its confidence and its evidences
+ *  (code and date) grouped by stance, one line each (soutenue par, then
+ *  réfutée par). */
 const codeList = (codes) => codes.flatMap((c, i) => (i ? [", ", codeLink(c)] : [codeLink(c)]));
 
 function personQuestions(questions) {
@@ -954,39 +953,33 @@ function personQuestions(questions) {
       relationLines(k, "pq-sub pq-rel"),
       k.because ? el("div", { class: "because pq-sub" }, k.because) : null);
   };
-  const others = (q, k) => {
-    const rest = q.conclusions.filter((x) => x !== k);
-    const pills = OTHER_STATUS.map(([s, one, many]) => {
-      const n = rest.filter((x) => x.status === s).length;
-      return n ? el("span", { class: `pq-pill ${s}` }, `${n} ${n > 1 ? many : one}`) : null;
-    }).filter(Boolean);
-    if (!pills.length) return null;
-    return el("div", { class: "pq-others" }, "autres conclusions : ", pills,
-      el("span", {}, codeLink(q.code, "cheminement"), el("span", { class: "pq-arrow" }, "›")));
-  };
-  const evidenceCell = (q, k) => {
-    const lines = k ? [["supports", "soutenue par"], ["refutes", "réfutée par"]].map(([stance, label]) => {
+  const evidenceCell = (k) => {
+    const lines = [["supports", "soutenue par"], ["refutes", "réfutée par"]].map(([stance, label]) => {
       const evs = k.evidence.filter((e) => (stance === "supports") === (e.stance === "supports"));
       if (!evs.length) return null;
       return el("div", { class: `pq-evl ${stance}` }, el("span", { class: "pq-stance" }, label), evs.flatMap((e, i) => [
         i ? el("span", { class: "pm-sep" }, "·") : null,
         el("span", { class: "pq-ev" }, codeLink(e.code), e.date ? el("span", { class: "t-date" }, e.date) : null)]));
-    }).filter(Boolean) : [];
-    const more = others(q, k);
-    if (!lines.length && !more) return el("td", { class: "dim" }, "—");
-    return el("td", {}, lines, more);
+    }).filter(Boolean);
+    return lines.length ? el("td", {}, lines) : el("td", { class: "dim" }, "—");
   };
+  const ORDER = { retained: 0, proposed: 1, rejected: 2 };
   return el("table", { class: "pq" },
     el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion"),
       el("th", { class: "c" }, "statut"), el("th", { class: "c" }, "confiance"), el("th", {}, "preuves"))),
-    el("tbody", {}, questions.map((q) => {
-      const k = q.conclusions.find((x) => x.status === "retained") || q.conclusions.find((x) => x.status === "proposed");
-      return el("tr", {},
-        el("td", { class: "pq-q" }, el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type)))),
+    el("tbody", {}, questions.flatMap((q) => {
+      const ks = q.conclusions.map((k, i) => [k, i])
+        .sort((x, y) => (ORDER[x[0].status] ?? 3) - (ORDER[y[0].status] ?? 3) || x[1] - y[1]).map(([k]) => k);
+      const qCell = el("td", { class: "pq-q", rowspan: Math.max(ks.length, 1) },
+        el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type))));
+      if (!ks.length) return [el("tr", { class: "pq-first pq-last" }, qCell,
+        el("td", { colspan: 3 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—"))];
+      return ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 ? "pq-last" : null, k.status === "rejected" ? "off" : null].filter(Boolean).join(" ") || null },
+        i ? null : qCell,
         conclusionCell(k),
-        el("td", { class: "pq-st" }, k ? badges(k.status, null) : null),
-        el("td", { class: "pq-conf" }, k ? badges(null, k.confidence) : null),
-        evidenceCell(q, k));
+        el("td", { class: "pq-st" }, badges(k.status, null)),
+        el("td", { class: "pq-conf" }, badges(null, k.confidence)),
+        evidenceCell(k)));
     })));
 }
 

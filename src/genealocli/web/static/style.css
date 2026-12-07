@@ -306,11 +306,6 @@ table.pq td.pq-q .label { font-weight: 600; }
 .pq-sub { margin-top: .15rem; }
 .pq-rel { color: var(--dim); }
 .because.pq-sub { padding-left: 0; }
-.pq-others { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem; color: var(--dim); margin-top: .3rem; }
-.pq-evl + .pq-others { border-top: 1px dotted var(--rule); padding-top: .3rem; }
-.pq-pill { font-size: var(--fs-sm); border-radius: .6em; padding: 0 .55em; border: 1px solid var(--faint); color: var(--dim); }
-.pq-pill.proposed { border-color: var(--t-status); color: var(--t-status); }
-.pq-arrow { color: var(--dim); margin-left: .2rem; }
 .tag { color: var(--t-label); }
 
 .badge {
@@ -587,3 +582,6 @@ table.pm tr.off td { opacity: .6; }
 /* Links between persons of a conclusion (`P1 as Son of P2`) */
 .rel-label { font-style: italic; }
 .q-rel { margin-top: .2rem; }
+table.pq tr:not(.pq-last) td:not(.pq-q) { border-bottom: 1px dotted var(--faint); }
+table.pq tr:not(.pq-first) td { padding-top: .3rem; }
+table.pq tr.off td:not(.pq-q) { opacity: .6; }
