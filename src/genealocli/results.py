@@ -28,10 +28,13 @@ class Created:
     # A person created from a mention: the conclusions completed with it
     # (rule 5 ter), [{kind: ok|skip|dim, text}].
     completions: Optional[list] = None
+    # The births computed from the ages of a mention (rule 4 quater), on the
+    # evidence, or on the last question of a person created from a mention.
+    computed: Optional[list] = None
 
     def to_data(self) -> dict:
         data = {"result": "created", **asdict(self)}
-        for key in ("inherited", "skipped", "links", "completions"):
+        for key in ("inherited", "skipped", "links", "completions", "computed"):
             if data[key] is None:
                 del data[key]
         if data["label"] is None:

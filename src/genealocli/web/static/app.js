@@ -516,6 +516,8 @@ function renderResults(res) {
       if (r.completions) { flush(); nodes.push(...renderCompletions(r.completions)); }
       // A new person: offer to create the persons of its relatives still mentions.
       if (r.linked) { flush(); nodes.push(renderLinked(r.linked)); }
+      // Births computed from the ages of a mention.
+      if (r.computed) { flush(); nodes.push(...renderCompletions(r.computed)); }
       continue;
     }
     flush();

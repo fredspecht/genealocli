@@ -145,6 +145,11 @@ def _dates(conn, column: str, ident: str, lang: str = "en") -> dict:
             f" JOIN calendar c USING (id_calendar) WHERE d.{column} = ?", (ident,)):
         text = format_stored(r["year"], r["month"], r["day"], r["qualifier"], r["calendar"],
                              r["julian_day_max"], lang)
+        if column == "id_conclusion" and r["original_text"]:
+            # A birth computed from an age (rule 4 quater): its short form,
+            # « vers 1926 », the interval being in the justification.
+            out[r["bound"]] = {"text": r["original_text"], "written": None, "interval": text}
+            continue
         out[r["bound"]] = {"text": text, "written": r["original_text"]}
     return out
 

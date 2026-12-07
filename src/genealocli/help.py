@@ -230,7 +230,11 @@ TOPICS = (
             "que le document attribue à une mention : en années (60y), mois (10m) "
             "et jours (5d), seuls ou combinés dans cet ordre (57y10m5d) ; il vaut "
             "pour la mention de la dernière clause MENTION as … écrite avant lui, "
-            "et une mention n'a qu'un âge par preuve. Les clauses sont "
+            "et une mention n'a qu'un âge par preuve. Quand la mention a sa personne "
+            "(person from, identify … retained), l'âge crée une conclusion proposée, "
+            "possible, sur la question Naissance : 60 ans le 31/05/1986 donne « vers "
+            "1926 » (entre le 01/06/1925 et le 31/05/1926), même si la question a déjà "
+            "des conclusions. Les clauses sont "
             "séparées par des virgules facultatives et peuvent continuer sur les "
             "lignes suivantes, plus indentées.",
        examples=(
