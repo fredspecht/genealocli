@@ -203,3 +203,43 @@ def test_evidence_without_date(ex):
     (e,) = run(ex, 'from C1:\n    evidence Residence @jean as Holder age 40y')
     assert e.computed == [{"kind": "skip", "text": "naissance non calculée d'après E3 (40 ans) : "
                                                   "la preuve n'a pas de date précise"}]
+
+
+# ------------------------------------------------------------------ Judgment (grammar 0.25)
+
+JUDGMENT = """\
+source "Tribunal de Saverne, jugements 1950":
+    citation locator "PV du 12/03/1950, affaire Roth contre Weber":
+        mentions @roth, @weber, @jean, @juge
+        evidence Judgment primary direct @roth as Plaintiff, @weber as Defendant,
+            @jean as Witness age 50y, @juge as Judge, on 12/03/1950
+        evidence Name primary direct @jean as Holder, given "Jean", family "Muller"
+person from @jean proved
+"""
+
+
+def test_judgment_witness_gives_a_birth():
+    e = Executor(connect(":memory:"))
+    out = run(e, JUDGMENT)
+    assert out[-1].computed[0]["text"].startswith(
+        "conclu K1 · Naissance de Jean Muller : vers 1900, proposée, possible ; calculée "
+        "d'après E1 (jugement : 12/03/1950, témoin à 50 ans) : naissance entre le 13/03/1899")
+
+
+def test_judgment_roles_are_closed():
+    e = Executor(connect(":memory:"))
+    with pytest.raises(Exception) as err:
+        run(e, 'source "T":\n    citation locator "x":\n        mentions @a\n'
+               '        evidence Judgment @a as Child')
+    assert "Plaintiff" in str(err.value)
+
+
+def test_old_base_gets_judgment(tmp_path):
+    path = str(tmp_path / "old.db")
+    conn = connect(path)
+    conn.execute("DELETE FROM fact_type_role WHERE id_fact_type ="
+                 " (SELECT id_fact_type FROM fact_type WHERE label = 'Judgment')")
+    conn.execute("DELETE FROM fact_type WHERE label = 'Judgment'")
+    conn.close()
+    e = Executor(connect(path))
+    assert run(e, JUDGMENT)[-1].computed

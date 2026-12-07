@@ -221,7 +221,7 @@ TOPICS = (
        text="Une preuve (evidence) dit ce qu'une citation affirme, sans l'interpréter. "
             "Elle n'existe que dans le bloc d'une citation. TYPE_DE_FAIT est un fait "
             "connu de la base (Birth, Baptism, Marriage, Death, Burial, Name, "
-            "Occupation, Residence). Au moins une clause MENTION as ROLE ou "
+            "Occupation, Residence, Judgment). Au moins une clause MENTION as ROLE ou "
             "MENTION as LIEN of MENTION (voir help relations) est obligatoire, avec des "
             "mentions de la même citation. primary/secondary "
             "est la qualité de l'information (témoin direct ou non), direct/indirect "
@@ -635,20 +635,25 @@ TOPICS = (
             "ou du défunt (Deceased) ; HusbandFather, HusbandMother, WifeFather et "
             "WifeMother sont les parents des époux ; Husband et Wife d'un mariage, "
             "Deceased et Spouse d'un décès ou d'une inhumation forment un couple. "
-            "Witness, Godfather, Godmother, Declarant, Officiant et Holder ne "
-            "créent aucun lien familial. Father, Mother, Husband, Wife, leurs "
+            "Witness, Godfather, Godmother, Declarant, Officiant, Holder, et les "
+            "rôles d'un jugement (Judgment : Plaintiff demandeur, Defendant "
+            "défendeur, Witness témoin, Judge juge) ne créent aucun lien familial. Father, Mother, Husband, Wife, leurs "
             "parents, Godfather et Godmother donnent aussi le sexe de la mention. "
             "Pour dire qu'une mention est la fille, le frère… d'une autre, voir "
             "help relations.",
        examples=('from C1:\n    evidence Baptism primary direct M1 as Baptized, '
                  'M2 as Father, M3 as Mother, M4 as Godfather',
                  'from C1:\n    evidence Marriage primary direct M1 as Husband, '
-                 'M2 as Wife, M3 as HusbandFather, M4 as WifeMother'),
+                 'M2 as Wife, M3 as HusbandFather, M4 as WifeMother',
+                 'from C2:\n    evidence Judgment primary direct @roth as Plaintiff, '
+                 '@weber as Defendant,\n        @jean as Witness age 50y, on 12/03/1950'),
        see=("evidence", "relations", "conclude", "values"),
        aliases=("rôle", "rôles", "role", "roles", "parenté", "famille", "Child", "Baptized",
                 "Father", "Mother", "Husband", "Wife", "Deceased", "Spouse", "Witness",
                 "Godfather", "Godmother", "Holder", "Declarant", "Officiant",
-                "parrain", "marraine", "témoin", "officiant", "déclarant")),
+                "parrain", "marraine", "témoin", "officiant", "déclarant",
+                "Judgment", "Plaintiff", "Defendant", "Judge", "jugement", "demandeur",
+                "défendeur", "juge", "procès")),
 
     _T("relations", "liens : une mention fille, frère… d'une autre", "Éléments communs",
        "dire dans une preuve qu'une mention est le père, la fille, l'époux… d'une autre",

@@ -10,7 +10,8 @@ person is derived from the conclusions (see queries.person_family):
 - husband, wife: the spouses of a marriage; `husband_father`,
   `husband_mother`, `wife_father`, `wife_mother` are their parents;
 - spouse: the spouse of the deceased (death, burial);
-- None: no family link (holder, witness, godparents, declarant, officiant).
+- None: no family link (holder, witness, godparents, declarant, officiant,
+  the parties and the judge of a judgment).
 
 This module is the only source of the list: `sync` writes it into the
 reference tables `role` and `fact_type_role` each time a base is opened.
@@ -40,6 +41,9 @@ ROLES = {
     "Godmother": None,
     "Declarant": None,
     "Officiant": None,
+    "Plaintiff": None,
+    "Defendant": None,
+    "Judge": None,
 }
 
 # Roles that give the sex of the mention (or person) holding them.
@@ -61,6 +65,7 @@ FACT_TYPE_ROLES = {
     "Name": ("Holder",),
     "Occupation": ("Holder",),
     "Residence": ("Holder",),
+    "Judgment": ("Plaintiff", "Defendant", "Witness", "Judge"),
 }
 
 # The parent kinships, with the kinship of their child and the side shown
@@ -87,6 +92,10 @@ def sync(conn: sqlite3.Connection) -> None:
     for old, new in _RENAMED.items():
         if not conn.execute("SELECT 1 FROM role WHERE label = ?", (new,)).fetchone():
             conn.execute("UPDATE role SET label = ? WHERE label = ?", (new, old))
+    # fact types added after the creation of a base (Judgment, grammar 0.25)
+    for label in FACT_TYPE_ROLES:
+        if not conn.execute("SELECT 1 FROM fact_type WHERE label = ?", (label,)).fetchone():
+            conn.execute("INSERT INTO fact_type (label) VALUES (?)", (label,))
     for label, kinship in ROLES.items():
         conn.execute("INSERT OR IGNORE INTO role (label) VALUES (?)", (label,))
         conn.execute("UPDATE role SET kinship = ? WHERE label = ? AND kinship IS NOT ?",
