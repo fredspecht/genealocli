@@ -1566,6 +1566,19 @@ function toggleJson() {
 }
 $("#json-toggle").addEventListener("click", () => { toggleJson(); input.focus(); });
 
+// style: the current one (style.css) or the serif one (serif.css, under html.serif),
+// remembered in the browser; index.html applies it before the first paint
+function setSerif(on) {
+  document.documentElement.classList.toggle("serif", on);
+  $("#style-toggle").setAttribute("aria-pressed", on);
+  try { localStorage.setItem("genealocli-style", on ? "serif" : "current"); } catch (e) { /* private mode */ }
+  autoGrow();
+}
+$("#style-toggle").setAttribute("aria-pressed", document.documentElement.classList.contains("serif"));
+$("#style-toggle").addEventListener("click", () => {
+  setSerif(!document.documentElement.classList.contains("serif")); input.focus();
+});
+
 // drag and drop of a script
 const drop = $("#drop");
 let dragDepth = 0;

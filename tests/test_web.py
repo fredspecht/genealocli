@@ -1,6 +1,7 @@
 """Web console: JSON API over the existing parser and executor."""
 
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -156,6 +157,19 @@ def test_http(server):
     assert meta["codes"]["S1"] == "source"
     assert _post(server + "/api/run", {"text": "list sources"})["results"][0]["title"] == "Sources"
     assert _post(server + "/api/complete", {"text": "li", "pos": 2})["items"][0]["text"] == "link"
+
+
+def test_http_serif_style(server):
+    """The serif style (button Aa) and the fonts it embeds are served."""
+    with urllib.request.urlopen(server + "/") as r:
+        page = r.read()
+    assert b'href="serif.css"' in page and b'id="style-toggle"' in page
+    with urllib.request.urlopen(server + "/serif.css") as r:
+        css = r.read().decode("utf-8")
+    assert "html.serif" in css
+    for font in re.findall(r"url\(([^)]+\.woff2)\)", css):
+        with urllib.request.urlopen(server + "/" + font) as r:
+            assert r.headers["Content-Type"] == "font/woff2" and r.read()
 
 
 def test_http_refuses_foreign_requests(server):
