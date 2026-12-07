@@ -172,19 +172,9 @@ html.serif th, html.serif table.pq th, html.serif table.pm th {
 }
 html.serif table.pq td, html.serif table.pm td { border-bottom: 1px solid var(--rule); }
 
-/* show P timeline: a dot and a small-caps label instead of the pill */
-html.serif .ms-seg { border-top: 1px solid var(--faint); }
-html.serif .ms-seg.missing { border-top: 1px dashed var(--faint); }
-html.serif .ms-pill {
-  height: auto; padding: 0 .55rem 0 0; border: 0 !important; border-radius: 0; background: none !important;
-  color: var(--c) !important; font-weight: 400; font-size: var(--fs-base);
-  font-variant-caps: all-small-caps; letter-spacing: .05em;
-}
-html.serif .ms-pill::before { content: ""; width: .6em; height: .6em; border-radius: 50%; margin-right: .45em; background: var(--c); border: 1.5px solid var(--c); }
-html.serif .ms.s-proposed .ms-pill::before { background: var(--bg); }
-html.serif .ms.s-rejected .ms-pill::before { background: var(--bg); border-style: dashed; }
-html.serif .ms.s-none .ms-pill::before { background: var(--bg); border: 1.5px dashed var(--faint); }
-html.serif .ms.s-none .ms-pill { color: var(--dim-soft) !important; }
+/* show P timeline: the dot and label of style.css, the label in small caps */
+html.serif .ms-pill { font-weight: 400; font-size: var(--fs-base); text-transform: none; font-variant-caps: all-small-caps; letter-spacing: .05em; }
+html.serif .ms-pill::before { width: .6em; height: .6em; }
 html.serif .ms-gap, html.serif .ms-place { font-style: italic; }
 
 /* show Q */
