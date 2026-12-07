@@ -866,18 +866,34 @@ function lifeMilestones(d) {
   return row;
 }
 
-/** What a mention is in its evidences: "baptisé E3 · père de Jean Muller E4". */
-function mentionRoles(roles) {
-  if (!roles || !roles.length) return null;
-  const node = el("div", { class: "pm-roles" });
-  roles.forEach((r, i) => {
-    if (i) node.append(el("span", { class: "pm-sep" }, " · "));
-    node.append(r.role ? el("span", { class: "pm-role" }, fr(r.role))
-      : el("span", { class: "pm-role" }, `${r.link} `,
-        r.name ? codeLink(r.mention, r.name) : codeLink(r.mention)),
-    " ", codeLink(r.evidence));
-  });
-  return node;
+/** Mentions of a person, one row each: the mention first, then what it is
+ *  in its evidences (a role repeated in several evidences is listed once:
+ *  « défunt E20, E21 »), the citation, the identification (status only when
+ *  it is not retained) and its justification. */
+function personMentions(ids) {
+  const roles = (i) => {
+    const by = new Map();
+    for (const r of i.roles || []) {
+      const key = r.role ? fr(r.role) : `${r.link} ${r.name || r.mention}`;
+      if (!by.has(key)) by.set(key, { label: r.role ? fr(r.role) : [`${r.link} `, r.name ? codeLink(r.mention, r.name) : codeLink(r.mention)], evidence: [] });
+      by.get(key).evidence.push(r.evidence);
+    }
+    return [...by.values()];
+  };
+  const sep = (i) => (i ? el("span", { class: "pm-sep" }, " · ") : null);
+  return el("table", { class: "pm" },
+    el("thead", {}, el("tr", {}, ["mention", "rôle", "preuve", "citation", "identification", "justification"].map((h) => el("th", {}, h)))),
+    el("tbody", {}, ids.map((i) => {
+      const rs = roles(i);
+      return el("tr", { class: i.status === "rejected" ? "off" : null },
+        el("td", {}, codeLink(i.mention)),
+        el("td", { class: "pm-role" }, rs.map((r, n) => [sep(n), r.label]).flat(Infinity)),
+        el("td", { class: "pm-ev" }, rs.map((r, n) => [sep(n), ...codeList(r.evidence)]).flat(Infinity)),
+        el("td", {}, codeLink(i.citation, i.locator || i.citation)),
+        el("td", {}, el("span", { class: "row pq-nowrap" },
+          i.status !== "retained" ? badges(i.status, null) : null, badges(null, i.confidence))),
+        el("td", { class: "pm-why" }, i.justification || ""));
+    })));
 }
 
 function renderPerson(d) {
@@ -890,13 +906,7 @@ function renderPerson(d) {
   card.append(...renderFamily(d));
 
   card.append(el("h4", {}, "Mentions"));
-  card.append(d.identifications.length ? el("ul", {}, d.identifications.map((i) => el("li", {},
-    el("div", { class: "row" }, codeLink(i.mention),
-      el("span", {}, codeLink(i.citation, i.locator || i.citation)),
-      badges(i.status, i.confidence)),
-    mentionRoles(i.roles),
-    i.justification ? el("div", { class: "because" }, i.justification) : null)))
-    : el("div", { class: "empty" }, NONE));
+  card.append(d.identifications.length ? personMentions(d.identifications) : el("div", { class: "empty" }, NONE));
 
   card.append(el("h4", {}, "Questions"));
   card.append(d.questions.length ? personQuestions(d.questions) : el("div", { class: "empty" }, NONE));
@@ -910,47 +920,74 @@ const relationLine = (x, short) => [codeLink(x.person), " ", x.name || "", " ",
 const relationLines = (k, cls) => (k.relations || []).map((x) =>
   el("div", { class: cls }, "lien : ", relationLine(x)));
 
-/** Questions of a person, one row per question: the retained conclusion,
- *  condensed (facts, confidence, evidence codes, reason), and only a count of
- *  the other conclusions, with a link to the path of the question (show Q). */
+/** Questions of a person, one row per question, read as a path: question
+ *  → conclusion ← evidences. One conclusion only: the retained one, else the
+ *  first proposed one. The arrows carry the meaning: solid green = retained,
+ *  dashed orange = proposed, dotted grey = no conclusion; the evidences are
+ *  grouped by stance, one line each (supports, then refutes: red, dashed, ✕),
+ *  shown by code and date. The other conclusions are counted, with a link to
+ *  the path of the question (show Q). */
 const OTHER_STATUS = [["proposed", "proposée", "proposées"], ["rejected", "écartée", "écartées"]];
 const codeList = (codes) => codes.flatMap((c, i) => (i ? [", ", codeLink(c)] : [codeLink(c)]));
 
+/** A short arrow, `r` (towards the conclusion) or `l` (from the evidences);
+ *  kind: "" (retained / supports), "prop", "ref" or "none". */
+function pqArrow(dir, kind = "") {
+  return el("span", { class: `pq-ar ${dir} ${kind}`.trim(), "aria-hidden": "true" },
+    dir === "l" ? [el("b"), kind === "ref" ? el("em", {}, "✕") : null, el("i")] : [el("i"), el("b")]);
+}
+
 function personQuestions(questions) {
-  const retainedCell = (k) => {
-    if (!k) return el("td", { class: "pq-k none" }, el("span", { class: "pq-none" }, "aucune conclusion retenue"));
-    const facts = [];
-    if (k.start) facts.push(el("span", { class: "t-date" }, period(k.start, k.end)));
-    if (k.place) facts.push(el("span", {}, k.place.label));
-    if (k.attributes.length) facts.push(el("span", {}, k.attributes.map((a) => a.value).join(" ")));
-    const factNode = el("span", { class: "facts" });
-    facts.forEach((f, i) => { if (i) factNode.append(", "); factNode.append(f); });
-    const pro = k.evidence.filter((e) => e.stance === "supports").map((e) => e.code);
-    const con = k.evidence.filter((e) => e.stance !== "supports").map((e) => e.code);
-    return el("td", { class: "pq-k" },
-      el("div", { class: "row" }, codeLink(k.code), factNode, badges(null, k.confidence)),
-      pro.length || con.length ? el("div", { class: "pq-ev" },
-        pro.length ? ["soutenue par ", ...codeList(pro)] : null,
-        pro.length && con.length ? " · " : null,
-        con.length ? ["réfutée par ", ...codeList(con)] : null) : null,
-      relationLines(k, "pq-ev pq-rel"),
-      k.because ? el("div", { class: "because pq-because" }, k.because) : null);
+  const legend = el("div", { class: "pq-legend" },
+    el("span", {}, pqArrow("r"), "conclusion retenue"),
+    el("span", {}, pqArrow("r", "prop"), "1re conclusion proposée"),
+    el("span", {}, pqArrow("l"), "preuve qui soutient"),
+    el("span", {}, pqArrow("l", "ref"), "preuve qui réfute"));
+  const facts = (k) => {
+    const f = [];
+    if (k.start) f.push(el("span", { class: "t-date" }, period(k.start, k.end)));
+    if (k.place) f.push(el("span", {}, k.place.label));
+    if (k.attributes.length) f.push(el("span", {}, k.attributes.map((a) => a.value).join(" ")));
+    const node = el("span", { class: "facts" });
+    f.forEach((x, i) => { if (i) node.append(", "); node.append(x); });
+    return node;
   };
-  const othersCell = (q) => {
+  const evidences = (k) => el("span", { class: "pq-evs" }, [["supports", ""], ["refutes", "ref"]].map(([stance, kind]) => {
+    const evs = k.evidence.filter((e) => (stance === "supports") === (e.stance === "supports"));
+    if (!evs.length) return null;
+    return el("span", { class: "pq-evl" }, pqArrow("l", kind), evs.flatMap((e, i) => [
+      i ? el("span", { class: "pm-sep" }, "·") : null,
+      el("span", { class: "pq-ev" }, codeLink(e.code), e.date ? el("span", { class: "t-date" }, e.date) : null)]));
+  }));
+  const pathCell = (k) => {
+    if (!k) return el("td", {}, el("div", { class: "pq-path" }, pqArrow("r", "none"),
+      el("span", { class: "pq-none" }, "aucune conclusion")));
+    return el("td", {},
+      el("div", { class: "pq-path" }, pqArrow("r", k.status === "retained" ? "" : "prop"),
+        el("span", { class: "pq-k" }, codeLink(k.code), facts(k), badges(null, k.confidence)),
+        k.evidence.length ? evidences(k) : null),
+      relationLines(k, "pq-sub pq-rel"),
+      k.because ? el("div", { class: "because pq-sub" }, k.because) : null);
+  };
+  const othersCell = (q, k) => {
+    const rest = q.conclusions.filter((x) => x !== k);
     const pills = OTHER_STATUS.map(([s, one, many]) => {
-      const n = q.conclusions.filter((k) => k.status === s).length;
+      const n = rest.filter((x) => x.status === s).length;
       return n ? el("span", { class: `pq-pill ${s}` }, `${n} ${n > 1 ? many : one}`) : null;
     }).filter(Boolean);
     if (!pills.length) return el("td", { class: "pq-others dim" }, "—");
-    return el("td", { class: "pq-others" }, el("span", { class: "row pq-nowrap" }, pills,
+    return el("td", { class: "pq-others" }, el("div", { class: "pq-stack" }, pills,
       el("span", {}, codeLink(q.code, "cheminement"), el("span", { class: "pq-arrow" }, "›"))));
   };
-  return el("table", { class: "pq" },
-    el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion retenue"), el("th", {}, "autres conclusions"))),
-    el("tbody", {}, questions.map((q) => el("tr", {},
-      el("td", { class: "pq-q" }, el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type)))),
-      retainedCell(q.conclusions.find((k) => k.status === "retained")),
-      othersCell(q)))));
+  const table = el("table", { class: "pq" },
+    el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion ◂ preuves"), el("th", {}, "autres"))),
+    el("tbody", {}, questions.map((q) => {
+      const k = q.conclusions.find((x) => x.status === "retained") || q.conclusions.find((x) => x.status === "proposed");
+      return el("tr", {},
+        el("td", { class: "pq-q" }, el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type)))),
+        pathCell(k), othersCell(q, k));
+    })));
+  return el("div", {}, legend, table);
 }
 
 const SEX = { M: "masculin", F: "féminin" };
@@ -968,6 +1005,19 @@ function personSex(sex) {
 }
 
 const famName = (x) => x.name || (x.mention ? "(sans nom)" : "(aucun nom conclu)");
+
+/** A person (or a mention with no person yet) of the family tree: code and
+ *  name in one pill, clickable as a whole (show). */
+function famLink(code, name) {
+  const kind = state.codes[code];
+  if (!kind) return [el("span", { class: "t-code" }, code), el("span", {}, name)];
+  return el("span", {
+    class: "fam-link" + (kind === "mention" ? " mention" : ""), tabindex: "0", role: "button",
+    title: `${code} · ${kind} · click: show ${code}`,
+    onclick: () => onCode(code),
+    onkeydown: (e) => { if (e.key === "Enter") onCode(code); },
+  }, el("span", { class: "fam-code" }, code), el("span", { class: "fam-name" }, name));
+}
 
 /** Family of a person, as a tree: parents, the person (highlighted), each
  *  union (marriage date, spouse) and its children. The grey K codes are the
@@ -1010,14 +1060,13 @@ function renderFamily(d) {
   const others = f.others.length ? el("table", { class: "fam-others" }, el("tbody", {}, f.others.map((o, i) =>
     el("tr", { class: famOff(o).trim() }, el("td", { class: "fam-role" }, i ? "" : "autres liens"),
       el("td", { class: "rel" }, o.label),
-      el("td", {}, el("span", { class: "row" }, codeLink(o.code), el("span", {}, famName(o)), famLife(o))),
+      el("td", {}, el("span", { class: "row" }, famLink(o.code, famName(o)), famLife(o))),
       el("td", {}, el("span", { class: "row" }, famCodes(o), famBadges(o))))))) : null;
   const siblings = f.siblings.map((c) => el("li", {},
     el("div", { class: "tn" + famOff(c) },
-      codeLink(c.code), el("span", {}, famName(c)), famLife(c), famBadges(c), famCodes(c))));
+      famLink(c.code, famName(c)), famLife(c), famBadges(c), famCodes(c))));
 
-  const me = el("li", {}, el("div", { class: "tn current" }, codeLink(d.code),
-    el("span", {}, d.name || "(aucun nom conclu)")));
+  const me = el("li", {}, el("div", { class: "tn current" }, famLink(d.code, d.name || "(aucun nom conclu)")));
   if (f.unions.length) {
     me.append(el("ul", {}, f.unions.map((u) => {
       const m = u.marriage;
@@ -1026,12 +1075,12 @@ function renderFamily(d) {
         el("span", { class: "fam-ring", title: "union" }, "x"),
         m && m.date ? el("span", { class: "t-date" }, m.date) : null,
         !m ? el("span", { class: "dim" }, "sans mariage connu") : null,
-        s ? [codeLink(s.code), el("span", {}, famName(s)), famLife(s), famMention(s)]
+        s ? [famLink(s.code, famName(s)), famLife(s), famMention(s)]
           : el("span", { class: "dim" }, "autre parent inconnu"),
         famBadges(m), famCodes(m)));
       if (u.children.length) {
         li.append(el("ul", {}, u.children.map((c) => el("li", {},
-          el("div", { class: "tn" + famOff(c) }, codeLink(c.code), el("span", {}, famName(c)),
+          el("div", { class: "tn" + famOff(c) }, famLink(c.code, famName(c)),
             famLife(c), famBadges(c), famCodes(c))))));
       }
       return li;
@@ -1042,7 +1091,7 @@ function renderFamily(d) {
   if (f.parents.length) {
     root = el("li", {}, el("div", { class: "tn" },
       f.parents.flatMap((p, i) => [i ? el("span", { class: "fam-ring" }, "x") : null,
-        el("span", { class: "row" + famOff(p) }, codeLink(p.code), el("span", {}, famName(p)),
+        el("span", { class: "row" + famOff(p) }, famLink(p.code, famName(p)),
           famBadges(p), famCodes(p))])));
     root.append(el("ul", {}, me, siblings));
   } else {

@@ -180,3 +180,15 @@ def test_show_source_without_citations(server):
         js = r.read().decode("utf-8")
     assert "Aucune citation liée à cette source." in js
     assert "!chain.citations.length" in js
+
+
+def test_person_sheet_v2_client(server):
+    """show P (web): family names clickable as one pill, mentions as a table
+    (mention first), questions read question → conclusion ← evidences with one
+    conclusion (retained, else the first proposed) and evidences by stance."""
+    with urllib.request.urlopen(server + "/app.js") as r:
+        js = r.read().decode("utf-8")
+    assert "function famLink(code, name)" in js
+    assert '["mention", "rôle", "preuve", "citation", "identification", "justification"]' in js
+    assert 'q.conclusions.find((x) => x.status === "retained") || q.conclusions.find((x) => x.status === "proposed")' in js
+    assert "preuve qui réfute" in js
