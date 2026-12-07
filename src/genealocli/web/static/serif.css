@@ -48,11 +48,11 @@ html.serif {
   --fs-xl: 1.125rem;   /* 18px */
   --fs-title: 1.3125rem; /* 21px: titre de fiche */
 
-  --bg: #faf8f2;
-  --bg-soft: #f1ede3;
-  --panel-bg: #faf8f2;
-  --input-bg: #fdfcf8;
-  --cmd-bg: #efeadf;
+  --bg: #f6f3ea;
+  --bg-soft: #ebe6d9;
+  --panel-bg: #f6f3ea;
+  --input-bg: #fbf9f4;
+  --cmd-bg: #e9e3d5;
   --fg: #2a241d;
   --dim: #74695a;
   --dim-soft: #a69a88;
