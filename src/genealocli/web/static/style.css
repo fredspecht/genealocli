@@ -237,20 +237,25 @@ tr:hover td { background: var(--bg-soft); }
 .milestones { display: grid; grid-template-columns: repeat(4, 1fr); position: relative; margin: .5rem 0 .2rem; }
 .ms { position: relative; min-width: 0; font-size: var(--fs-base); line-height: 1.4; }
 .ms-head { display: flex; align-items: center; margin-bottom: .2rem; }
-.ms-seg { flex: 1; position: relative; border-top: 2px solid #f3d9cf; display: flex; justify-content: center; }
-.ms-seg.missing { border-top: 2px dashed var(--faint); }
-.ms-pill { position: relative; display: inline-flex; align-items: center; justify-content: center;
-  flex: none; height: 24px; border-radius: 12px; padding: 0 .75rem;
-  font-weight: 600; font-size: var(--fs-xs); letter-spacing: .02em; --c: var(--faint); }
+.ms-seg { flex: 1; position: relative; border-top: 1px solid var(--faint); display: flex; justify-content: center; }
+.ms-seg.missing { border-top: 1px dashed var(--faint); }
+/* the milestone: a dot (full when retained, hollow when proposed, dashed when rejected or
+   missing) then the label, both in the colour of the confidence */
+.ms-pill { position: relative; display: inline-flex; align-items: center;
+  flex: none; padding: 0 .55rem 0 0; color: var(--c);
+  font-weight: 600; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; --c: var(--faint); }
+.ms-pill::before { content: ""; flex: none; width: .75em; height: .75em; border-radius: 50%; margin-right: .45em;
+  background: var(--c); border: 1.5px solid var(--c); box-sizing: border-box; }
 .ms.c-proved .ms-pill { --c: #2f7d4f; }
 .ms.c-probable .ms-pill { --c: #7fae5a; }
 .ms.c-possible .ms-pill { --c: #d39a2c; }
 .ms.c-improbable .ms-pill { --c: #c0392b; }
-.ms.s-retained .ms-pill { background: var(--c); color: #fff; border: 1.5px solid var(--c); }
-.ms.s-proposed .ms-pill { background: var(--bg); color: var(--c); border: 1.5px solid var(--c); }
-.ms.s-rejected .ms-pill { background: var(--bg); color: var(--c); border: 1.5px dashed var(--c); text-decoration: line-through; opacity: .75; }
+.ms.s-proposed .ms-pill::before { background: var(--bg); }
+.ms.s-rejected .ms-pill { text-decoration: line-through; opacity: .75; }
+.ms.s-rejected .ms-pill::before { background: var(--bg); border-style: dashed; }
 .ms.s-rejected .t-date, .ms.s-rejected .ms-place { text-decoration: line-through; opacity: .6; }
-.ms.s-none .ms-pill { background: var(--bg); color: var(--dim-soft); border: 1.5px dashed var(--faint); }
+.ms.s-none .ms-pill { color: var(--dim-soft); }
+.ms.s-none .ms-pill::before { background: var(--bg); border: 1.5px dashed var(--faint); }
 .ms-codes { display: inline-flex; gap: .15rem; vertical-align: baseline; }
 .ms-codes .code-link { font-size: var(--fs-xs); padding: 0 .3em; margin: 0; }
 .ms > div:not(.ms-head) { padding-right: .5rem; }
