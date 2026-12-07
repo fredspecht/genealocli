@@ -256,8 +256,6 @@ tr:hover td { background: var(--bg-soft); }
 .ms.s-rejected .t-date, .ms.s-rejected .ms-place { text-decoration: line-through; opacity: .6; }
 .ms.s-none .ms-pill { color: var(--dim-soft); }
 .ms.s-none .ms-pill::before { background: var(--bg); border: 1.5px dashed var(--faint); }
-.ms-codes { display: inline-flex; gap: .15rem; vertical-align: baseline; }
-.ms-codes .code-link { font-size: var(--fs-xs); padding: 0 .3em; margin: 0; }
 .ms > div:not(.ms-head) { padding-right: .5rem; }
 .ms-place { color: var(--dim); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ms-gap { position: absolute; top: -.85em; font-size: var(--fs-xs); line-height: 1.6;
