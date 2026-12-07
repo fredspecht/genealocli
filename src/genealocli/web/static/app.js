@@ -761,10 +761,10 @@ const NONE = "(aucune)";
 const period = (start, end) => (start && end ? `${start} jusqu'à ${end}` : start || "");
 
 /** Status and confidence as icons, the words in the tooltip: the status is a
- *  round (retained: green, full, ✓; proposed: green, hollow, ?; rejected: red,
- *  full, ✕), the confidence signal bars (4 green proved, 3 yellow probable,
- *  2 orange possible, 1 red improbable). */
-const STATUS_SIGN = { retained: "✓", proposed: "?", rejected: "✕" };
+ *  round (retained: green, full, ✓; proposed: orange, hollow, ✓; rejected:
+ *  red, full, ✕), the confidence signal bars (4 green proved, 3 light green
+ *  probable, 2 orange possible, 1 red improbable). */
+const STATUS_SIGN = { retained: "✓", proposed: "✓", rejected: "✕" };
 const CONF_BARS = { proved: 4, probable: 3, possible: 2, improbable: 1 };
 function badges(status, confidence) {
   return [
@@ -891,7 +891,8 @@ function personMentions(ids) {
   };
   const sep = (i) => (i ? el("span", { class: "pm-sep" }, " · ") : null);
   return el("table", { class: "pm" },
-    el("thead", {}, el("tr", {}, ["mention", "rôle", "preuve", "citation", "identification", "justification"].map((h) => el("th", {}, h)))),
+    el("thead", {}, el("tr", {}, ["mention", "rôle", "preuve", "citation", "statut", "confiance", "justification"].map((h) =>
+      el("th", { class: h === "statut" || h === "confiance" ? "c" : null }, h)))),
     el("tbody", {}, ids.map((i) => {
       const rs = roles(i);
       return el("tr", { class: i.status === "rejected" ? "off" : null },
@@ -899,8 +900,8 @@ function personMentions(ids) {
         el("td", { class: "pm-role" }, rs.map((r, n) => [sep(n), r.label]).flat(Infinity)),
         el("td", { class: "pm-ev" }, rs.map((r, n) => [sep(n), ...codeList(r.evidence)]).flat(Infinity)),
         el("td", { class: "pm-cit" }, codeLink(i.citation, i.locator || i.citation)),
-        el("td", {}, el("span", { class: "row pq-nowrap" },
-          i.status !== "retained" ? badges(i.status, null) : null, badges(null, i.confidence))),
+        el("td", { class: "pm-st" }, badges(i.status, null)),
+        el("td", { class: "pm-conf" }, badges(null, i.confidence)),
         el("td", { class: "pm-why" }, i.justification || ""));
     })));
 }
@@ -951,8 +952,7 @@ function personQuestions(questions) {
   const conclusionCell = (k) => {
     if (!k) return el("td", {}, el("span", { class: "pq-none" }, "aucune conclusion"));
     return el("td", {},
-      el("span", { class: "pq-k" }, codeLink(k.code), facts(k),
-        badges(k.status === "retained" ? null : k.status, k.confidence)),
+      el("span", { class: "pq-k" }, codeLink(k.code), facts(k)),
       relationLines(k, "pq-sub pq-rel"),
       k.because ? el("div", { class: "because pq-sub" }, k.because) : null);
   };
@@ -979,12 +979,16 @@ function personQuestions(questions) {
     return el("td", {}, lines, more);
   };
   return el("table", { class: "pq" },
-    el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion"), el("th", {}, "preuves"))),
+    el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion"),
+      el("th", { class: "c" }, "statut"), el("th", { class: "c" }, "confiance"), el("th", {}, "preuves"))),
     el("tbody", {}, questions.map((q) => {
       const k = q.conclusions.find((x) => x.status === "retained") || q.conclusions.find((x) => x.status === "proposed");
       return el("tr", {},
         el("td", { class: "pq-q" }, el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type)))),
-        conclusionCell(k), evidenceCell(q, k));
+        conclusionCell(k),
+        el("td", { class: "pq-st" }, k ? badges(k.status, null) : null),
+        el("td", { class: "pq-conf" }, k ? badges(null, k.confidence) : null),
+        evidenceCell(q, k));
     })));
 }
 
