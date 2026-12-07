@@ -1,8 +1,19 @@
 /* genealocli web console, "serif" style (bouton Aa de la barre) : Source Serif 4 pour le texte,
-   IBM Plex Mono pour la saisie et les codes, fond ivoire, sans cadres, tableaux à filets.
+   IBM Plex Mono pour la saisie et les codes, fond blanc cassé, sans cadres, codes typographiques
+   du livre (guillemets français, chiffres elzéviriens, petites capitales).
    Every rule is scoped to html.serif: without that class the console keeps style.css alone.
    Fonts: SIL Open Font License 1.1 (OFL-source-serif-4.txt, OFL-ibm-plex-mono.txt). */
 
+/* Source Serif 4 from Adobe's release (not Google's subset, which drops the small caps and
+   the old-style figures): variable, weights 400-600, optical sizes, Latin + Latin Extended */
+@font-face {
+  font-family: 'Source Serif 4'; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url(source-serif-4-roman.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Source Serif 4'; font-style: italic; font-weight: 400 600; font-display: swap;
+  src: url(source-serif-4-italic.woff2) format('woff2');
+}
 @font-face {
   font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap;
   src: url(ibm-plex-mono-normal-400-latin-ext.woff2) format('woff2');
@@ -23,26 +34,6 @@
   src: url(ibm-plex-mono-normal-500-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-@font-face {
-  font-family: 'Source Serif 4'; font-style: italic; font-weight: 400 600; font-display: swap;
-  src: url(source-serif-4-italic-400-600-latin-ext.woff2) format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: 'Source Serif 4'; font-style: italic; font-weight: 400 600; font-display: swap;
-  src: url(source-serif-4-italic-400-600-latin.woff2) format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Source Serif 4'; font-style: normal; font-weight: 400 600; font-display: swap;
-  src: url(source-serif-4-normal-400-600-latin-ext.woff2) format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: 'Source Serif 4'; font-style: normal; font-weight: 400 600; font-display: swap;
-  src: url(source-serif-4-normal-400-600-latin.woff2) format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
 
 html.serif {
   --serif: "Source Serif 4", Georgia, serif;
@@ -57,11 +48,11 @@ html.serif {
   --fs-xl: 1.125rem;   /* 18px */
   --fs-title: 1.3125rem; /* 21px: titre de fiche */
 
-  --bg: #fffefb;
-  --bg-soft: #f6f3eb;
-  --panel-bg: #fffefb;
+  --bg: #fcfbf8;
+  --bg-soft: #f1eee7;
+  --panel-bg: #fcfbf8;
   --input-bg: #fff;
-  --cmd-bg: #f4f0e6;
+  --cmd-bg: #f0ece3;
   --fg: #2a241d;
   --dim: #74695a;
   --dim-soft: #a69a88;
@@ -83,7 +74,20 @@ html.serif {
   --t-punct: #999;
   --t-meta: #6448b4;
 }
-html.serif body { font-family: var(--serif); line-height: 1.55; font-variant-numeric: lining-nums tabular-nums; }
+html.serif body {
+  font-family: var(--serif); line-height: 1.55;
+  font-kerning: normal; font-variant-ligatures: common-ligatures; text-rendering: optimizeLegibility;
+  /* figures of a book: old style in the running text, tabular in the tables */
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+html.serif td { font-variant-numeric: oldstyle-nums tabular-nums; }
+html.serif .person h3, html.serif .title { font-variant-numeric: lining-nums proportional-nums; }
+/* French quotes with a narrow no-break space, instead of “ ” */
+html.serif .transcription::before, html.serif .because::before { content: "«\202F"; font-style: normal; }
+html.serif .transcription::after, html.serif .because::after { content: "\202F»"; font-style: normal; }
+html.serif table.pm td.pm-why:not(:empty)::before { content: "«\202F"; font-style: normal; }
+html.serif table.pm td.pm-why:not(:empty)::after { content: "\202F»"; font-style: normal; }
+html.serif .help p { max-width: 38rem; hyphens: auto; }
 html.serif button, html.serif textarea, html.serif kbd { font-family: inherit; }
 
 /* top bar */
@@ -118,8 +122,9 @@ html.serif .pin-body { padding: 0; }
 html.serif .offer { background: var(--input-bg); }
 
 /* titles */
-html.serif .person h3 { font-weight: 600; font-size: var(--fs-title); gap: .8rem; margin-bottom: .7rem; }
-html.serif .person h3 .name { font-size: var(--fs-title); font-variation-settings: "opsz" 48; }
+/* the title of a sheet: regular weight, display optical size, like a chapter title */
+html.serif .person h3 { font-weight: 400; font-size: var(--fs-title); gap: .8rem; margin-bottom: .7rem; }
+html.serif .person h3 .name { font-size: 1.5rem; font-weight: 400; font-variation-settings: "opsz" 60; letter-spacing: -.005em; }
 html.serif .help .title { font-size: var(--fs-title); }
 html.serif .person h4, html.serif .help h4 {
   text-transform: none; letter-spacing: 0; font-style: italic; font-weight: 400;
@@ -127,7 +132,7 @@ html.serif .person h4, html.serif .help h4 {
   border-bottom: 1px solid var(--rule); padding-bottom: .2rem; margin-top: 1.5rem;
 }
 html.serif .person.source > h4:first-of-type, html.serif .person.sectioned > h4:first-of-type { border-top: 0; padding-top: 0; margin-top: 1.4rem; }
-html.serif .field-label { font-variant-caps: all-small-caps; letter-spacing: .08em; font-size: var(--fs-base); color: var(--dim); }
+html.serif .field-label { font-variant-caps: all-small-caps; letter-spacing: .05em; font-size: var(--fs-base); color: var(--dim); }
 html.serif .field-value { color: var(--fg); }
 
 /* links: no more pills; codes in fixed pitch on a light ground, labels underlined */
@@ -159,14 +164,12 @@ html.serif a.ext-button:hover { background: none; }
 html.serif .badge, html.serif .pq-pill { border: 0; padding: 0; border-radius: 0; font-style: italic; font-size: var(--fs-base); }
 html.serif table.pm td { padding-right: .7rem; }
 
-/* tables, book style: heavy rule on top and bottom, a thin one under the head */
+/* tables, book style: no frame, head in letter-spaced small caps over a thin rule */
 html.serif th, html.serif table.pq th, html.serif table.pm th {
-  font-weight: 400; font-style: italic; color: var(--dim); font-size: var(--fs-sm);
-  border-bottom: 1px solid var(--fg); padding-top: .3rem;
+  font-weight: 400; font-style: normal; color: var(--dim); font-size: var(--fs-base);
+  font-variant-caps: all-small-caps; letter-spacing: .05em;
+  border-bottom: 1px solid var(--dim-soft); padding-top: .3rem;
 }
-html.serif .out table:not(.pq):not(.pm):not(.evidence):not(.rels):not(.fam-others),
-html.serif .pin-body table:not(.pq):not(.pm):not(.evidence):not(.rels):not(.fam-others),
-html.serif table.pq, html.serif table.pm { border-top: 1.5px solid var(--fg); border-bottom: 1.5px solid var(--fg); }
 html.serif table.pq td, html.serif table.pm td { border-bottom: 1px solid var(--rule); }
 
 /* show P timeline: a dot and a small-caps label instead of the pill */
@@ -175,7 +178,7 @@ html.serif .ms-seg.missing { border-top: 1px dashed var(--faint); }
 html.serif .ms-pill {
   height: auto; padding: 0 .55rem 0 0; border: 0 !important; border-radius: 0; background: none !important;
   color: var(--c) !important; font-weight: 400; font-size: var(--fs-base);
-  font-variant-caps: all-small-caps; letter-spacing: .08em;
+  font-variant-caps: all-small-caps; letter-spacing: .05em;
 }
 html.serif .ms-pill::before { content: ""; width: .6em; height: .6em; border-radius: 50%; margin-right: .45em; background: var(--c); border: 1.5px solid var(--c); }
 html.serif .ms.s-proposed .ms-pill::before { background: var(--bg); }
