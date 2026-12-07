@@ -470,7 +470,8 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: var(--fs-ba
   border-top: 1px solid var(--dim-soft); }
 .tn { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap;
   padding: .05rem .4rem; margin-left: -.4rem; border-radius: 5px; }
-.tn.current { background: var(--link-bg); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+/* the item of the sheet: only its pill (code + label) is highlighted, not the whole row */
+.tn.current { font-weight: 600; }
 .tn.off { opacity: .55; }
 .ch-arrow { color: var(--dim-soft); }
 .ch-role { color: var(--dim); }
@@ -567,7 +568,6 @@ table.pm tr.off td { opacity: .6; }
 .fam-link:hover { background: var(--link-bg); border-color: var(--accent); }
 .fam-link:focus-visible { outline: 1px solid var(--accent); }
 .fam-link.mention { border-style: dashed; }
-.fam-tree .tn.current { background: none; box-shadow: none; }
 .tn.current .fam-link { border-color: var(--accent); background: var(--link-bg); }
 
 /* Links between persons of a conclusion (`P1 as Son of P2`) */

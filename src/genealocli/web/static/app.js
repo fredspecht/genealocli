@@ -1000,13 +1000,14 @@ function personSex(sex) {
 
 const famName = (x) => x.name || (x.mention ? "(sans nom)" : "(aucun nom conclu)");
 
-/** A person (or a mention with no person yet) of the family tree: code and
- *  name in one pill, clickable as a whole (show). */
-function famLink(code, name) {
+/** A person (or a mention with no person yet) of the family tree, or the
+ *  item of a sheet in a chain tree: code and name in one pill, clickable as a
+ *  whole (show). */
+function famLink(code, name, chain = false) {
   const kind = state.codes[code];
   if (!kind) return [el("span", { class: "t-code" }, code), el("span", {}, name)];
   return el("span", {
-    class: "fam-link" + (kind === "mention" ? " mention" : ""), tabindex: "0", role: "button",
+    class: "fam-link" + (kind === "mention" && !chain ? " mention" : ""), tabindex: "0", role: "button",
     title: `${code} · ${kind} · click: show ${code}`,
     onclick: () => onCode(code),
     onkeydown: (e) => { if (e.key === "Enter") onCode(code); },
@@ -1101,6 +1102,8 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
  *  highlighted; on a citation or mention sheet, the branches off its path are
  *  folded (greyed, with their number of mentions). */
 function chainNode(code, label, extra, cls = "") {
+  // the item of the sheet: code and label in one pill, like the person in the family tree
+  if (cls === "current") return el("div", { class: "tn current" }, famLink(code, label || "", true), extra || null);
   return el("div", { class: `tn ${cls}` },
     codeLink(code), label ? el("span", { class: "tn-label" }, label) : null, extra || null);
 }
@@ -1235,8 +1238,9 @@ function renderEvidence(e) {
       on ? null : el("span", { class: "dim" }, plural(c.mentions.length, "mention")), on ? "" : "off"));
     if (on) li.append(el("ul", {}, (c.evidences || []).map((x) => {
       const cur = x.code === e.code;
-      return el("li", {}, el("div", { class: `tn ${cur ? "current" : "off"}` }, codeLink(x.code),
-        el("span", { class: "label" }, fr(x.fact_type)), evidenceFacts(x)),
+      return el("li", {}, el("div", { class: `tn ${cur ? "current" : "off"}` },
+        cur ? famLink(x.code, fr(x.fact_type), true) : [codeLink(x.code), el("span", { class: "label" }, fr(x.fact_type))],
+        evidenceFacts(x)),
         cur && roles.length ? el("ul", {}, roles) : null);
     })));
     return li;
