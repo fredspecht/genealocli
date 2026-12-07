@@ -435,7 +435,7 @@ INSERT INTO calendar (label) VALUES
 
 INSERT INTO fact_type (label) VALUES
     ('Birth'), ('Baptism'), ('Marriage'), ('Death'), ('Burial'),
-    ('Name'), ('Occupation'), ('Residence');
+    ('Name'), ('Occupation'), ('Residence'), ('Judgment');
 UPDATE fact_type SET default_question = 1 WHERE label IN ('Name', 'Birth', 'Death');
 
 -- The first roles, in their historical order; roles.sync (roles.py) adds

@@ -24,7 +24,7 @@ LABELS = {
     # fact types
     "Birth": "Naissance", "Baptism": "Baptême", "Marriage": "Mariage", "Death": "Décès",
     "Burial": "Inhumation", "Name": "Nom", "Occupation": "Profession",
-    "Residence": "Résidence",
+    "Residence": "Résidence", "Judgment": "Jugement",
     # roles
     "Child": "enfant", "Father": "père", "Mother": "mère", "Husband": "époux",
     "Wife": "épouse", "Deceased": "défunt", "Witness": "témoin", "Godfather": "parrain",
@@ -32,6 +32,7 @@ LABELS = {
     "HusbandFather": "père de l'époux", "HusbandMother": "mère de l'époux",
     "WifeFather": "père de l'épouse", "WifeMother": "mère de l'épouse",
     "Spouse": "conjoint", "Declarant": "déclarant", "Officiant": "officiant",
+    "Plaintiff": "demandeur", "Defendant": "défendeur", "Judge": "juge",
 }
 
 
