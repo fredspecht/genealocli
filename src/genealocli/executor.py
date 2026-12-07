@@ -16,14 +16,15 @@ from typing import Iterator, Optional
 
 from . import conclusion_links, queries
 from .database import CODED_TABLES, next_code, resolve
-from .dates import DateError, to_stored
+from .dates import DateError, jdn_gregorian, to_stored
 from .dsl.syntax import (
     Citation, Conclude, DslSyntaxError, Evidence, FromBlock, Identify, Link,
-    ListQuery, Mention, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, Show,
+    ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, Show,
     Source, StatusChange,
     parse,
 )
-from .fr import fr
+from .age_birth import birth_interval, dmy
+from .fr import age_text, fr
 from .results import Changed, Created, DslError
 from .roles import FACT_TYPE_ROLES, OWN_ROLES
 from .relations import RELATIONS
@@ -44,6 +45,7 @@ ATTRIBUTE_FR = {"Given name": "prénom", "Family name": "nom", "Nickname": "surn
 _REF_FIELDS = frozenset({
     "source", "parent", "mention", "person", "about", "question", "place",
     "supported_by", "refuted_by", "target", "of", "involvements", "participations", "relations",
+    "ages",
 })
 
 
@@ -136,7 +138,7 @@ class Executor:
                                         target=self._code_of(v.target, node.line))
                     if isinstance(v, RelationRef)
                     else dataclasses.replace(v, code=self._code_of(v.code, node.line))
-                    if isinstance(v, RoleRef) else self._code_of(v, node.line)
+                    if isinstance(v, (RoleRef, MentionAge)) else self._code_of(v, node.line)
                     for v in value)
         return dataclasses.replace(node, **changes) if changes else node
 
@@ -413,6 +415,7 @@ class Executor:
             if sex:
                 given.append((mid, sex, f"{label} of {target}"))
         sexes = self._check_sexes(given, n.line)
+        ages = [(self._evidence_mention(a.code, citation_code, n.line), a) for a in n.ages]
         code, gen = self._new_code("evidence", n.code, n.line)
         with self._tx(n.line):
             self.conn.execute(
@@ -430,13 +433,22 @@ class Executor:
                     "INSERT INTO mention_relation (id_evidence, id_mention, id_relation_type,"
                     " id_mention_to, id_citation) VALUES (?,?,?,?,?)",
                     (eid, mid, rid, target, citation_id))
+            for mid, a in ages:
+                self.conn.execute(
+                    "INSERT INTO mention_age (id_evidence, id_mention, id_citation, years, months,"
+                    " days) VALUES (?,?,?,?,?,?)", (eid, mid, citation_id, a.years, a.months, a.days))
             for mid, sex in sexes.items():
                 self.conn.execute("UPDATE mention SET sex = ? WHERE code = ? AND sex IS NULL",
                                   (sex, mid))
             self._insert_attributes("evidence", eid, n.attributes, n.line)
             self._insert_date(n.start, "start", n.line, evidence=eid)
             self._insert_date(n.end, "end", n.line, evidence=eid)
-        return Created("evidence", code, n.line, gen)
+            computed = []
+            for mid, _ in ages:
+                person = self._retained_identification(mid)
+                if person:
+                    computed += self._births_from_ages(mid, person[0], eid)
+        return Created("evidence", code, n.line, gen, computed=computed or None)
 
     # ------------------------------------------------------------------ conclusion layer
 
@@ -481,6 +493,10 @@ class Executor:
                 qname = f"{prefix}_{re.sub(r'[^A-Za-z0-9]+', '_', fact).strip('_').lower()}" \
                     if prefix else None
                 created.append(Created("question", qcode, n.line, True, qname, label=label))
+            if mention_id is not None:
+                # A birth computed from the ages of the mention (rule 4 quater),
+                # once the Birth question exists.
+                created[-1].computed = self._births_from_ages(mention_id, pid) or None
         return created if len(created) > 1 else created[0]
 
     def _complete_conclusions(self, mention: str, person: str) -> list:
@@ -497,6 +513,9 @@ class Executor:
             " WHERE e.code IN (SELECT id_evidence FROM involvement WHERE id_mention = ?"
             "  UNION SELECT id_evidence FROM mention_relation"
             "  WHERE id_mention = ? OR id_mention_to = ?)"
+            # not the births computed from an age: their person is set (rule 4 quater)
+            " AND NOT EXISTS (SELECT 1 FROM genealogical_date d WHERE d.id_conclusion = k.code"
+            "  AND d.original_text IS NOT NULL)"
             " ORDER BY k.code COLLATE code_order", (mention, mention, mention)).fetchall()
         rows = [(*k, role_id, label, kinship) for k in found
                 for m, role_id, label, kinship in self._evidence_roles(k[5]) if m == mention]
@@ -558,6 +577,94 @@ class Executor:
                                                    f"d'après {evidence}"})
         return lines
 
+    def _births_from_ages(self, mention: str, person: str, evidence: Optional[str] = None) -> list:
+        """The mention has its person (retained identification): each age
+        given to it by an evidence (`age 60y`) makes a proposed, possible
+        conclusion on the person's Birth question, even when the question
+        already has conclusions (rule 4 quater). A birth already computed
+        (same question, main evidence and interval) is not computed again. Returns
+        the French lines of the message, {kind, text}."""
+        where, args = "a.id_mention = ?", [mention]
+        if evidence is not None:
+            where += " AND a.id_evidence = ?"
+            args.append(evidence)
+        ages = self.conn.execute(
+            "SELECT a.id_evidence, a.years, a.months, a.days, ft.label, ro.label"
+            " FROM mention_age a JOIN evidence e ON e.code = a.id_evidence"
+            " JOIN fact_type ft USING (id_fact_type)"
+            " LEFT JOIN involvement i ON i.id_evidence = a.id_evidence AND i.id_mention = a.id_mention"
+            " LEFT JOIN role ro ON ro.id_role = i.id_role"
+            f" WHERE {where} GROUP BY a.id_evidence ORDER BY a.id_evidence COLLATE code_order",
+            args).fetchall()
+        lines = []
+        if not ages:
+            return lines
+        birth = self._one("SELECT id_fact_type FROM fact_type WHERE label = 'Birth'")[0]
+        child = self._one("SELECT id_role FROM role WHERE label = 'Child'")[0]
+        gregorian = self._label_id("calendar", "Gregorian", 0)
+        for eid, years, months, days, fact, role in ages:
+            age = age_text(years, months, days)
+            when = self._one(
+                "SELECT julian_day_min, julian_day_max FROM genealogical_date"
+                " WHERE id_evidence = ? AND bound = 'start'", (eid,))
+            if when is None or when[0] is None or when[1] is None:
+                lines.append({"kind": "skip", "text": f"naissance non calculée d'après {eid} "
+                                                     f"({age}) : la preuve n'a pas de date précise"})
+                continue
+            computed = birth_interval(when[0], when[1], years, months, days)
+            if computed is None:
+                continue
+            first, last, short = computed
+            question = self._birth_question(person, birth)
+            lo, hi = jdn_gregorian(first.year, first.month, first.day), \
+                jdn_gregorian(last.year, last.month, last.day)
+            if self._one("SELECT 1 FROM conclusion k JOIN genealogical_date d"
+                         " ON d.id_conclusion = k.code AND d.bound = 'start'"
+                         " WHERE k.id_question = ? AND k.id_main_evidence = ?"
+                         " AND d.original_text IS NOT NULL AND d.julian_day_min = ?"
+                         " AND d.julian_day_max = ?", (question[0], eid, lo, hi)):
+                continue        # already computed
+            between = f"entre le {dmy(first)} et le {dmy(last)}" if first != last \
+                else f"le {dmy(last)}"
+            on = queries._dates(self.conn, "id_evidence", eid, "fr")["start"]["text"]
+            holder = f"{fr(role).lower()} à {age}" if role else age
+            because = (f"calculée d'après {eid} ({fr(fact).lower()} : {on}, {holder}) : "
+                       f"naissance {between}")
+            kid = next_code(self.conn, "conclusion")
+            self.conn.execute(
+                "INSERT INTO conclusion (code, id_question, status, confidence, justification,"
+                " id_main_evidence, participants_written, relations_written)"
+                " VALUES (?,?,'proposed','possible',?,?,1,1)", (kid, question[0], because, eid))
+            self.conn.execute("INSERT INTO conclusion_evidence VALUES (?,?,'supports')", (kid, eid))
+            self.conn.execute("INSERT INTO participation VALUES (?,?,?)", (kid, person, child))
+            self.conn.execute(
+                "INSERT INTO genealogical_date (id_calendar, id_conclusion, bound, year, month,"
+                " day, qualifier, julian_day_min, julian_day_max, original_text)"
+                " VALUES (?,?,'start',?,?,?,?,?,?,?)",
+                (gregorian, kid, first.year, first.month, first.day,
+                 "exact" if lo == hi else "between", lo, hi, short))
+            title = f"{kid} · {question[1]}" if question[1] else kid
+            made = " (question créée)" if question[2] else ""
+            lines.append({"kind": "ok", "text": f"conclu {title}{made} : {short}, proposée, "
+                                               f"possible ; {because}"})
+        return lines
+
+    def _birth_question(self, person: str, birth: int) -> tuple:
+        """(code, label, created) of the person's Birth question, created
+        when the person has none."""
+        row = self._one(
+            "SELECT q.code, q.label FROM question q JOIN question_person qp ON qp.id_question = q.code"
+            " WHERE qp.id_person = ? AND q.id_fact_type = ? ORDER BY q.code COLLATE code_order"
+            " LIMIT 1", (person, birth))
+        if row:
+            return row[0], row[1], False
+        code = next_code(self.conn, "question")
+        label = queries.question_label("Birth", queries.mention_name_of(self.conn, person) or person)
+        self.conn.execute("INSERT INTO question (code, id_fact_type, label) VALUES (?,?,?)",
+                          (code, birth, label))
+        self.conn.execute("INSERT INTO question_person VALUES (?,?)", (code, person))
+        return code, label, True
+
     def _question_types(self, n: Person) -> list:
         """[(id, label)] of the default fact types (`set default questions`):
         every new person gets one question of each, in the order of the
@@ -600,7 +707,8 @@ class Executor:
                     "INSERT INTO identification (id_mention, id_person, status, confidence,"
                     " justification) VALUES (?,?,?,?,?)",
                     (mid, pid, status, n.confidence, n.justification))
-            completions = self._complete_conclusions(mid, pid) if status == "retained" else []
+            completions = (self._complete_conclusions(mid, pid)
+                           + self._births_from_ages(mid, pid)) if status == "retained" else []
         verb = "updated" if exists else "added"
         return Changed(f"identification {n.mention} as {n.person} {verb} "
                        f"[{status}, {n.confidence}]", n.line, completions=completions or None)
@@ -931,7 +1039,8 @@ class Executor:
                 self.conn.execute(
                     "UPDATE identification SET status = ? WHERE id_mention = ? AND id_person = ?",
                     (status, mid, pid))
-                completions = self._complete_conclusions(mid, pid) if status == "retained" else []
+                completions = (self._complete_conclusions(mid, pid)
+                               + self._births_from_ages(mid, pid)) if status == "retained" else []
             return Changed(f"identification {n.target} as {n.person} is now {status}", n.line,
                            completions=completions or None)
         self._error(f"{n.target} is a {CODED_TABLES[table[0]][1]}; '{n.verb}' takes a "

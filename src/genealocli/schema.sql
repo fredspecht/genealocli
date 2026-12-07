@@ -25,7 +25,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 7;
+PRAGMA user_version = 8;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -191,6 +191,23 @@ CREATE TABLE mention_relation (
     FOREIGN KEY (id_mention, id_citation)
         REFERENCES mention (code, id_citation) ON DELETE CASCADE,
     FOREIGN KEY (id_mention_to, id_citation)
+        REFERENCES mention (code, id_citation) ON DELETE CASCADE
+);
+
+-- The age of a mention given by an evidence (`@jean as Deceased age 60y`),
+-- as written: years, months, days, each NULL when not given.
+CREATE TABLE mention_age (
+    id_evidence TEXT    NOT NULL,
+    id_mention  TEXT    NOT NULL,
+    id_citation TEXT    NOT NULL,
+    years       INTEGER CHECK (years >= 0),
+    months      INTEGER CHECK (months >= 0),
+    days        INTEGER CHECK (days >= 0),
+    PRIMARY KEY (id_evidence, id_mention),
+    CHECK (years IS NOT NULL OR months IS NOT NULL OR days IS NOT NULL),
+    FOREIGN KEY (id_evidence, id_citation)
+        REFERENCES evidence (code, id_citation) ON DELETE CASCADE,
+    FOREIGN KEY (id_mention, id_citation)
         REFERENCES mention (code, id_citation) ON DELETE CASCADE
 );
 

@@ -146,7 +146,7 @@ def test_version_4_base_is_upgraded(tmp_path):
     raw.commit()
     raw.close()
     conn = connect(str(path))
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 7
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
     sexes = dict(conn.execute("SELECT code, sex FROM mention"))
     assert sexes["M2"] == "M" and sexes["M3"] == "F" and sexes["M7"] == "M"
     assert conn.execute("SELECT COUNT(*) FROM relation_type").fetchone()[0] == len(RELATIONS)
