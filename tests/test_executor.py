@@ -66,8 +66,9 @@ def test_list_evidences(loaded):
 def test_list_evidences_of_a_person_skips_rejected_identifications(loaded):
     run(loaded, """from C1:
     mentions @m_dad
-    @e_dad = evidence Birth primary direct
-        @m_dad as Father
+    M1:
+        @e_dad = born primary direct
+            @m_dad as Father
 @dad = person from @m_dad probable "Father named in the birth record."
 identify M2 as @dad rejected improbable "Not the father."
 """)
@@ -78,8 +79,9 @@ identify M2 as @dad rejected improbable "Not the father."
 def test_list_questions_of_a_person(loaded):
     run(loaded, """from C1:
     mentions @m_dad
-    @e_dad = evidence Birth primary direct
-        @m_dad as Father
+    M1:
+        @e_dad = born primary direct
+            @m_dad as Father
 @dad = person from @m_dad probable "Father named in the birth record."
 from Q2:
     conclude proposed possible
@@ -109,8 +111,9 @@ def test_person_questions_need_an_own_role(loaded):
     makes the fact theirs (Child, Husband...), not Father, Witness..."""
     run(loaded, """from C1:
     mentions @m_dad, @m_wit
-    @e_dad = evidence Birth primary direct
-        @m_dad as Father, @m_wit as Witness
+    M1:
+        @e_dad = born primary direct
+            @m_dad as Father, @m_wit as Witness
 @dad = person from @m_dad probable
 @wit = person from @m_wit probable
 question Birth "Naissance du témoin" about @wit
@@ -153,7 +156,7 @@ def test_show_identifications_give_locator_and_source_title(loaded):
         "M1", "birth record (example)", "Civil birth record (example)", "retained", "proved")
     # a citation without locator is shown by its code
     run(loaded, 'from S1:\n    citation:\n        mentions @m\n'
-                '        evidence Birth primary direct @m as Child\n'
+                '        @m:\n            born primary direct\n'
                 'identify @m as P1 proposed possible "test"')
     (d,) = run(loaded, "show P1")
     i = d.identifications[-1]
@@ -284,10 +287,12 @@ def test_generated_codes_continue_numbering(loaded):
     ("from P1:\n    mentions @x", "needs a source, citation or question"),
     ("from C1:\n    citation", "not allowed in 'from C1:'"),
     ("from S1:\n    from C2:\n        mentions @x", "does not belong to source S1"),
-    ("from C1:\n    evidence Birth M2 as Child", "belongs to citation C2, not C1"),
-    ("from C1:\n    evidence Birthday M1 as Child", "unknown fact type 'Birthday'"),
-    ("from C1:\n    evidence Birth M1 as Cousin", "unknown role 'Cousin'"),
-    ("from C1:\n    evidence Birth M1 as Child on 1986-02-30", "day 30 out of range"),
+    ("from C1:\n    M2:\n        born", "belongs to citation C2, not C1"),
+    ("from C1:\n    mentions @x\n    M1:\n        born @x as Godfather", "not allowed for Birth"),
+    ("M9:\n    born", "unknown code M9"),
+    ("from S1:\n    M1:\n        born", "only in a citation block"),
+    ("from C1:\n    mentions @x\n    M1:\n        born @x as Cousin", "unknown role 'Cousin'"),
+    ("from C1:\n    M1:\n        born on 1986-02-30", "day 30 out of range"),
     ("from Q2:\n    conclude retained possible supported by E6", "already has a retained conclusion (K1)"),
     ("retain K4", "first write: reject K1"),
     ("link K4 replaces K2", "different questions"),
@@ -309,11 +314,11 @@ def test_statement_is_atomic_and_script_stops(loaded):
     before = loaded.conn.execute("SELECT COUNT(*) FROM evidence").fetchone()[0]
     script = ('S9 = source "kept"\n'
               "from C1:\n"
-              "    E99 = evidence Birth M1 as Child on 1986-13-01\n"
+              "    M1:\n        E99 = born on 1986-13-01\n"
               'S10 = source "never run"\n')
     with pytest.raises(DslError) as info:
         run(loaded, script)
-    assert info.value.line == 3
+    assert info.value.line == 4
     conn = loaded.conn
     assert conn.execute("SELECT COUNT(*) FROM evidence").fetchone()[0] == before
     assert conn.execute("SELECT 1 FROM source WHERE code = 'S9'").fetchone()
@@ -321,7 +326,7 @@ def test_statement_is_atomic_and_script_stops(loaded):
 
 
 def test_dates_are_stored(loaded):
-    run(loaded, 'from C3:\n    E20 = evidence Birth M3 as Child on 0002-01-12 (republican) '
+    run(loaded, 'from C3:\n    M3:\n        E20 = born on 0002-01-12 (republican)'
                 'written "12 vendémiaire an II"')
     row = loaded.conn.execute(
         "SELECT d.year, d.month, d.day, d.julian_day_min, d.original_text, c.label"
@@ -349,7 +354,7 @@ def test_creation_without_code_and_local_names(ex):
     results = run(ex, 'source "Acte" classification original:\n'
                       '    citation locator "n° 1":\n'
                       '        mentions @fred\n'
-                      '        evidence Birth primary direct @fred as Child, on 1986-05-31\n'
+                      '        @fred:\n            born on 1986-05-31 primary direct\n'
                       '@p = person from @fred proved\n'
                       'show @p')
     created = [r for r in results if isinstance(r, Created)]
@@ -361,7 +366,7 @@ def test_creation_without_code_and_local_names(ex):
     assert created[2].to_data()["name"] == "@fred"
     assert isinstance(results[-1], Dossier) and results[-1].code == "P1"
     # the names live as long as the session (the executor)
-    (r,) = run(ex, "from C1:\n    evidence Name primary direct @fred as Holder, given \"F\"")
+    (r,) = run(ex, "from C1:\n    @fred:\n        named given \"F\" primary direct")
     assert r.code == "E2"
     assert ex.names == {"@fred": "M1", "@p": "P1", "@p_name": "Q1", "@p_birth": "Q2",
                         "@p_death": "Q3"}
@@ -376,7 +381,7 @@ def test_local_name_can_open_a_block_and_be_rebound(ex):
 
 def test_block_of_a_new_question(ex):
     run(ex, 'source "A":\n    citation:\n        mentions @m\n'
-            '        @e = evidence Birth @m as Child\n'
+            '        @m:\n            @e = born\n'
             '@p = person from @m proved\n'
             'question Birth "Naissance" about @p:\n'
             '    conclude retained proved @p as Child supported by @e')
@@ -402,7 +407,7 @@ def test_mentions_creates_one_mention_per_name(ex):
     results = run(ex, 'source "Acte de mariage":\n'
                       '    citation locator "n° 12":\n'
                       '        mentions @jean, @marie @temoin\n'
-                      '        evidence Marriage primary direct @jean as Husband, @marie as Wife\n'
+                      '        @jean:\n            married @marie primary direct\n'
                       'person from @temoin possible')
     mentions = [(r.code, r.name) for r in results if isinstance(r, Created) and r.kind == "mention"]
     assert mentions == [("M1", "@jean"), ("M2", "@marie"), ("M3", "@temoin")]

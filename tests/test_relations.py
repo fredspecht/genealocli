@@ -15,16 +15,19 @@ BASE = """\
 source "Register":
     citation locator "baptism Marie":
         mentions @b_marie, @b_pierre, @b_anne
-        evidence Baptism primary direct @b_marie as Baptized, @b_pierre as Father, @b_anne as Mother
+        @b_marie:
+            baptized primary direct
+                @b_pierre as Father, @b_anne as Mother
     citation locator "baptism Joseph":
         mentions @j_joseph, @j_pierre, @j_anne, @j_jean
-        evidence Baptism primary direct @j_joseph as Baptized, @j_pierre as Father,
-            @j_anne as Mother, @j_jean as Godfather, @j_jean as Uncle of @j_joseph
+        @j_joseph:
+            baptized primary direct
+                @j_pierre as Father, @j_anne as Mother, @j_jean as Godfather, @j_jean as Uncle of @j_joseph
     citation locator "death Pierre":
         mentions @d_pierre, @d_anne, @d_marie, @d_jean
-        @ed = evidence Death primary direct @d_pierre as Deceased, @d_marie as Declarant,
-            @d_anne as Wife of @d_pierre, @d_marie as Daughter of @d_pierre,
-            @d_jean as Brother of @d_pierre
+        @d_pierre:
+            @ed = died primary direct
+                @d_marie as Declarant, @d_anne as Wife of @d_pierre, @d_marie as Daughter of @d_pierre, @d_jean as Brother of @d_pierre
 @pierre = person from @b_pierre proved
 @anne = person from @b_anne proved
 @marie = person from @b_marie proved
@@ -68,20 +71,21 @@ def test_reference_table_follows_the_list(ex):
 # ------------------------------------------------------------------ syntax
 
 def test_parse_role_and_link():
-    (block,) = parse("from C1:\n    evidence Death M1 as Deceased, M2 as Daughter of m1").statements
-    (ev,) = block.items
+    (block,) = parse("from C1:\n    M1:\n        died M2 as Daughter of m1").statements
+    (ev,) = block.items[0].items
     assert ev.involvements == (RoleRef("M1", "Deceased"),)
     assert ev.relations == (RelationRef("M2", "Daughter", "M1"),)
 
 
-def test_evidence_with_links_only():
-    (block,) = parse("from C1:\n    evidence Name M2 as Son of M1").statements
-    assert block.items[0].involvements == () and len(block.items[0].relations) == 1
+def test_subject_with_a_link():
+    (block,) = parse("from C1:\n    M2:\n        named M2 as Son of M1").statements
+    ev = block.items[0].items[0]
+    assert ev.involvements == (RoleRef("M2", "Holder"),) and len(ev.relations) == 1
 
 
 def test_link_needs_a_mention_after_of():
     with pytest.raises(DslSyntaxError, match="expected a mention code"):
-        parse("from C1:\n    evidence Name M2 as Son of")
+        parse("from C1:\n    M2:\n        named M1 as Son of")
 
 
 def test_link_in_a_conclusion():
@@ -111,25 +115,25 @@ def test_sex_of_the_mentions_from_roles_and_links(ex):
 def test_contrary_sex_is_refused(ex):
     with pytest.raises(DslError, match=r"M10 is already female \(E3: Daughter of M8\); "
                                        r"Son of M8 would make it male"):
-        run(ex, "from C3:\n    evidence Name M10 as Son of M8")
+        run(ex, "from C3:\n    M10:\n        named M10 as Son of M8")
     with pytest.raises(DslError, match="M1 is male"):
-        run(ex, "from C1:\n    evidence Name M1 as Son of M2, M1 as Daughter of M2")
+        run(ex, "from C1:\n    M1:\n        named M1 as Son of M2, M1 as Daughter of M2")
 
 
 def test_duplicate_link_in_an_evidence_is_refused(ex):
     with pytest.raises(DslError, match="duplicate link: M10 as Daughter of M8"):
-        run(ex, "from C3:\n    evidence Name M10 as Daughter of M8, M10 as daughter of M8")
+        run(ex, "from C3:\n    M10:\n        named M10 as Daughter of M8, M10 as daughter of M8")
     # the same link in another evidence is another statement of the document
-    run(ex, "from C3:\n    evidence Name M10 as Daughter of M8")
+    run(ex, "from C3:\n    M10:\n        named M10 as Daughter of M8")
 
 
 def test_unknown_link_self_link_and_other_citation(ex):
     with pytest.raises(DslError, match="unknown link 'Foo'; known links: Father, Mother"):
-        run(ex, "from C3:\n    evidence Name M10 as Foo of M8")
+        run(ex, "from C3:\n    M10:\n        named M10 as Foo of M8")
     with pytest.raises(DslError, match="cannot be linked to itself"):
-        run(ex, "from C3:\n    evidence Name M10 as Daughter of M10")
+        run(ex, "from C3:\n    M10:\n        named M10 as Daughter of M10")
     with pytest.raises(DslError, match="M1 belongs to citation C1, not C3"):
-        run(ex, "from C3:\n    evidence Name M10 as Daughter of M1")
+        run(ex, "from C3:\n    M10:\n        named M10 as Daughter of M1")
 
 
 def test_version_4_base_is_upgraded(tmp_path):
@@ -150,7 +154,7 @@ def test_version_4_base_is_upgraded(tmp_path):
     sexes = dict(conn.execute("SELECT code, sex FROM mention"))
     assert sexes["M2"] == "M" and sexes["M3"] == "F" and sexes["M7"] == "M"
     assert conn.execute("SELECT COUNT(*) FROM relation_type").fetchone()[0] == len(RELATIONS)
-    run(Executor(conn), "from C3:\n    evidence Name M10 as Daughter of M8")
+    run(Executor(conn), "from C3:\n    M10:\n        named M10 as Daughter of M8")
 
 
 # ------------------------------------------------------------------ show
@@ -180,7 +184,7 @@ def test_show_mention_gives_links_both_ways_and_sex(ex):
 
 
 def test_mention_with_a_link_only_lists_its_evidence(ex):
-    run(ex, "from C3:\n    evidence Name M9 as Holder, M10 as Daughter of M9")
+    run(ex, "from C3:\n    M9:\n        named M10 as Daughter of M9")
     (m,) = run(ex, "show M10")
     assert [(e["code"], e["roles"]) for e in m.evidences] == [
         ("E3", ["Declarant"]), ("E4", [])]
@@ -189,7 +193,7 @@ def test_mention_with_a_link_only_lists_its_evidence(ex):
 def test_person_sex(ex):
     assert run(ex, "show P3")[0].sex == {"value": "F", "mentions": [{"mention": "M10", "sex": "F"}]}
     assert run(ex, "show P4")[0].sex["value"] is None
-    run(ex, "from C1:\n    evidence Name M1 as Son of M2")       # M1 is Marie's baptism
+    run(ex, "from C1:\n    M1:\n        named M1 as Son of M2")       # M1 is Marie's baptism
     sex = run(ex, "show P3")[0].sex
     assert sex["value"] == "conflict" and {m["mention"] for m in sex["mentions"]} == {"M1", "M10"}
 
@@ -215,7 +219,7 @@ def test_siblings_from_common_parents(ex):
 
 def test_parent_from_a_link_only(ex):
     run(ex, "source \"Census\":\n    citation:\n        mentions @x, @y\n"
-            "        evidence Residence @x as Holder, @y as Son of @x\n"
+            "        @x:\n            lived at \"Paris\" @y as Son of @x\n"
             "@px = person from @x proved\n@py = person from @y proved")
     child = run(ex, "show P7")[0].family
     assert [(p["role"], p["code"], p["evidence"]) for p in child["parents"]] == [
@@ -228,7 +232,7 @@ def test_parent_from_a_link_only(ex):
 # ------------------------------------------------------------------ console
 
 def test_completion_offers_links_in_an_evidence(ex):
-    text = "from C3:\n    evidence Death M8 as Deceased, M10 as Daugh"
+    text = "from C3:\n    M8:\n        died M10 as Daugh"
     items = complete(text, len(text), ex.conn)["items"]
     assert [(i["text"], i["kind"]) for i in items] == [("Daughter", "lien"), ("DaughterInLaw", "lien")]
     text = "conclude Q1 proved P1 as Daugh"

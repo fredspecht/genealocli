@@ -14,8 +14,10 @@ from genealocli.web.server import Console
 CONTEXT = '''source "Mariage Muller-Roth":
     citation locator "acte 12":
         mentions @m_jean, @m_anne, @m_x
-        evidence Name primary direct @m_jean as Holder, given "Jean", family "Muller"
-        evidence Name primary direct @m_anne as Holder, given "Anne", family "Roth"
+        @m_jean:
+            named given "Jean", family "Muller" primary direct
+        @m_anne:
+            named given "Anne", family "Roth" primary direct
 '''
 
 

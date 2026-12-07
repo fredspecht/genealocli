@@ -41,14 +41,14 @@ def test_reference_tables_follow_the_list(ex):
 
 def test_role_not_allowed_for_the_fact_type_of_an_evidence(ex):
     with pytest.raises(DslError) as err:
-        run(ex, "from C1:\n    evidence Birth M1 as Godfather")
+        run(ex, "from C1:\n    M1:\n        born M2 as Godfather")
     assert "role Godfather is not allowed for Birth; allowed roles: Child, Father, Mother" \
         in str(err.value)
-    run(ex, "from C1:\n    evidence Baptism M1 as Baptized, M2 as Godfather")
+    run(ex, "from C1:\n    M1:\n        baptized M2 as Godfather")
 
 
 def test_role_not_allowed_for_the_fact_type_of_a_conclusion(ex):
-    run(ex, "from C1:\n    evidence Birth M1 as Child\nperson from M1 proved\n"
+    run(ex, "from C1:\n    M1:\n        born\nperson from M1 proved\n"
             'question Marriage "m" about P1')
     with pytest.raises(DslError) as err:
         run(ex, "conclude Q4 possible P1 as Child supported by E1")   # Q1-Q3: default questions
@@ -58,19 +58,19 @@ def test_role_not_allowed_for_the_fact_type_of_a_conclusion(ex):
 
 def test_old_label_is_an_unknown_role(ex):
     with pytest.raises(DslError) as err:
-        run(ex, 'from C1:\n    evidence Baptism M1 as "Baptized person"')
+        run(ex, 'from C1:\n    M1:\n        baptized M2 as "Baptized person"')
     assert "unknown role 'Baptized person'" in str(err.value)
 
 
 def test_a_quoted_role_still_parses():
-    (fb,) = parse('from C1:\n    evidence Baptism M1 as "Baptized"').statements
-    assert fb.items[0].involvements == (RoleRef("M1", "Baptized"),)
+    (fb,) = parse('from C1:\n    M1:\n        baptized M2 as "Godfather"').statements
+    assert fb.items[0].items[0].involvements == (RoleRef("M1", "Baptized"), RoleRef("M2", "Godfather"))
 
 
 def test_version_3_base_is_upgraded(tmp_path):
     path = tmp_path / "base.db"
     conn = connect(str(path))
-    run(Executor(conn), BASE + "        evidence Baptism M1 as Baptized\n")
+    run(Executor(conn), BASE + "        M1:\n            baptized\n")
     conn.close()
     raw = sqlite3.connect(path)       # back to version 3
     raw.execute("UPDATE role SET label = 'Baptized person' WHERE label = 'Baptized'")
@@ -99,9 +99,13 @@ FAMILY = """\
 source "Register":
     citation locator "f. 1":
         mentions @mh, @mw, @mhf, @mhm, @mwf
-        @em = evidence Marriage @mh as Husband, @mw as Wife, @mhf as HusbandFather, @mhm as HusbandMother, @mwf as WifeFather
+        @mh:
+            @em = married @mw
+                @mhf as HusbandFather, @mhm as HusbandMother, @mwf as WifeFather
         mentions @md, @ms, @mdf
-        @ed = evidence Death @md as Deceased, @ms as Spouse, @mdf as Father
+        @md:
+            @ed = died
+                @ms as Spouse, @mdf as Father
 question Marriage "m":
     conclude retained proved @h as Husband, @w as Wife, @pa as HusbandFather, @ma as HusbandMother, @wf as WifeFather supported by @em
 question Death "d":
@@ -150,9 +154,10 @@ def _texts(text, conn, kind="rôle"):
 
 
 def test_completion_offers_the_roles_of_the_fact_type(base):
-    assert _texts("from C1:\n    evidence Baptism M1 as ", base) == [
+    assert _texts("from C1:\n    M1:\n        baptized M2 as ", base) == [
         "Baptized", "Father", "Godfather", "Godmother", "Mother", "Officiant", "Witness"]
-    assert _texts("from C1:\n    evidence Name M1 as ", base) == ["Holder"]
+    assert _texts("from C1:\n    M1:\n        named M2 as ", base) == ["Holder"]
+    assert "Wife" in _texts("from C1:\n    M1:\n        married M3 M2 as ", base)
     # conclusion: the fact type of the question (Q4 is a Baptism, Q1 a Name)
     assert "Baptized" in _texts("from Q4:\n    conclude possible P1 as ", base)
     assert "Child" not in _texts("from Q4:\n    conclude possible P1 as ", base)

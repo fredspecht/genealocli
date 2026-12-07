@@ -14,7 +14,7 @@ import sqlite3
 from typing import Optional
 
 from .database import CODED_TABLES
-from .dsl.syntax import CONSOLE_COMMANDS, KEYWORDS, DslSyntaxError, normalize_code, parse
+from .dsl.syntax import CONSOLE_COMMANDS, KEYWORDS, VERBS, DslSyntaxError, normalize_code, parse
 from .help import KEYWORD_DOC, KIND_LABEL, STATEMENT_TOPIC, TOPIC_BY_NAME
 from .results import DslError
 
@@ -25,13 +25,14 @@ _NAME_DEF = re.compile(r"(@[A-Za-z][A-Za-z0-9_-]*)\s*=\s*([A-Za-z]+)")
 # `mentions @jean, @paul`: several mentions named on one line.
 _MENTIONS_LINE = re.compile(r"^\s*mentions\b(.*)$", re.I | re.M)
 _KIND_OF_KEYWORD = {"source": "source", "citation": "citation", "place": "place",
-                    "mention": "mention", "evidence": "evidence", "person": "person",
-                    "question": "question", "conclude": "conclusion"}
+                    "mention": "mention", "person": "person",
+                    "question": "question", "conclude": "conclusion",
+                    **{verb: "evidence" for verb in VERBS}}
 _PROBE = "Zq9probe"
 
 # Errors raised at the statement keyword once the statement is over: they do
 # not mean that the last word is wrong.
-_END_RULES = ("evidence needs at least one", "conclude needs a 'supported by'",
+_END_RULES = ("conclude needs a 'supported by'",
               "expected an indented block")
 
 # Words of the "expected ..." messages of the parser -> kinds of codes.
@@ -47,16 +48,18 @@ _EXPECTED_KINDS = (
 )
 
 # Reference lists of the base offered for a NAME, by the word before it.
-_NAME_TABLES = {"evidence": "fact_type", "question": "fact_type", "as": "role",
+_NAME_TABLES = {"question": "fact_type", "as": "role",
                 "attribute": "attribute_type"}
 _NAME_LABEL = {"fact_type": "type de fait", "role": "rôle",
                "attribute_type": "type d'attribut", "relation_type": "lien"}
 
 _LIST_TAIL = re.compile(r"\b(by|about)\s+[A-Za-z0-9_\-]+(?:\s*,\s*[A-Za-z0-9_\-]+)*\s*,\s*$",
                         re.I)
-_BLOCK_ITEMS = {"source": {"citation", "from"}, "citation": {"mention", "mentions", "evidence"},
-                "question": {"conclude"}}
+_BLOCK_ITEMS = {"source": {"citation", "from"}, "citation": {"mentions"},
+                "question": {"conclude"}, "mention": set(VERBS)}
 _FROM_LINE = re.compile(r"\s*from\s+(@?[A-Za-z][A-Za-z0-9_-]*)\s*:\s*$", re.I)
+# A mention block: `@peter:` or `M7:`.
+_MENTION_HEAD = re.compile(r"\s*(@?[A-Za-z][A-Za-z0-9_-]*)\s*:\s*$")
 # A creation that opens its own block: `source "Acte":`, `@q = question ...:`.
 _HEAD_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?(source|citation|question)\b.*:\s*$",
                         re.I)
@@ -230,7 +233,7 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
                 if label.lower().startswith(low) or shown.startswith(word):
                     items.append({"text": shown, "kind": _NAME_LABEL[table],
                                   "meta": _NAME_LABEL[table]})
-        if table == "role" and current_statement(before) == "evidence" and conn is not None:
+        if table == "role" and current_statement(before) in VERBS and conn is not None:
             # in an evidence, `MENTION as LINK of MENTION` too
             for label, _, _, text in _relation_labels(conn):
                 if label.lower().startswith(low):
@@ -251,7 +254,7 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
         base_kinds = kinds or ()
         if role_pos:
             stmt = current_statement(before)
-            kinds = (kinds or ()) + (("mention",) if stmt == "evidence" else ("person",))
+            kinds = (kinds or ()) + (("mention",) if stmt in VERBS else ("person",))
         role_kinds = set(kinds[len(base_kinds):]) if role_pos and kinds else set()
         for code, kind in codes.items():
             if _code_match(code, word) and (kinds is None or kind in kinds):
@@ -265,6 +268,22 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
         allowed = _BLOCK_ITEMS.get(kind)
         if allowed is not None:
             keywords = [k for k in keywords if k in allowed]
+        if kind == "citation":
+            # a mention block: `@peter:` then its evidences; the mentions of
+            # the citation, or the names of the text when it is being created
+            own = None
+            if not owner.startswith("@:") and conn is not None:
+                cit = codes.get(normalize_code(owner)) and normalize_code(
+                    (names or {}).get(owner, owner))
+                own = {r[0] for r in conn.execute(
+                    "SELECT code FROM mention WHERE id_citation = ?", (cit,))}
+            for code, ckind in codes.items():
+                if ckind != "mention" or not (_code_match(code, word) or not word):
+                    continue
+                if not code.startswith("@") and (own is None or code not in own):
+                    continue
+                items.append({"text": code + ":", "kind": "mention",
+                              "meta": "bloc de mention (puis un verbe : born, buried…)"})
 
     for k in keywords:
         if k == low:
@@ -282,7 +301,6 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     return out
 
 
-_EV_TYPE = re.compile(r'\bevidence\s+("[^"]*"|[A-Za-z]\w*)', re.I)
 _CONCLUDE_Q = re.compile(r"\bconclude\s+(@?[A-Za-z][A-Za-z0-9_-]*)", re.I)
 _QUESTION_HEAD = re.compile(
     r'\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?question\s+("[^"]*"|[A-Za-z]\w*)', re.I)
@@ -309,20 +327,19 @@ def _question_type(prefix: str, conn, names: Optional[dict], ref: str) -> Option
 
 
 def _context_fact_type(prefix: str, conn, names: Optional[dict]) -> Optional[str]:
-    """Fact type of the evidence or conclusion being typed: written after
-    `evidence`, or that of the question of the conclusion (`conclude Q1`,
-    `from Q1:`, `question Birth ...:`)."""
+    """Fact type of the evidence or conclusion being typed: given by the
+    verb of the evidence (`buried`), or that of the question of the
+    conclusion (`conclude Q1`, `from Q1:`, `question Birth ...:`)."""
     lines = prefix.split("\n")
     for i in range(len(lines) - 1, -1, -1):
         m = _STMT_LINE.match(lines[i])
-        if m and m.group(1).lower() in ("evidence", "conclude"):
+        if m and (m.group(1).lower() in VERBS or m.group(1).lower() == "conclude"):
             break
     else:
         return None
     stmt = "\n".join(lines[i:])
-    if m.group(1).lower() == "evidence":
-        t = _EV_TYPE.search(stmt)
-        return t.group(1).strip('"') if t else None
+    if m.group(1).lower() in VERBS:
+        return VERBS[m.group(1).lower()][0]
     q = _CONCLUDE_Q.search(stmt)
     if q:
         fact = _question_type(prefix, conn, names, q.group(1))
@@ -368,7 +385,9 @@ def _block_owner(prefix: str) -> Optional[str]:
             if m:
                 return m.group(1)
             m = _HEAD_LINE.match(line)
-            return "@:" + m.group(1).lower() if m else None
+            if m:
+                return "@:" + m.group(1).lower()
+            return "@:mention" if _MENTION_HEAD.match(line) else None
     return None
 
 

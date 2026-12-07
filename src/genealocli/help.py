@@ -131,10 +131,11 @@ TOPICS = (
            'source "Registre paroissial d\'Ittenheim":\n'
            '    citation locator "folio 12" text "baptisé le 20 octobre 1986":\n'
            '        mentions @m\n'
-           '        evidence Baptism primary direct @m as Baptized, on 20/10/1986',
+           '        @m:\n'
+           '            baptized on 20/10/1986 primary direct',
            'list citations of S1',
        ),
-       see=("source", "from", "mention", "evidence"),
+       see=("source", "from", "mention", "verbs"),
        aliases=("citations", "extrait", "passage", "cite", "citer")),
 
     _T("place", "place : créer un lieu normalisé", "Couche source",
@@ -159,7 +160,7 @@ TOPICS = (
        "ou une question",
        signature="from CODE:  ou  source/citation/question …:   puis éléments indentés",
        syntax='source …:   ou   from SOURCE:      citation …   (et son bloc)\n'
-              'citation …: ou   from CITATION:    mentions …   et   evidence …\n'
+              'citation …: ou   from CITATION:    mentions …   et   @mention: (preuves)\n'
               'question …: ou   from QUESTION:    conclude …   (sans code de question)',
        text="Une création de source, de citation ou de question terminée par « : » "
             "ouvre le bloc du nouvel objet. from CODE: (ou from @nom:) rouvre le bloc "
@@ -172,12 +173,12 @@ TOPICS = (
            'source "Acte de naissance" classification original:\n'
            '    citation locator "acte n° 1234":\n'
            '        mentions @m\n'
-           '        evidence Birth primary direct\n'
-           '            @m as Child, on 31/05/1986, at "Strasbourg"',
+           '        @m:\n'
+           '            born on 31/05/1986 at "Strasbourg" primary direct',
            'from Q1:\n'
            '    conclude retained proved supported by E1',
        ),
-       see=("citation", "evidence", "conclude", "console"),
+       see=("citation", "verbs", "conclude", "console"),
        aliases=("bloc", "block", "blocs", "indentation")),
 
     # ------------------------------------------------------------- evidence layer
@@ -200,64 +201,88 @@ TOPICS = (
            'from C1:\n'
            '    mentions @jean',
        ),
-       see=("evidence", "person", "identify"),
+       see=("verbs", "person", "identify"),
        aliases=("mentions", "individu", "personnes nommées")),
 
-    _T("evidence", "evidence : saisir une preuve", "Couche preuve",
-       "ce qu'une citation affirme : un fait, ses mentions, sa date et son lieu tels "
-       "qu'écrits",
-       signature="[@nom =] evidence TYPE [primary|secondary] [direct|indirect] "
-                 "MENTION as ROLE [age ÂGE] | MENTION as LIEN of MENTION [on DATE] [until DATE] "
-                 "[at \"lieu écrit\"] [given …] [note \"…\"]",
-       syntax='from CITATION:\n'
-              '    [@nom =] evidence TYPE_DE_FAIT\n'
-              '        [primary | secondary] [direct | indirect]\n'
-              '        MENTION as ROLE { , MENTION as ROLE }\n'
-              '        MENTION as LIEN of MENTION { , … }      (au moins un rôle ou un lien)\n'
-              '        [on DATE] [until DATE] [at "lieu tel qu\'écrit"]\n'
-              '        [age ÂGE]           (âge de la dernière MENTION as …)\n'
-              '        [given "…"] [family "…"] [nickname "…"] [occupation "…"]\n'
-              '        [attribute TYPE "valeur"] [note "…"]',
-       text="Une preuve (evidence) dit ce qu'une citation affirme, sans l'interpréter. "
-            "Elle n'existe que dans le bloc d'une citation. TYPE_DE_FAIT est un fait "
-            "connu de la base (Birth, Baptism, Marriage, Death, Burial, Name, "
-            "Occupation, Residence, Judgment). Au moins une clause MENTION as ROLE ou "
-            "MENTION as LIEN of MENTION (voir help relations) est obligatoire, avec des "
-            "mentions de la même citation. primary/secondary "
-            "est la qualité de l'information (témoin direct ou non), direct/indirect "
-            "dit si elle répond directement à la question. La date peut garder sa "
-            "forme écrite (written), le lieu reste du texte libre. age donne l'âge "
-            "que le document attribue à une mention : en années (60y), mois (10m) "
-            "et jours (5d), seuls ou combinés dans cet ordre (57y10m5d) ; il vaut "
-            "pour la mention de la dernière clause MENTION as … écrite avant lui, "
-            "et une mention n'a qu'un âge par preuve. Quand la mention a sa personne "
-            "(person from, identify … retained), l'âge crée une conclusion proposée, "
-            "possible, sur la question Naissance : 60 ans le 31/05/1986 donne « vers "
-            "1926 » (entre le 01/06/1925 et le 31/05/1926), même si la question a déjà "
-            "des conclusions. Les clauses sont "
-            "séparées par des virgules facultatives et peuvent continuer sur les "
-            "lignes suivantes, plus indentées.",
+    _T("verbs", "preuves : bloc de mention et verbes", "Couche preuve",
+       "ce qu'une citation affirme d'une mention : un verbe (born, buried…), les autres "
+       "mentions, la date et le lieu tels qu'écrits",
+       signature="@MENTION:  puis  [@nom =] VERBE [MENTION [as Husband|Wife]] [on DATE] "
+                 "[at \"lieu écrit\"] [age ÂGE] [primary|secondary] [direct|indirect] "
+                 "[MENTION as ROLE] [MENTION as LIEN of MENTION] [given …] [note \"…\"]",
+       syntax='citation …:   ou   from CITATION:\n'
+              '    mentions @sujet, @autre\n'
+              '    @sujet:                                (bloc de mention, ou M7:)\n'
+              '        [@nom =] VERBE [compléments]       (une ligne par preuve)\n'
+              '            [primary | secondary] [direct | indirect]\n'
+              '            [on DATE] [until DATE] [at "lieu tel qu\'écrit"]\n'
+              '            [age ÂGE]          (âge de la dernière mention nommée)\n'
+              '            [MENTION as ROLE] [MENTION as LIEN of MENTION]\n'
+              '            [given "…"] [family "…"] [nickname "…"] [occupation "…"]\n'
+              '            [attribute TYPE "valeur"] [note "…"]\n'
+              '\n'
+              'verbe               type de fait   rôle du sujet\n'
+              'born                Birth          Child\n'
+              'baptized            Baptism        Baptized\n'
+              'married MENTION     Marriage       Husband (MENTION : Wife)\n'
+              'died                Death          Deceased\n'
+              'buried              Burial         Deceased\n'
+              'named               Name           Holder\n'
+              'worked as "…"       Occupation     Holder (profession)\n'
+              'lived at "…"        Residence      Holder (lieu)\n'
+              'testified           Judgment       Witness\n'
+              'sued MENTION        Judgment       Plaintiff (MENTION : Defendant)\n'
+              'judged              Judgment       Judge',
+       text="Une preuve dit ce qu'une citation affirme, sans l'interpréter. Elle "
+            "s'écrit dans le bloc d'une mention (@pierre: ou M7:), lui-même dans le "
+            "bloc de sa citation (ou seul, par le code de la mention). Chaque ligne "
+            "du bloc est une preuve et commence par un verbe, qui donne le type de "
+            "fait et le rôle de la mention du bloc, le sujet : buried fait une "
+            "inhumation (Burial) dont le sujet est le défunt (Deceased). married et "
+            "sued prennent une deuxième mention : @jean: married @anne fait de Jean "
+            "l'époux et d'Anne l'épouse ; @anne: married @jean as Husband part de "
+            "l'épouse. worked as \"tisserand\" donne la profession, lived at \"Barr\" "
+            "le lieu. Les autres personnes de l'acte (père, mère, témoin, parrain…) "
+            "s'écrivent MENTION as ROLE (help roles), et les liens MENTION as LIEN "
+            "of MENTION (help relations), sur la ligne du verbe ou sur les lignes "
+            "suivantes, plus indentées ; toutes les mentions viennent de la même "
+            "citation et doivent avoir été créées avec mentions. Le sujet ne prend "
+            "pas d'autre rôle dans la même preuve. primary/secondary est la "
+            "qualité de l'information (témoin direct ou non), direct/indirect dit si "
+            "elle répond directement à la question. La date peut garder sa forme "
+            "écrite (written), le lieu reste du texte libre. age donne l'âge que le "
+            "document attribue à la dernière mention nommée : le sujet (ou la "
+            "mention de married et sued) juste après le verbe, sinon la mention de "
+            "la dernière clause MENTION as … ; en années (60y), mois (10m) et jours "
+            "(5d), seuls ou combinés dans cet ordre (57y10m5d), un âge par mention "
+            "et par preuve. Quand la mention a sa personne (person from, identify … "
+            "retained), l'âge crée une conclusion proposée, possible, sur la question "
+            "Naissance : 60 ans le 31/05/1986 donne « vers 1926 », même si la "
+            "question a déjà des conclusions. Les clauses sont séparées par des "
+            "virgules facultatives.",
        examples=(
            'from C1:\n'
            '    mentions @fred\n'
-           '    evidence Birth primary direct\n'
-           '        @fred as Child, on 31/05/1986 written "31 mai 1986", at "Strasbourg"\n'
-           '    evidence Name primary direct\n'
-           '        @fred as Holder, given "Frédéric", family "Specht"',
+           '    @fred:\n'
+           '        born on 31/05/1986 written "31 mai 1986" at "Strasbourg" primary direct\n'
+           '        named given "Frédéric" family "Specht" primary direct',
            'from C2:\n'
            '    mentions @jean, @marie\n'
-           '    evidence Marriage primary direct\n'
-           '        @jean as Husband age 25y, @marie as Wife age 21y,\n'
-           '        on 18/06/1955, at "Ittenheim"',
+           '    @jean:\n'
+           '        married @marie age 21y on 18/06/1955 at "Ittenheim" primary direct\n'
+           '            @jean as Husband age 25y',
            'from C3:\n'
-           '    mentions @jean\n'
-           '    evidence Death primary direct\n'
-           '        @jean as Deceased on 31/05/1986 at "Barr" age 60y',
+           '    mentions @peter, @anna, @hans\n'
+           '    @peter:\n'
+           '        buried on 01/02/1665 at "Heiligenstein" age 60y primary direct\n'
+           '            @anna as Spouse, @hans as Witness, @anna as Widow of @peter',
        ),
-       see=("mention", "dates", "attributes", "values", "conclude"),
-       aliases=("preuve", "preuves", "fait", "faits", "naissance", "baptême",
-                "mariage", "décès", "primary", "secondary", "direct", "indirect",
-                "âge", "age")),
+       see=("mention", "roles", "relations", "dates", "attributes", "values", "conclude"),
+       aliases=("verbes", "verbe", "preuve", "preuves", "fait", "faits", "naissance",
+                "baptême", "mariage", "décès", "inhumation", "primary", "secondary",
+                "direct", "indirect", "âge", "age", "born", "baptized", "married",
+                "died", "buried", "named", "worked", "lived", "testified", "sued",
+                "judged")),
 
     # ------------------------------------------------------------- conclusion layer
     _T("person", "person : créer une personne", "Couche conclusion",
@@ -474,7 +499,7 @@ TOPICS = (
        examples=("list sources", "list places", "list citations", "list citations of S1",
                  "list questions", "list questions of P1", "list evidences",
                  "list evidences of C1", "list evidences of P1"),
-       see=("show", "source", "citation", "place", "question", "evidence"),
+       see=("show", "source", "citation", "place", "question", "verbs"),
        aliases=("lister", "liste", "requête", "requêtes", "query", "sources",
                 "places", "citations")),
 
@@ -552,7 +577,7 @@ TOPICS = (
            'on 12/01/0002 (republican) written "12 vendémiaire an II"',
            'on 1986-05-31',
        ),
-       see=("evidence", "conclude"),
+       see=("verbs", "conclude"),
        aliases=("date", "on", "until", "written", "about", "before", "after",
                 "between", "calendrier", "julian", "republican", "gregorian",
                 "républicain", "julien")),
@@ -567,14 +592,14 @@ TOPICS = (
             "voulu (cet ordre est conservé). given, family, nickname et occupation "
             "sont des raccourcis ; attribute TYPE \"valeur\" couvre les autres types "
             "d'attributs connus de la base. Le nom d'une personne est une preuve "
-            "(evidence Name) puis une conclusion (question Name).",
+            "(named, type de fait Name) puis une conclusion (question Name).",
        examples=(
            'from C1:\n'
-           '    evidence Name primary direct\n'
-           '        M1 as Holder, given "Frédéric", family "Specht"',
+           '    M1:\n'
+           '        named given "Frédéric" family "Specht" primary direct',
            'occupation "cultivateur"',
        ),
-       see=("evidence", "conclude"),
+       see=("verbs", "conclude"),
        aliases=("attribut", "attribute", "given", "family", "nickname", "occupation",
                 "nom", "prénom", "surnom", "profession", "métier", "name")),
 
@@ -615,7 +640,7 @@ TOPICS = (
             "improbable. Les types de faits, rôles (voir help roles) et types "
             "d'attributs sont des listes de la base : Tab les propose pendant la saisie.",
        examples=('conclude Q1 retained probable P1 as Child supported by E1',),
-       see=("conclude", "identify", "evidence", "source"),
+       see=("conclude", "identify", "verbs", "source"),
        aliases=("valeur", "statuts", "status", "confiance", "confidence", "proved",
                 "probable", "possible", "improbable", "retained", "proposed",
                 "rejected", "classification", "classif", "original", "derivative",
@@ -641,13 +666,14 @@ TOPICS = (
             "parents, Godfather et Godmother donnent aussi le sexe de la mention. "
             "Pour dire qu'une mention est la fille, le frère… d'une autre, voir "
             "help relations.",
-       examples=('from C1:\n    evidence Baptism primary direct M1 as Baptized, '
-                 'M2 as Father, M3 as Mother, M4 as Godfather',
-                 'from C1:\n    evidence Marriage primary direct M1 as Husband, '
-                 'M2 as Wife, M3 as HusbandFather, M4 as WifeMother',
-                 'from C2:\n    evidence Judgment primary direct @roth as Plaintiff, '
-                 '@weber as Defendant,\n        @jean as Witness age 50y, on 12/03/1950'),
-       see=("evidence", "relations", "conclude", "values"),
+       examples=('from C1:\n    M1:\n        baptized primary direct\n'
+                 '            M2 as Father, M3 as Mother, M4 as Godfather',
+                 'from C1:\n    M1:\n        married M2 primary direct\n'
+                 '            M3 as HusbandFather, M4 as WifeMother',
+                 'from C2:\n    @roth:\n        sued @weber on 12/03/1950 primary direct\n'
+                 '            @jean as Witness age 50y',
+                 'from C2:\n    @jean:\n        testified age 50y on 12/03/1950 primary direct'),
+       see=("verbs", "relations", "conclude", "values"),
        aliases=("rôle", "rôles", "role", "roles", "parenté", "famille", "Child", "Baptized",
                 "Father", "Mother", "Husband", "Wife", "Deceased", "Spouse", "Witness",
                 "Godfather", "Godmother", "Holder", "Declarant", "Officiant",
@@ -676,12 +702,12 @@ TOPICS = (
             "reprend les liens de sa preuve principale entre les personnes des "
             "mentions, ou les écrit : conclude … P1 as Son of P2 supported by E4 "
             "(help conclude).",
-       examples=('from C3:\n    evidence Death primary direct @pierre as Deceased, '
-                 '@marie as Declarant,\n        @marie as Daughter of @pierre, '
-                 '@anne as Widow of @pierre, on 04/01/1802',
-                 'from C2:\n    evidence Baptism primary direct @joseph as Baptized, '
-                 '@jean as Godfather,\n        @jean as Uncle of @joseph'),
-       see=("evidence", "roles", "show"),
+       examples=('from C3:\n    @pierre:\n        died on 04/01/1802 primary direct\n'
+                 '            @marie as Declarant, @marie as Daughter of @pierre,\n'
+                 '            @anne as Widow of @pierre',
+                 'from C2:\n    @joseph:\n        baptized primary direct\n'
+                 '            @jean as Godfather, @jean as Uncle of @joseph'),
+       see=("verbs", "roles", "show"),
        aliases=("relation", "sexe", "sex",
                 "fratrie", "frère", "sœur", "fille", "fils", "tante", "cousin",
                 "Daughter", "Son", "Brother", "Sister", "Widow", "Widower", "Uncle",
@@ -703,17 +729,16 @@ TOPICS = (
            '    citation locator "acte n° 1234"\n'
            '            text "Frédéric Specht, né le 31 mai 1986 à Strasbourg":\n'
            '        mentions @m_naissance\n'
-           '        @e_naissance = evidence Birth primary direct\n'
-           '            @m_naissance as Child, on 31/05/1986 written "31 mai 1986", '
-           'at "Strasbourg"\n'
-           '        @e_nom = evidence Name primary direct\n'
-           '            @m_naissance as Holder, given "Frédéric", family "Specht"',
+           '        @m_naissance:\n'
+           '            @e_naissance = born on 31/05/1986 written "31 mai 1986" '
+           'at "Strasbourg" primary direct\n'
+           '            @e_nom = named given "Frédéric" family "Specht" primary direct',
            'source "Acte de baptême (exemple)" type "parish register" '
            'classification original:\n'
            '    citation locator "registre 1986, folio 12":\n'
            '        mentions @m_bapteme\n'
-           '        @e_naissance2 = evidence Birth secondary direct\n'
-           '            @m_bapteme as Child, on 31/05/1986, at "Strasbourg"',
+           '        @m_bapteme:\n'
+           '            @e_naissance2 = born on 31/05/1986 at "Strasbourg" secondary direct',
            '@fred = person from @m_naissance proved "Créée à partir de l\'acte de naissance."',
            'identify @m_bapteme as @fred retained probable "Même nom, même date de naissance."',
            'question Birth "Naissance de Frédéric Specht" about @fred:\n'
@@ -723,7 +748,7 @@ TOPICS = (
            '    conclude retained proved supported by @e_nom',
            'show @fred',
        ),
-       see=("source", "evidence", "person", "conclude", "show"),
+       see=("source", "verbs", "person", "conclude", "show"),
        aliases=("exemple", "exemples", "examples", "scénario", "tutoriel", "tutorial",
                 "démarrer", "start")),
 
@@ -751,7 +776,7 @@ TOPICS = (
             "Une épingle retirée ne revient pas dans la conversation : relancez la commande "
             "(flèche Haut) pour la revoir. Une épingle est une copie "
             "figée : elle ne change pas si la base change ensuite.",
-       examples=('help evidence', 'help dates', 'help example'),
+       examples=('help verbs', 'help dates', 'help example'),
        see=("example", "codes"),
        aliases=("aide", "help", "touches", "clavier", "commandes", "commande",
                 "raccourcis", "keys", "load", "json", "pin", "unpin", "épingler",
@@ -763,10 +788,12 @@ TOPIC_BY_NAME = {t.name: t for t in TOPICS}
 # Statement keyword -> topic, for signatures and error hints.
 STATEMENT_TOPIC = {
     "source": "source", "citation": "citation", "place": "place", "from": "from",
-    "mention": "mention", "mentions": "mention", "evidence": "evidence", "person": "person",
+    "mention": "mention", "mentions": "mention", "person": "person",
     "identify": "identify", "question": "question", "conclude": "conclude",
     "retain": "retain", "reject": "retain", "propose": "retain", "link": "link",
-    "list": "list", "show": "show", "set": "set",
+    "list": "list", "show": "show", "set": "set", "verbs": "verbs",
+    **{verb: "verbs" for verb in ("born", "baptized", "married", "died", "buried", "named",
+                                  "worked", "lived", "testified", "sued", "judged")},
 }
 
 # Short meaning of every keyword, shown next to completions.
@@ -774,7 +801,18 @@ KEYWORD_DOC = {
     "source": "créer une source", "citation": "citer un passage d'une source",
     "place": "créer un lieu normalisé", "from": "bloc rattaché à un objet",
     "mention": "ancienne forme, remplacée par mentions",
-    "mentions": "plusieurs mentions : mentions @a, @b", "evidence": "saisir une preuve",
+    "mentions": "plusieurs mentions : mentions @a, @b",
+    "born": "preuve de naissance (Birth) : le sujet est l'enfant",
+    "baptized": "preuve de baptême (Baptism) : le sujet est le baptisé",
+    "married": "preuve de mariage (Marriage) : married @épouse",
+    "died": "preuve de décès (Death) : le sujet est le défunt",
+    "buried": "preuve d'inhumation (Burial) : le sujet est le défunt",
+    "named": "preuve de nom (Name) : given, family…",
+    "worked": "preuve de profession (Occupation) : worked as \"…\"",
+    "lived": "preuve de résidence (Residence) : lived at \"…\"",
+    "testified": "jugement (Judgment) : le sujet est témoin",
+    "sued": "jugement (Judgment) : sued @défendeur",
+    "judged": "jugement (Judgment) : le sujet est le juge",
     "person": "créer une personne", "question": "poser une question",
     "conclude": "conclure sur une question", "identify": "relier mention et personne",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",

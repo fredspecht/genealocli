@@ -1,8 +1,8 @@
 source "Family bible (example)" classification derivative:
     citation:
         mentions @m_bible
-        @e_bible = evidence Birth primary direct
-            @m_bible as Child, on 1986-05-30 written "30 mai 1986"
+        @m_bible:
+            @e_bible = born on 1986-05-30 written "30 mai 1986" primary direct
 
 identify @m_bible as P1 proposed possible "Same name; the date differs by one day."
 

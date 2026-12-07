@@ -8,9 +8,10 @@ What this layer checks
   * indentation: `from CODE:` blocks and continuation lines;
   * the shape of dates (YYYY, YYYY-MM, YYYY-MM-DD, MM/YYYY, DD/MM/YYYY),
     calendars and qualifiers;
-  * the rules that depend on the statement alone: an evidence has at least one
-    `CODE as ROLE` clause, a conclusion has a `supported by` clause, no
-    single-valued clause is repeated, `written` is only used on evidence dates.
+  * the rules that depend on the statement alone: an evidence is a verb line
+    of a mention block (`@peter:` then `buried on 1665 …`), whose subject takes
+    no other role, a conclusion has a `supported by` clause, no single-valued
+    clause is repeated, `written` is only used on evidence dates.
 
 What it does not check (semantic layer, which needs the database)
   * that codes exist, are unique, or have the right kind for their position;
@@ -36,7 +37,7 @@ from typing import Optional
 
 __all__ = [
     "parse", "DslSyntaxError", "KEYWORDS", "CONSOLE_COMMANDS", "console_command",
-    "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence",
+    "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence", "MentionBlock", "VERBS",
     "Person", "SetDefaultQuestions", "Identify", "Question", "Conclude", "StatusChange", "Link",
     "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate", "MentionAge",
 ]
@@ -190,6 +191,17 @@ class Evidence:
     place_text: Optional[str] = None    # place as written
     attributes: tuple = ()
     note: Optional[str] = None
+    verb: Optional[str] = None          # the verb that wrote it (born, buried…)
+    subject: Optional[str] = None       # the mention of its block (`@peter:`)
+
+
+@dataclass(frozen=True)
+class MentionBlock:
+    """`@peter:` (or `M7:`): the evidences whose subject is a mention, one
+    per verb line (`buried on 01/02/1665 at "Heiligenstein" primary direct`)."""
+    line: int
+    mention: str
+    items: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -308,7 +320,7 @@ QUALIFIERS = ("about", "before", "after")
 # Reserved words: they cannot be used as codes. A NAME (fact type, role,
 # attribute type) may be any word, keywords included (e.g. `Occupation`).
 KEYWORDS = frozenset("""
-    source citation place from mention mentions evidence person question conclude
+    source citation place from mention mentions person question conclude
     identify retain reject propose link list show
     of type classification classif reference ref url repository repo locator text in coords
     as on until at age note given family nickname occupation attribute
@@ -319,7 +331,27 @@ KEYWORDS = frozenset("""
     original derivative authored gregorian julian republican
     sources places citations questions evidences
     set default none
+    born baptized married died buried named worked lived testified sued judged
 """.split())
+
+# Verbs of the evidence lines of a mention block: verb -> (fact type, role of
+# the subject, role of the object or None). `married` and `sued` take an
+# object (`married @anne`, `sued @hans`); `married @jean as Husband` gives the
+# role of the object, the subject taking the other one.
+VERBS = {
+    "born": ("Birth", "Child", None),
+    "baptized": ("Baptism", "Baptized", None),
+    "married": ("Marriage", "Husband", "Wife"),
+    "died": ("Death", "Deceased", None),
+    "buried": ("Burial", "Deceased", None),
+    "named": ("Name", "Holder", None),
+    "worked": ("Occupation", "Holder", None),
+    "lived": ("Residence", "Holder", None),
+    "testified": ("Judgment", "Witness", None),
+    "sued": ("Judgment", "Plaintiff", "Defendant"),
+    "judged": ("Judgment", "Judge", None),
+}
+_MARRIAGE_SWAP = {"husband": ("Wife", "Husband"), "wife": ("Husband", "Wife")}
 
 # Console commands of the web console, outside the grammar: `pin` puts the
 # result of the last command in the right panel, `unpin` removes the last
@@ -350,17 +382,15 @@ _TOP = {
 }
 _BLOCK = {
     "citation": "_citation", "mentions": "_mentions",
-    "evidence": "_evidence",
     "conclude": "_conclude",
 }
 _ASSIGNABLE = frozenset(
-    {"source", "citation", "place", "person", "question", "conclude",
-     "evidence"})
+    {"source", "citation", "place", "person", "question", "conclude"})
 
 # Statements that may end with ':' to open the block of the object they create.
 _BLOCK_OWNERS = (Source, Citation, Question)
 
-_EVIDENCE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', primary, secondary, direct, "
+_EVIDENCE_EXPECTED = ("a clause: 'MENTION as ROLE', 'MENTION as LINK of MENTION', primary, secondary, direct, "
                       "indirect, on, until, at, age, given, family, nickname, "
                       "occupation, attribute, note")
 _CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, family, "
@@ -644,6 +674,10 @@ class _Parser:
         if cur.is_word(cur.peek(), "from"):
             self.statement = "from"
             return self._from_block(ln, cur)
+        head = ln.tokens[0]
+        if (len(ln.tokens) == 2 and ln.tokens[1].kind == ":" and head.kind == "WORD"
+                and head.value.lower() not in KEYWORDS):
+            return self._mention_block(ln)
         # A creation that ends with ':' opens the block of the new object.
         colon = None
         if len(ln.tokens) > 1 and ln.tokens[-1].kind == ":":
@@ -709,6 +743,9 @@ class _Parser:
             example = f"mentions {code}" if code and code.startswith("@") else "mentions @nom"
             self.err(f"'mention' is no longer a statement; write: {example} "
                      "(one or more names: mentions @jean, @marie)", tok)
+        if kw in VERBS:
+            self.err(f"'{tok.raw}' starts an evidence line of a mention block: write "
+                     f"the mention first (@nom: then {kw} … on the next line)", tok)
         table = _BLOCK if in_block else _TOP
         method = table.get(kw)
         if method is None:
@@ -716,8 +753,8 @@ class _Parser:
                 self.err("a 'from' block cannot be given a code", tok)
             if in_block and kw in _TOP:
                 self.err(f"'{tok.raw}' is not allowed inside a 'from' block; "
-                         "allowed there: citation, mentions, evidence, conclude, "
-                         "from", tok)
+                         "allowed there: citation, mentions, a mention block (@nom:), "
+                         "conclude, from", tok)
             if not in_block and kw in _BLOCK:
                 self.err(f"'{tok.raw}' is only allowed inside a 'from' block", tok)
             allowed = ", ".join(sorted(set(_BLOCK) | {"from"} if in_block
@@ -946,10 +983,79 @@ class _Parser:
                 cur.next()
         return Mentions(kw.line, tuple(names))
 
-    def _evidence(self, cur, kw, code, in_block):
-        fact_type = cur.name("a fact type")
+    def _mention_block(self, ln: _Line) -> MentionBlock:
+        """`@peter:` then one evidence per verb line, the mention as subject."""
+        head, colon = ln.tokens
+        subject = normalize_code(head.value)
+        self.statement = None
+        nxt = self.lines[self.pos] if self.pos < len(self.lines) else None
+        if nxt is None or nxt.indent <= ln.indent:
+            self.err(f"expected an indented block after '{head.raw}:' (one line per "
+                     "evidence, starting with a verb: buried on 01/02/1665)", colon)
+        indent = nxt.indent
+        items = []
+        while self.pos < len(self.lines):
+            line = self.lines[self.pos]
+            if line.indent < indent:
+                break
+            if line.indent > indent:
+                self.err("inconsistent indentation", line.tokens[0])
+            self.pos += 1
+            cur = _Cursor(self, line.tokens)
+            self.statement = "verbs"
+            first, after = cur.peek(), cur.peek(1)
+            code = None
+            if first.kind == "WORD" and after is not None and after.kind == "=":
+                if first.value.lower() in KEYWORDS:
+                    self.err(f"'{first.raw}' is a reserved word and cannot be used "
+                             "as a code", first)
+                code = normalize_code(first.value)
+                cur.next()
+                cur.next()
+            tok = cur.peek()
+            if tok is None:
+                cur.fail_end("a verb")
+            verb = tok.value.lower() if tok.kind == "WORD" else None
+            if verb not in VERBS:
+                cur.unexpected("a verb: " + ", ".join(VERBS), tok)
+            self.statement = verb
+            cur.next()
+            items.append(self._verb_line(cur, tok, code, subject))
+            cur.expect_end()
+        self.statement = None
+        return MentionBlock(head.line, subject, tuple(items))
+
+    def _verb_line(self, cur, kw, code, subject):
+        verb = kw.value.lower()
+        fact_type, subject_role, object_role = VERBS[verb]
         got: dict = {"involvements": [], "relations": [], "attributes": []}
         handlers = self._common_handlers(cur, got, allow_written=True)
+        mains = {subject: subject_role}         # mention -> role given by the verb
+        last: list = [subject]
+        if object_role is not None:
+            obj = cur.code(f"a mention code after '{kw.raw}' ({kw.raw} @nom)")
+            if normalize_code(obj) == subject:
+                self.err(f"the subject {subject} cannot be its own '{verb}' object", kw)
+            if cur.is_word(cur.peek(), "as"):
+                as_tok = cur.next()
+                if verb != "married":
+                    self.err(f"unexpected 'as' after the object of '{verb}'", as_tok)
+                role_tok = cur.peek()
+                role = cur.name("Husband or Wife")
+                if role.lower() not in _MARRIAGE_SWAP:
+                    self.err(f"expected Husband or Wife, not '{role}'", role_tok)
+                subject_role, object_role = _MARRIAGE_SWAP[role.lower()]
+                mains[subject] = subject_role
+            mains[obj] = object_role
+            last[0] = obj
+        got["involvements"].extend(RoleRef(m, r) for m, r in mains.items())
+        if verb == "worked":
+            cur.expect("as")
+            got["attributes"].append(Attribute("occupation",
+                                               cur.string('the occupation (worked as "tisserand")')))
+        elif verb == "lived":
+            cur.expect("at")
+            got["place_text"] = cur.string('the place as written (lived at "Barr")')
 
         def quality(tok):
             self._once(got, "quality", tok, "quality (primary/secondary)")
@@ -960,14 +1066,11 @@ class _Parser:
             got["kind"] = tok.value.lower()
 
         ages: dict = {}
-        last: list = [None]
 
         def age(tok):
-            # The age is that of the mention of the last `CODE as ...` clause.
+            # The age is that of the last mention named: the subject, the
+            # object of the verb, or the mention of the last `MENTION as …`.
             code = last[0]
-            if code is None:
-                self.err("'age' must follow a 'MENTION as ROLE' clause: it gives the age "
-                         "of that mention (@jean as Deceased age 60y)", tok)
             if code in ages:
                 self.err(f"duplicate age for {code}", tok)
             ages[code] = self._age(cur, code)
@@ -979,24 +1082,32 @@ class _Parser:
                                       "a string (place as written)"),
             "age": age,
         })
-        role_clause = self._role_clause(cur, got["involvements"], got["relations"])
+        roles = got["involvements"]
+        role_clause = self._role_clause(cur, roles, got["relations"])
 
         def fallback(tok):
-            # remembers the mention of the last `CODE as ...` clause, for `age`
-            if role_clause(tok):
-                last[0] = tok.value
-                return True
-            return False
+            # remembers the mention of the last `MENTION as ...` clause, for `age`
+            count = len(roles)
+            if not role_clause(tok):
+                return False
+            last[0] = tok.value
+            if len(roles) > count:
+                added = roles.pop()
+                main = mains.get(normalize_code(added.code))
+                if main is None:
+                    roles.append(added)
+                elif main.lower() != added.role.lower():
+                    which = "subject" if normalize_code(added.code) == subject else "object"
+                    self.err(f"{added.code} is the {which} of '{verb}' ({main}); "
+                             f"it cannot also be {added.role}", cur.t[cur.i - 1])
+            return True
 
         self._clauses(cur, handlers, _EVIDENCE_EXPECTED, fallback=fallback)
         got["ages"] = tuple(ages.values())
-        if not got["involvements"] and not got["relations"]:
-            self.err("evidence needs at least one 'CODE as ROLE' or "
-                     "'CODE as LINK of CODE' clause", kw)
-        got["involvements"] = tuple(got["involvements"])
+        got["involvements"] = tuple(roles)
         got["relations"] = tuple(got["relations"])
         got["attributes"] = tuple(got["attributes"])
-        return Evidence(kw.line, code, fact_type, **got)
+        return Evidence(kw.line, code, fact_type, verb=verb, subject=subject, **got)
 
     def _age(self, cur: _Cursor, code: str) -> MentionAge:
         tok = cur.peek()

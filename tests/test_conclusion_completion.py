@@ -8,9 +8,13 @@ BASE = """\
 source "Register":
     citation locator "baptism Jean":
         mentions @jean, @nico
-        evidence Name primary direct @jean as Holder, given "Jean", family "Muller"
-        evidence Name primary direct @nico as Holder, given "Nicolas", family "Muller"
-        evidence Baptism primary direct @jean as Baptized, @nico as Father, on 12/03/1802
+        @jean:
+            named given "Jean", family "Muller" primary direct
+        @nico:
+            named given "Nicolas", family "Muller" primary direct
+        @jean:
+            baptized on 12/03/1802 primary direct
+                @nico as Father
 """
 # Codes: S1, C1, M1 Jean, M2 Nicolas, E1-E3.
 
@@ -103,7 +107,8 @@ set default questions Baptism
 source "Register":
     citation locator "baptism Jean":
         mentions @jean, @nico, @anne
-        evidence Baptism primary direct @jean as Baptized, {links}
+        @jean:
+            baptized {links} primary direct
 """
 
 

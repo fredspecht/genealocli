@@ -11,11 +11,15 @@ BASE = '''@itt = place "Ittenheim" type municipality
 source "Registre":
     citation locator "a1":
         mentions @m_jean, @m_michel, @m_marie, @m_parrain
-        @e1 = evidence Baptism primary direct @m_jean as Baptized, @m_michel as Father, @m_marie as Mother, @m_parrain as Godfather, on 12/03/1755 written "12 mars 1755", at "ittenheim"
-        @n1 = evidence Name primary direct @m_jean as Holder, given "Jean", family "Specht"
+        @m_jean:
+            @e1 = baptized on 12/03/1755 written "12 mars 1755", at "ittenheim" primary direct
+                @m_michel as Father, @m_marie as Mother, @m_parrain as Godfather
+            @n1 = named given "Jean", family "Specht" primary direct
     citation locator "a2":
         mentions @m_anne, @m_pierre
-        @e2 = evidence Burial primary direct @m_anne as Deceased, @m_pierre as Spouse, on about 1785 (julian), at "Strasbourg"
+        @m_anne:
+            @e2 = buried on about 1785 (julian), at "Strasbourg" primary direct
+                @m_pierre as Spouse
 @jean = person from @m_jean proved
 @michel = person from @m_michel proved
 @marie = person from @m_marie proved

@@ -16,7 +16,7 @@ CLAUSE_STARTS = ("on ", "occupation ")
 def _as_statement(example: str) -> str:
     """Date and attribute examples are clauses: put them in an evidence."""
     if example.startswith(CLAUSE_STARTS):
-        return f"from C1:\n    E9 = evidence Birth M1 as Child, {example}\n"
+        return f"from C1:\n    M1:\n        E9 = born {example}\n"
     return example
 
 
@@ -48,7 +48,7 @@ def test_topics_are_consistent():
 
 @pytest.mark.parametrize("query, name", [
     ("citation", "citation"), ("personne", "person"), ("créer une personne", "person"),
-    ("comment créer une citation", "citation"), ("Preuve", "evidence"), ("lieu", "place"),
+    ("comment créer une citation", "citation"), ("Preuve", "verbs"), ("buried", "verbs"), ("lieu", "place"),
     ("date", "dates"), ("reject", "retain"), ("prénom", "attributes"), ("exemple", "example"),
     ("supported", "conclude"), ("confiance", "values"),
 ])
@@ -71,14 +71,15 @@ def test_topic_and_index_data_for_the_web():
     data = help_for("help citation").to_data()
     assert data["kind"] == "topic" and any("citation of S1" in e for e in data["examples"])
     index = help_for("help").to_data()
-    assert "Couche preuve" in str(index) and "evidence" in str(index)
+    assert "Couche preuve" in str(index) and "verbs" in str(index)
 
 
 # --------------------------------------------------------------------------- typing
 
 def test_current_statement_and_signature():
-    block = 'from C1:\n    E1 = evidence Birth\n        M1 as Child'
-    assert current_statement(block) == "evidence"
+    block = 'from C1:\n    M1:\n        E1 = born\n            M2 as Father'
+    assert current_statement(block) == "born"
+    assert signature(block)["topic"] == "verbs"
     assert current_statement("from C1:\n    ") == "from"
     assert current_statement("") is None
     assert current_statement('K1 = conclude Q1 proved', 16) == "conclude"
@@ -117,13 +118,18 @@ def test_completion_follows_the_grammar(base):
 
 def test_completion_in_blocks(base):
     assert _texts("from S1:\n    ", base) == ["citation", "from"]
-    assert _texts("from C1:\n    ", base) == ["evidence", "mentions"]
+    assert _texts("from C1:\n    ", base) == ["M1:", "mentions"]
+    assert _texts("from C2:\n    ", base) == ["M2:", "mentions"]
     assert _texts("from Q1:\n    ", base) == ["conclude"]
-    assert "Birth" in _texts("from C1:\n    E9 = evidence ", base)
-    roles = _texts("from C1:\n    E9 = evidence Birth M1 as ", base, kind="rôle")
+    verbs = _texts("from C1:\n    M1:\n        ", base)
+    assert verbs == ["baptized", "born", "buried", "died", "judged", "lived", "married",
+                     "named", "sued", "testified", "worked"]
+    assert _texts("from C1:\n    M1:\n        bu", base) == ["buried"]
+    roles = _texts("from C1:\n    M1:\n        E9 = born M2 as ", base, kind="rôle")
     assert "Child" in roles and "Baptized" not in roles and "Godfather" not in roles
-    after = _texts("from C1:\n    E9 = evidence Birth ", base)
+    after = _texts("from C1:\n    M1:\n        E9 = born ", base)
     assert "M1" in after and "primary" in after and "P1" not in after
+    assert _texts("from C1:\n    M1:\n        married ", base, kind="mention")[:1] == ["M1"]
 
 
 def test_completion_of_code_lists(base):
@@ -153,8 +159,10 @@ def test_hint_for_a_misspelled_statement(base):
 
 def test_hint_for_a_misspelled_clause_and_value(base):
     assert "« sources »" in _error(base, "list sourcs").hint
-    exc = _error(base, "from C1:\n    E9 = evidence Brith M1 as Child\n")
-    assert "« Birth »" in exc.hint and "help evidence" in exc.hint
+    exc = _error(base, "from C1:\n    M1:\n        E9 = bron on 1986\n")
+    assert "« born »" in exc.hint and "help verbs" in exc.hint
+    exc = _error(base, "from C1:\n    M1:\n        born on 1986 primry\n")
+    assert "« primary »" in exc.hint and "help verbs" in exc.hint
 
 
 def test_hint_for_an_unknown_code(base):
@@ -164,7 +172,7 @@ def test_hint_for_an_unknown_code(base):
 
 def test_web_help_and_error_hint(base):
     console = Console(base, ":memory:")
-    data = console.run("help evidence", remember=False)["results"][0]
+    data = console.run("help verbs", remember=False)["results"][0]
     assert data["kind"] == "topic" and data["example_tokens"] and data["syntax_tokens"]
     err = console.run("citaton of S1", remember=False)["error"]
     assert err["topic"] == "citation" and "Vouliez-vous dire" in err["hint"]
@@ -172,10 +180,12 @@ def test_web_help_and_error_hint(base):
 
 def test_completion_of_local_names_and_creation_blocks(base):
     assert _texts('source "x":\n    ', base) == ["citation", "from"]
-    assert _texts('source "x":\n    citation:\n        ', base) == ["evidence", "mentions"]
+    assert _texts('source "x":\n    citation:\n        ', base) == ["mentions"]
+    assert _texts('source "x":\n    citation:\n        mentions @a\n        ', base) == [
+        "@a:", "mentions"]
     assert _texts('question Birth "x" about P1:\n    ', base) == ["conclude"]
     # a name defined earlier in the text being typed
-    assert "@z" in _texts("from C1:\n    mentions @z\n    evidence Birth @", base)
+    assert "@z" in _texts("from C1:\n    mentions @z\n    M1:\n        born @", base)
     # names of the session, offered where their kind is expected
     names = {"@fred": "P1", "@m": "M1"}
     texts = [i["text"] for i in complete("show @", 6, base, names=names)["items"]]
@@ -199,5 +209,5 @@ def test_web_shows_the_given_code_and_name():
 
 
 def test_completion_after_a_mentions_line(base):
-    text = "from C1:\n    mentions @jean, @paul\n    evidence Marriage @"
+    text = "from C1:\n    mentions @jean, @paul\n    @jean:\n        married @"
     assert _texts(text, base) == ["@jean", "@paul"]
