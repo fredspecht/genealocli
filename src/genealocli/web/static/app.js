@@ -920,22 +920,14 @@ const relationLine = (x, short) => [codeLink(x.person), " ", x.name || "", " ",
 const relationLines = (k, cls) => (k.relations || []).map((x) =>
   el("div", { class: cls }, "lien : ", relationLine(x)));
 
-/** Questions of a person, one row per question, read as a path: question
- *  → conclusion ← evidences. One conclusion only: the retained one, else the
- *  first proposed one. The arrows carry the meaning: solid green = retained,
- *  dashed orange = proposed, dotted grey = no conclusion; the evidences are
- *  grouped by stance, one line each (supports, then refutes: red, dashed, ✕),
- *  shown by code and date. The other conclusions are counted, with a link to
- *  the path of the question (show Q). */
+/** Questions of a person, one row per question: the question, its
+ *  conclusion and the evidences. One conclusion only: the retained one, else
+ *  the first proposed one (marked « proposée »). The evidences of the
+ *  conclusion (code and date) are grouped by stance, one line each (soutenue
+ *  par, then réfutée par); under them, in the same column, the other
+ *  conclusions are counted, with a link to the path of the question (show Q). */
 const OTHER_STATUS = [["proposed", "proposée", "proposées"], ["rejected", "écartée", "écartées"]];
 const codeList = (codes) => codes.flatMap((c, i) => (i ? [", ", codeLink(c)] : [codeLink(c)]));
-
-/** A short arrow, `r` (towards the conclusion) or `l` (from the evidences);
- *  kind: "" (retained / supports), "prop", "ref" or "none". */
-function pqArrow(dir, kind = "") {
-  return el("span", { class: `pq-ar ${dir} ${kind}`.trim(), "aria-hidden": "true" },
-    dir === "l" ? [el("b"), kind === "ref" ? el("em", {}, "✕") : null, el("i")] : [el("i"), el("b")]);
-}
 
 function personQuestions(questions) {
   const facts = (k) => {
@@ -947,40 +939,43 @@ function personQuestions(questions) {
     f.forEach((x, i) => { if (i) node.append(", "); node.append(x); });
     return node;
   };
-  const evidences = (k) => el("span", { class: "pq-evs" }, [["supports", ""], ["refutes", "ref"]].map(([stance, kind]) => {
-    const evs = k.evidence.filter((e) => (stance === "supports") === (e.stance === "supports"));
-    if (!evs.length) return null;
-    return el("span", { class: "pq-evl" }, pqArrow("l", kind), evs.flatMap((e, i) => [
-      i ? el("span", { class: "pm-sep" }, "·") : null,
-      el("span", { class: "pq-ev" }, codeLink(e.code), e.date ? el("span", { class: "t-date" }, e.date) : null)]));
-  }));
-  const pathCell = (k) => {
-    if (!k) return el("td", {}, el("div", { class: "pq-path" }, pqArrow("r", "none"),
-      el("span", { class: "pq-none" }, "aucune conclusion")));
+  const conclusionCell = (k) => {
+    if (!k) return el("td", {}, el("span", { class: "pq-none" }, "aucune conclusion"));
     return el("td", {},
-      el("div", { class: "pq-path" }, pqArrow("r", k.status === "retained" ? "" : "prop"),
-        el("span", { class: "pq-k" }, codeLink(k.code), facts(k), badges(null, k.confidence)),
-        k.evidence.length ? evidences(k) : null),
+      el("span", { class: "pq-k" }, codeLink(k.code), facts(k),
+        badges(k.status === "retained" ? null : k.status, k.confidence)),
       relationLines(k, "pq-sub pq-rel"),
       k.because ? el("div", { class: "because pq-sub" }, k.because) : null);
   };
-  const othersCell = (q, k) => {
+  const others = (q, k) => {
     const rest = q.conclusions.filter((x) => x !== k);
     const pills = OTHER_STATUS.map(([s, one, many]) => {
       const n = rest.filter((x) => x.status === s).length;
       return n ? el("span", { class: `pq-pill ${s}` }, `${n} ${n > 1 ? many : one}`) : null;
     }).filter(Boolean);
-    if (!pills.length) return el("td", { class: "pq-others dim" }, "—");
-    return el("td", { class: "pq-others" }, el("div", { class: "pq-stack" }, pills,
-      el("span", {}, codeLink(q.code, "cheminement"), el("span", { class: "pq-arrow" }, "›"))));
+    if (!pills.length) return null;
+    return el("div", { class: "pq-others" }, "autres conclusions : ", pills,
+      el("span", {}, codeLink(q.code, "cheminement"), el("span", { class: "pq-arrow" }, "›")));
+  };
+  const evidenceCell = (q, k) => {
+    const lines = k ? [["supports", "soutenue par"], ["refutes", "réfutée par"]].map(([stance, label]) => {
+      const evs = k.evidence.filter((e) => (stance === "supports") === (e.stance === "supports"));
+      if (!evs.length) return null;
+      return el("div", { class: `pq-evl ${stance}` }, el("span", { class: "pq-stance" }, label), evs.flatMap((e, i) => [
+        i ? el("span", { class: "pm-sep" }, "·") : null,
+        el("span", { class: "pq-ev" }, codeLink(e.code), e.date ? el("span", { class: "t-date" }, e.date) : null)]));
+    }).filter(Boolean) : [];
+    const more = others(q, k);
+    if (!lines.length && !more) return el("td", { class: "dim" }, "—");
+    return el("td", {}, lines, more);
   };
   return el("table", { class: "pq" },
-    el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion ◂ preuves"), el("th", {}, "autres"))),
+    el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion"), el("th", {}, "preuves"))),
     el("tbody", {}, questions.map((q) => {
       const k = q.conclusions.find((x) => x.status === "retained") || q.conclusions.find((x) => x.status === "proposed");
       return el("tr", {},
         el("td", { class: "pq-q" }, el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type)))),
-        pathCell(k), othersCell(q, k));
+        conclusionCell(k), evidenceCell(q, k));
     })));
 }
 
