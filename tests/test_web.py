@@ -203,6 +203,6 @@ def test_person_sheet_v2_client(server):
     with urllib.request.urlopen(server + "/app.js") as r:
         js = r.read().decode("utf-8")
     assert "function famLink(code, name, chain = false)" in js
-    assert '["mention", "rôle", "preuve", "citation", "identification", "justification"]' in js
+    assert '["mention", "rôle", "preuve", "citation", "statut", "confiance", "justification"]' in js
     assert 'q.conclusions.find((x) => x.status === "retained") || q.conclusions.find((x) => x.status === "proposed")' in js
     assert "pqArrow" not in js  # plus de flèches : colonne preuves (soutenue par, réfutée par, autres)

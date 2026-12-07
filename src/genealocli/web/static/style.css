@@ -319,8 +319,24 @@ table.pq td.pq-q .label { font-weight: 600; }
   font-size: var(--fs-sm); border-radius: 3px; padding: 0 .35rem;
   border: 1px solid currentColor;
 }
-.badge.status { color: var(--t-status); }
-.badge.confidence { color: var(--t-confidence); }
+/* status: a round with a sign; confidence: signal bars coloured by level */
+.st-icon {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 1.25em; height: 1.25em; border-radius: 50%; box-sizing: border-box;
+  font-size: var(--fs-sm); font-weight: 700; line-height: 1; vertical-align: -.2em;
+  font-family: var(--font); font-style: normal;
+}
+.st-icon.retained { background: #2f7d4f; border: 1.5px solid #2f7d4f; color: #fff; }
+.st-icon.proposed { background: transparent; border: 1.5px solid #e07b1a; color: #e07b1a; }
+.st-icon.rejected { background: #c0392b; border: 1.5px solid #c0392b; color: #fff; font-size: var(--fs-xs); }
+.conf-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: .85em; vertical-align: -.05em; flex: none; }
+.conf-bars i { width: 3px; border-radius: 1px; background: var(--faint); }
+.conf-bars i:nth-child(1) { height: 30%; } .conf-bars i:nth-child(2) { height: 55%; }
+.conf-bars i:nth-child(3) { height: 80%; } .conf-bars i:nth-child(4) { height: 100%; }
+.conf-bars.proved i.on { background: #2f7d4f; }
+.conf-bars.probable i.on { background: #7fae5a; }
+.conf-bars.possible i.on { background: #e07b1a; }
+.conf-bars.improbable i.on { background: #c0392b; }
 .badge.evidence-only { color: var(--dim); font-style: italic; }
 .facts { color: var(--fg); }
 
@@ -550,6 +566,8 @@ table.pm { width: 100%; }
 table.pm th { text-align: left; font-weight: normal; color: var(--dim-soft); font-size: var(--fs-sm); padding: .2rem .9rem .2rem 0; border-bottom: 1px solid var(--rule); }
 table.pm td { padding: .28rem .9rem .28rem 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; white-space: nowrap; }
 table.pm td.pm-role { font-weight: 600; }
+table.pm td.pm-st, table.pm td.pm-conf, table.pq td.pq-st, table.pq td.pq-conf { text-align: center; }
+table.pm th.c, table.pq th.c { text-align: center; }
 table.pm td.pm-why { white-space: normal; color: var(--dim); font-style: italic; }
 /* in a narrow panel, the roles, evidences and the citation wrap instead of scrolling sideways */
 table.pm td.pm-role, table.pm td.pm-ev, table.pm td.pm-cit { white-space: normal; }
