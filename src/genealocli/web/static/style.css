@@ -285,7 +285,7 @@ a.ext-button .ext-arrow { font-size: var(--fs-sm); }
 .evidence-item .label { font-weight: 600; }
 .excerpt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70ch; }
 /* questions of a person (show P): one row per question, question → conclusion ← evidences;
-   the arrows carry the meaning (no frames) */
+   the arrows carry the meaning (no frames, no legend) */
 table.pq { width: 100%; margin-top: .3rem; }
 table.pq th { text-align: left; font-weight: normal; color: var(--dim-soft); font-size: var(--fs-sm); padding: .2rem .8rem .2rem 0; border-bottom: 1px solid var(--rule); }
 table.pq td { vertical-align: top; padding: .45rem .8rem .45rem 0; border-bottom: 1px solid var(--rule); }
@@ -296,26 +296,23 @@ table.pq td.pq-q .label { font-weight: 600; }
 .pq-path > .pq-ar { margin-top: .45rem; }
 .pq-k, .pq-ev, .pq-evl { display: inline-flex; align-items: baseline; gap: .4rem; white-space: nowrap; }
 .pq-evs { display: inline-flex; flex-direction: column; gap: .25rem; }
-.pq-evl .pq-ar { align-self: center; width: 1.6rem; }
+.pq-evl .pq-ar { align-self: center; min-width: 1.75rem; }
 .pq-none { color: var(--dim-soft); font-style: italic; }
-.pq-sub { margin: .15rem 0 0 1.9rem; }
+.pq-sub { margin: .15rem 0 0 1.3rem; }
 .pq-rel { color: var(--dim); }
 .because.pq-sub { padding-left: 0; }
 .pq-ar { display: inline-flex; align-items: center; flex: none; }
-.pq-ar i { display: inline-block; width: 1rem; border-top: 2px solid var(--ok); }
-.pq-ar b { display: inline-block; width: 0; height: 0; border: 5px solid transparent; }
+.pq-ar i { display: inline-block; flex: none; width: .5rem; border-top: 2px solid var(--ok); }
+.pq-ar b { display: inline-block; flex: none; width: 0; height: 0; border: 5px solid transparent; }
 .pq-ar.r b { border-left: 8px solid var(--ok); border-right: 0; }
 .pq-ar.l b { border-right: 8px solid var(--ok); border-left: 0; }
-.pq-ar.prop i { width: 1.1rem; border-top: 2px dashed var(--t-confidence); }
+.pq-ar.prop i { width: .75rem; height: 2px; border: 0; background: repeating-linear-gradient(90deg, var(--t-confidence) 0 3px, transparent 3px 5px); }
 .pq-ar.prop.r b { border-left-color: var(--t-confidence); }
 .pq-ar.none i { border-top: 2px dotted var(--faint); }
 .pq-ar.none.r b { border-left-color: var(--faint); }
-.pq-ar.ref i { width: .7rem; border-top: 2px dashed var(--err); }
+.pq-ar.ref i { width: .5rem; height: 2px; border: 0; background: repeating-linear-gradient(90deg, var(--err) 0 3px, transparent 3px 5px); }
 .pq-ar.ref.l b { border-right-color: var(--err); }
 .pq-ar.ref em { color: var(--err); font-style: normal; font-weight: 700; font-size: var(--fs-xs); padding: 0 .1rem 0 .05rem; line-height: 1; }
-.pq-legend { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; color: var(--dim); font-size: var(--fs-sm); margin: .2rem 0 .1rem; }
-.pq-legend span { display: inline-flex; align-items: center; }
-.pq-legend .pq-ar { margin-right: .45rem; }
 .pq-stack { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; }
 .pq-pill { font-size: var(--fs-sm); border-radius: .6em; padding: 0 .55em; border: 1px solid var(--faint); color: var(--dim); }
 .pq-pill.proposed { border-color: var(--t-status); color: var(--t-status); }
@@ -570,7 +567,8 @@ table.pm tr.off td { opacity: .6; }
 .fam-link:hover { background: var(--link-bg); border-color: var(--accent); }
 .fam-link:focus-visible { outline: 1px solid var(--accent); }
 .fam-link.mention { border-style: dashed; }
-.tn.current .fam-link { border-color: var(--accent); }
+.fam-tree .tn.current { background: none; box-shadow: none; }
+.tn.current .fam-link { border-color: var(--accent); background: var(--link-bg); }
 
 /* Links between persons of a conclusion (`P1 as Son of P2`) */
 .rel-label { font-style: italic; }

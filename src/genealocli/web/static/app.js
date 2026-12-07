@@ -938,11 +938,6 @@ function pqArrow(dir, kind = "") {
 }
 
 function personQuestions(questions) {
-  const legend = el("div", { class: "pq-legend" },
-    el("span", {}, pqArrow("r"), "conclusion retenue"),
-    el("span", {}, pqArrow("r", "prop"), "1re conclusion proposée"),
-    el("span", {}, pqArrow("l"), "preuve qui soutient"),
-    el("span", {}, pqArrow("l", "ref"), "preuve qui réfute"));
   const facts = (k) => {
     const f = [];
     if (k.start) f.push(el("span", { class: "t-date" }, period(k.start, k.end)));
@@ -979,7 +974,7 @@ function personQuestions(questions) {
     return el("td", { class: "pq-others" }, el("div", { class: "pq-stack" }, pills,
       el("span", {}, codeLink(q.code, "cheminement"), el("span", { class: "pq-arrow" }, "›"))));
   };
-  const table = el("table", { class: "pq" },
+  return el("table", { class: "pq" },
     el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion ◂ preuves"), el("th", {}, "autres"))),
     el("tbody", {}, questions.map((q) => {
       const k = q.conclusions.find((x) => x.status === "retained") || q.conclusions.find((x) => x.status === "proposed");
@@ -987,7 +982,6 @@ function personQuestions(questions) {
         el("td", { class: "pq-q" }, el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type)))),
         pathCell(k), othersCell(q, k));
     })));
-  return el("div", {}, legend, table);
 }
 
 const SEX = { M: "masculin", F: "féminin" };

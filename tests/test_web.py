@@ -191,4 +191,4 @@ def test_person_sheet_v2_client(server):
     assert "function famLink(code, name)" in js
     assert '["mention", "rôle", "preuve", "citation", "identification", "justification"]' in js
     assert 'q.conclusions.find((x) => x.status === "retained") || q.conclusions.find((x) => x.status === "proposed")' in js
-    assert "preuve qui réfute" in js
+    assert "pq-legend" not in js  # le sens est porté par les flèches, sans légende
