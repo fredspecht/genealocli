@@ -49,23 +49,25 @@ html.serif {
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --font: var(--serif);
 
-  /* same five steps as style.css, one step larger: a serif reads smaller than Calibri */
-  --fs-xs: .75rem;     /* 12px */
-  --fs-sm: .8125rem;   /* 13px */
-  --fs-base: .9375rem; /* 15px */
-  --fs-lg: 1.0625rem;  /* 17px */
-  --fs-xl: 1.25rem;    /* 20px */
-  --fs-title: 1.5rem;  /* 24px: titre de fiche */
+  /* the five steps of style.css, plus a title size */
+  --fs-xs: .6875rem;   /* 11px */
+  --fs-sm: .75rem;     /* 12px */
+  --fs-base: .875rem;  /* 14px */
+  --fs-lg: 1rem;       /* 16px */
+  --fs-xl: 1.125rem;   /* 18px */
+  --fs-title: 1.3125rem; /* 21px: titre de fiche */
 
-  --bg: #fbf8f1;
-  --bg-soft: #f2ede1;
-  --panel-bg: #fbf8f1;
-  --input-bg: #fffdf8;
+  --bg: #fefcf8;
+  --bg-soft: #f5f1e7;
+  --panel-bg: #fefcf8;
+  --input-bg: #fff;
+  --cmd-bg: #f3eee2;
   --fg: #2a241d;
   --dim: #74695a;
   --dim-soft: #a69a88;
-  --faint: #d6ccb8;
-  --rule: #e3dac8;
+  --faint: #d9d0bf;
+  --rule: #e8e1d3;
+  --sep: #bfb39d;              /* the rule between two results */
   --accent: #b23a1f;
   --ok: #2f6b45;
   --err: #a8261c;
@@ -96,13 +98,24 @@ html.serif main { padding: 1.4rem 1.6rem 0; }
 
 /* no framed cards: results separated by a rule */
 html.serif .welcome { border: 0; border-left: 2px solid var(--accent); border-radius: 0; background: transparent; padding: .1rem 0 .1rem 1rem; margin-bottom: 1.6rem; }
-html.serif .entry { border: 0; border-radius: 0; background: transparent; border-top: 1px solid var(--rule); margin: 0; padding: 1.1rem 0 1.6rem; }
-html.serif .cmd { border: 0; padding: 0 0 .7rem; font-family: var(--mono); font-size: var(--fs-sm); color: var(--dim); }
+/* results: a firm rule and some air between two of them; the command in a tinted band
+   with a prompt sign, the result below it on the paper */
+html.serif .entry { border: 0; border-radius: 0; background: transparent; border-top: 1px solid var(--sep); margin: 0; padding: 1.4rem 0 2rem; }
+html.serif #transcript > .entry:first-child, html.serif .welcome + .entry { border-top: 0; padding-top: .4rem; }
+html.serif .cmd {
+  border: 0; border-left: 2px solid var(--accent); border-radius: 0 2px 2px 0;
+  background: var(--cmd-bg); padding: .3rem .7rem; margin-bottom: 1rem;
+  font-family: var(--mono); font-size: var(--fs-sm); color: var(--fg);
+}
+html.serif .cmd:last-child { margin-bottom: 0; }
+html.serif .cmd::before { content: "› "; color: var(--accent); }
 html.serif .out { padding: 0; }
 html.serif .pins-head { font-style: italic; }
-html.serif .pin-card { border: 0; border-radius: 0; background: transparent; border-top: 1px solid var(--rule); margin: 0; padding-bottom: 1.4rem; }
-html.serif .pin-top { border: 0; padding: .9rem 0 .5rem; }
-html.serif .pin-cmd { font-family: var(--mono); color: var(--dim); }
+html.serif .pin-card { border: 0; border-radius: 0; background: transparent; border-top: 1px solid var(--sep); margin: 0; padding: 1.4rem 0 2rem; }
+html.serif .pin-card:first-of-type { border-top: 0; padding-top: .4rem; }
+html.serif .pin-top { border: 0; border-left: 2px solid var(--accent); border-radius: 0 2px 2px 0; background: var(--cmd-bg); padding: .3rem .4rem .3rem .7rem; margin-bottom: 1rem; }
+html.serif .pin-cmd { font-family: var(--mono); color: var(--fg); }
+html.serif .pin-cmd::before { content: "› "; color: var(--accent); }
 html.serif .pin-time { font-style: italic; }
 html.serif .pin-body { padding: 0; }
 html.serif .offer { background: var(--input-bg); }
@@ -147,6 +160,7 @@ html.serif a.ext-button:hover { background: none; }
 
 /* status, confidence: italic, no frame */
 html.serif .badge, html.serif .pq-pill { border: 0; padding: 0; border-radius: 0; font-style: italic; font-size: var(--fs-base); }
+html.serif table.pm td { padding-right: .7rem; }
 
 /* tables, book style: heavy rule on top and bottom, a thin one under the head */
 html.serif th, html.serif table.pq th, html.serif table.pm th {
@@ -180,7 +194,7 @@ html.serif .fl-title { font-weight: 400; text-transform: none; font-variant-caps
 
 /* prompt: DSL in fixed pitch, the block indentation stays aligned */
 html.serif #prompt-form { padding: .6rem 0 1rem; }
-html.serif .input-box { font-family: var(--mono); font-size: .875rem; border: 1px solid var(--fg); border-radius: 2px; background: var(--input-bg); padding: .6rem .9rem; }
+html.serif .input-box { font-family: var(--mono); font-size: .8125rem; border: 1px solid var(--fg); border-radius: 2px; background: var(--input-bg); padding: .6rem .9rem; }
 html.serif .input-box:focus-within { border-color: var(--fg); }
 html.serif .caret-sign { font-weight: 400; }
 html.serif #input::placeholder { font-style: italic; }
