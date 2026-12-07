@@ -760,10 +760,19 @@ const fr = (v) => (v === null || v === undefined ? v : state.labels[v] ?? v);
 const NONE = "(aucune)";
 const period = (start, end) => (start && end ? `${start} jusqu'à ${end}` : start || "");
 
+/** Status and confidence as icons, the words in the tooltip: the status is a
+ *  round (retained: green, full, ✓; proposed: green, hollow, ?; rejected: red,
+ *  full, ✕), the confidence signal bars (4 green proved, 3 yellow probable,
+ *  2 orange possible, 1 red improbable). */
+const STATUS_SIGN = { retained: "✓", proposed: "?", rejected: "✕" };
+const CONF_BARS = { proved: 4, probable: 3, possible: 2, improbable: 1 };
 function badges(status, confidence) {
   return [
-    status ? el("span", { class: "badge status", title: status }, fr(status)) : null,
-    confidence ? el("span", { class: "badge confidence", title: confidence }, fr(confidence)) : null,
+    status ? el("span", { class: `st-icon ${status}`, title: fr(status), "aria-label": fr(status), role: "img" },
+      STATUS_SIGN[status] || "") : null,
+    confidence ? el("span", { class: `conf-bars ${confidence}`, title: `confiance : ${fr(confidence)}`,
+      "aria-label": `confiance : ${fr(confidence)}`, role: "img" },
+      [1, 2, 3, 4].map((n) => el("i", { class: n <= (CONF_BARS[confidence] || 0) ? "on" : null }))) : null,
   ];
 }
 

@@ -375,7 +375,7 @@ show S1
 show C1
 ```
 
-Les fiches `show` sont dessinées par la console web (voir les captures du projet).
+Les fiches `show` sont dessinées par la console web (voir les captures du projet). Dans les fiches, le statut et la confiance sont des icônes, le mot en infobulle : statut = rond (retenue : vert plein avec ✓, proposée : vert creux avec ?, écartée : rouge plein avec ✕) ; confiance = barres de signal colorées (4 vertes prouvée, 3 jaunes probable, 2 orange possible, 1 rouge improbable).
 
 ## Points ouverts
 
