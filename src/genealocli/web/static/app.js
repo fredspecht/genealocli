@@ -1021,8 +1021,9 @@ function famLink(code, name, chain = false) {
 }
 
 /** Family of a person, as a tree: parents, the person (highlighted), each
- *  union (marriage date, spouse) and its children. The grey K codes are the
- *  conclusions each link comes from; a link not retained is greyed. */
+ *  union (marriage date, spouse) and its children. Only the codes of the
+ *  evidences of a link read in evidence alone are shown; a link not retained
+ *  is greyed. */
 function famLife(p) {
   const parts = [];
   if (p.birth) parts.push(el("span", { class: "t-date", title: fr(p.birth.type) }, (p.birth.type === "Birth" ? "° " : "b. ") + p.birth.date));
@@ -1030,14 +1031,14 @@ function famLife(p) {
   return parts.length ? el("span", { class: "row fam-life" }, parts) : null;
 }
 
-/** A link rests on conclusions (codes K, greyed when only proposed) or, with
- *  no conclusion, on evidence only (greyed, "preuve seule"; the codes of the
- *  evidences are not shown). */
+/** A link rests on conclusions (greyed when only proposed; their codes K are
+ *  not shown) or, with no conclusion, on evidence only (codes E, greyed,
+ *  "preuve seule"). */
 const famOnlyEvidence = (x) => x && !x.status && ((x.evidence && x.evidence.length) || x.from === "evidence");
 const famCodes = (x) => {
   // a marriage is one conclusion or evidence; a relative lists those of the link
-  const codes = (!x ? [] : !x.conclusions ? [x.code] : x.conclusions)
-    .filter((c) => c && !/^E\d/i.test(c));
+  const codes = (!x ? [] : !x.conclusions ? [x.code] : x.conclusions.length ? [] : (x.evidence || []))
+    .filter((c) => c && /^E\d/i.test(c));
   return codes.length ? el("span", { class: "fam-k" }, codes.join(", ")) : null;
 };
 /** A relative read in an evidence that no person stands for yet: its
