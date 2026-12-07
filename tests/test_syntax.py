@@ -29,14 +29,17 @@ cb = fb.items[0]
 check("A nested citation block", isinstance(cb, FromBlock) and isinstance(cb.head, Citation)
       and cb.head.text.startswith("Frédéric") and cb.head.source is None)
 check("A mention name", cb.items[0] == Mentions(7, ("@m_birth",)))
-ev1 = cb.items[1]
-check("A evidence", ev1.code == "@e_birth" and ev1.fact_type == "Birth" and ev1.quality == "primary"
+mb = cb.items[1]
+check("A mention block", isinstance(mb, MentionBlock) and mb.mention == "@m_birth"
+      and len(mb.items) == 2)
+ev1 = mb.items[0]
+check("A evidence", ev1.verb == "born" and ev1.subject == "@m_birth" and ev1.code == "@e_birth" and ev1.fact_type == "Birth" and ev1.quality == "primary"
       and ev1.kind == "direct" and ev1.start.written == "31 May 1986"
       and ev1.start.first == IsoDate(1986, 5, 31) and ev1.place_text == "Strasbourg"
       and ev1.involvements == (RoleRef("@m_birth", "Child"),))
-ev2 = cb.items[2]
+ev2 = mb.items[1]
 check("A attributes", [x.kind for x in ev2.attributes] == ["given", "family"])
-ev5 = a.statements[3].items[0].items[3]
+ev5 = a.statements[3].items[0].items[1].items[2]
 check("A baptized role", ev5.involvements == (RoleRef("@m_baptism", "Baptized"),))
 p1 = a.statements[4]
 check("A person from", isinstance(p1, Person) and p1.mention == "@m_birth"
@@ -73,10 +76,10 @@ check("mentions list", parse('from C1:\n    mentions @jean, @paul @jack').statem
       == Mentions(2, ("@jean", "@paul", "@jack")))
 
 def ev(line):
-    return parse('from C1:\n    ' + line).statements[0].items[0]
+    return parse('from C1:\n    M1:\n        ' + line).statements[0].items[0].items[0]
 
 def dates(txt):
-    return ev(f'E1 = evidence Birth M1 as Child on {txt}').start
+    return ev(f'E1 = born on {txt}').start
 check("date year", dates("1850").first == IsoDate(1850))
 check("date month", dates("1850-03").first == IsoDate(1850, 3))
 check("date about", dates("about 1850").qualifier == "about")
@@ -90,9 +93,9 @@ check("case-insensitive keywords", isinstance(parse('LIST Sources').statements[0
 check("blank lines, CRLF", len(parse('list sources\r\n\r\n\r\nlist places\r\n').statements) == 2)
 check("empty script", parse("").statements == ())
 check("place coords/in", parse('L3 = place "X" type town in L1 coords 48.58 7.75').statements[0].coords == (48.58, 7.75))
-check("custom attribute", ev('E1 = evidence Name M1 as Holder attribute "Title" "Dr"').attributes
+check("custom attribute", ev('E1 = named attribute"Title" "Dr"').attributes
       == (Attribute("custom", "Dr", "Title"),))
-check("fact type keyword as name", ev('E1 = evidence Occupation M1 as Holder occupation "baker"').fact_type == "Occupation")
+check("worked as", ev('E1 = worked as "baker"').attributes == (Attribute("occupation", "baker"),))
 check("supported by list then role", parse('from Q1:\n K = conclude possible supported by E1, E2, P1 as Child').statements[0].items[0].supported_by == ("E1", "E2"))
 check("escapes", parse(r'S = source "a \"b\" \\ c"').statements[0].title == 'a "b" \\ c')
 
@@ -113,10 +116,24 @@ fails("bad classification", 'source "x" classification copy', 1, "original")
 fails("former origin keyword", 'source "x" origin original', 1, "unexpected")
 fails("duplicate clause", 'source "x" type "a" type "b"', 1, "duplicate")
 fails("citation needs of", 'citation locator "x"', 1, "'of'")
-fails("bad date", "from C1:\n E = evidence Birth M1 as Child on 1986-5-3", 2, "invalid date")
-fails("bad calendar", "from C1:\n E = evidence Birth M1 as Child on 1986 (maya)", 2, "calendar")
+fails("bad date", "from C1:\n M1:\n     E = born on 1986-5-3", 3, "invalid date")
+fails("bad calendar", "from C1:\n M1:\n     E = born on 1986 (maya)", 3, "calendar")
 fails("written on conclusion", 'from Q1:\n K = conclude possible on 1986 written "x" supported by E1', 2, "only allowed on evidence")
-fails("evidence w/o mention", "from C1:\n E = evidence Birth primary", 2, "at least one")
+fails("former evidence keyword", "from C1:\n E = evidence Birth M1 as Child", 2, "unknown statement 'evidence'")
+fails("verb outside a mention block", "from C1:\n born on 1986", 2, "mention block")
+fails("verb at top level", "buried on 1986", 1, "mention block")
+fails("mention block without lines", "from C1:\n M1:\nlist sources", 2, "indented block")
+fails("not a verb in a mention block", "from C1:\n M1:\n  mentions @a", 3, "expected a verb")
+fails("married needs a mention", "M1:\n married on 1700", 2, "mention code after 'married'")
+fails("married as Child", "M1:\n married M2 as Child", 2, "Husband or Wife")
+fails("sued as", "M1:\n sued M2 as Defendant", 2, "unexpected 'as'")
+fails("married self", "M1:\n married m1", 2, "its own")
+fails("worked needs as", 'M1:\n worked "x"', 2, "'as'")
+fails("lived needs at", 'M1:\n lived "x"', 2, "'at'")
+fails("subject with another role", "M1:\n buried M1 as Witness", 2, "subject of 'buried' (Deceased)")
+fails("object with another role", "M1:\n married M2, M2 as Witness", 2, "object of 'married' (Wife)")
+fails("duplicate age", "M1:\n died age 60y M1 as Deceased age 61y", 2, "duplicate age")
+fails("block in mention block", "M1:\n @a = citation:\n  mentions @a", 2, "expected a verb")
 fails("conclude w/o supported by", "from Q1:\n conclude proved because \"x\"", 2, "supported by")
 fails("conclude needs question outside block", "conclude proved supported by E1", 1, "needs a question code")
 fails("conclude has question in block", "from Q1:\n conclude Q1 proved supported by E1", 2, "takes no question")
@@ -148,7 +165,21 @@ fails("mentions block in citation block", 'source "x":\n    citation:\n        m
 fails("old form @x = mention", "from C1:\n    @jean = mention", 2, "write: mentions @jean")
 fails("old form M1 = mention", "from C1:\n    M1 = mention", 2, "write: mentions @nom")
 fails("old form anonymous mention", "from C1:\n    mention", 2, "no longer a statement")
-fails("local name as fact type", "from C1:\n    evidence @x M1 as Child", 2, "unexpected")
+fails("verb as code", "from C1:\n    born = person", 2, "reserved")
+check("married as Husband", parse("M1:\n married M2 as Husband").statements[0].items[0].involvements
+      == (RoleRef("M1", "Wife"), RoleRef("M2", "Husband")))
+check("sued", parse("M1:\n sued M2").statements[0].items[0].involvements
+      == (RoleRef("M1", "Plaintiff"), RoleRef("M2", "Defendant")))
+check("age of subject and object", parse("M1:\n married M2 age 21y, M1 as Husband age 25y").statements[0]
+      .items[0].ages == (MentionAge("M2", 21), MentionAge("M1", 25)))
+check("same role repeated once", parse("M1:\n buried age 60y M1 as deceased").statements[0]
+      .items[0].involvements == (RoleRef("M1", "Deceased"),))
+check("worked and lived", [e.fact_type for e in parse('M1:\n worked as "x"\n lived at "Barr"')
+                           .statements[0].items] == ["Occupation", "Residence"])
+check("subject age", parse("@p:\n buried age 60y on 1665").statements[0].items[0].ages
+      == (MentionAge("@p", 60),))
+check("every verb", {VERBS[v][0] for v in VERBS} == {"Birth", "Baptism", "Marriage", "Death",
+      "Burial", "Name", "Occupation", "Residence", "Judgment"})
 
 
 

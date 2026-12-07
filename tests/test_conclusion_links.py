@@ -15,12 +15,16 @@ BASE = """\
 source "Register":
     citation locator "baptism Jean":
         mentions @b_jean, @b_nico
-        evidence Baptism primary direct @b_jean as Baptized, @b_nico as Father, on 14/02/1785
-        evidence Name primary direct @b_jean as Holder, given "Jean", family "Muller"
+        @b_jean:
+            baptized on 14/02/1785 primary direct
+                @b_nico as Father
+            named given "Jean", family "Muller" primary direct
     citation locator "burial Judith":
         mentions @judith, @jean
-        evidence Burial primary direct @judith as Deceased, @jean as Witness, @jean as Son of @judith, on 03/11/1821
-        evidence Name primary direct @judith as Holder, given "Judith", family "Roth"
+        @judith:
+            buried on 03/11/1821 primary direct
+                @jean as Witness, @jean as Son of @judith
+            named given "Judith", family "Roth" primary direct
 set default questions none
 person from @b_jean proved
 person from @judith proved
@@ -126,7 +130,9 @@ def test_link_already_said_by_a_role_is_not_written_twice():
 source "Register":
     citation locator "baptism Jean":
         mentions @jean, @nico
-        evidence Baptism primary direct @jean as Baptized, @nico as Father of @jean
+        @jean:
+            baptized primary direct
+                @nico as Father of @jean
 set default questions none
 person from @jean proved
 person from @nico proved

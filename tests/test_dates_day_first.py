@@ -9,7 +9,7 @@ from genealocli.highlight import Date, GenealogyDslLexer
 
 
 def date_of(text):
-    ev = parse("from C1:\n    evidence Birth M1 as Child, on " + text).statements[0].items[0]
+    ev = parse("from C1:\n    M1:\n        born on " + text).statements[0].items[0].items[0]
     return ev.start
 
 
@@ -47,7 +47,7 @@ def test_until_and_stored_values():
     script = ('source "Registre" type "church register":\n'
               '    citation locator "f. 1":\n'
               '        mentions @m\n'
-              '        evidence Residence @m as Holder, on 1/2/1850 until 31/12/1852\n')
+              '        @m:\n            lived at "Barr" on 1/2/1850 until 31/12/1852\n')
     list(ex.run(script))
     rows = ex.conn.execute("SELECT year, month, day FROM genealogical_date"
                            " ORDER BY julian_day_min").fetchall()

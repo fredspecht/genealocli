@@ -5,21 +5,18 @@ source "Civil birth record (example)" type "civil registration" classification o
     citation locator "birth record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg":
         mentions @m_birth
-        @e_birth = evidence Birth primary direct
-            @m_birth as Child, on 1986-05-31 written "31 May 1986", at "Strasbourg"
-        @e_name = evidence Name primary direct
-            @m_birth as Holder, given "Frédéric", family "Specht"
+        @m_birth:
+            @e_birth = born on 1986-05-31 written "31 May 1986", at "Strasbourg" primary direct
+            @e_name = named given "Frédéric", family "Specht" primary direct
 
 source "Baptism record (example)" type "parish register" classification original:
     citation locator "baptism record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg, baptized 20 October 1986 in Ittenheim":
         mentions @m_baptism
-        @e_birth2 = evidence Birth secondary direct
-            @m_baptism as Child, on 1986-05-31, at "Strasbourg"
-        @e_name2 = evidence Name primary direct
-            @m_baptism as Holder, given "Frédéric", family "Specht"
-        @e_baptism = evidence Baptism primary direct
-            @m_baptism as Baptized, on 1986-10-20, at "Ittenheim"
+        @m_baptism:
+            @e_birth2 = born on 1986-05-31, at "Strasbourg" secondary direct
+            @e_name2 = named given "Frédéric", family "Specht" primary direct
+            @e_baptism = baptized on 1986-10-20, at "Ittenheim" primary direct
 
 @fred = person from @m_birth proved "Person created from this mention."
 identify @m_baptism as @fred retained probable

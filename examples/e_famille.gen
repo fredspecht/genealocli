@@ -3,10 +3,14 @@
 from @src:
     citation locator "f° 4 r°, acte n° 12" text "Baptême de Jean, fils de Michel Specht et Marie Ehrhart":
         mentions @m1_jean, @m1_michel, @m1_marie
-        @e1 = evidence Baptism primary direct @m1_jean as Baptized, @m1_michel as Father, @m1_marie as Mother, on 1755-03-12, at "Ittenheim"
-        @n1_jean = evidence Name primary direct @m1_jean as Holder, given "Jean", family "Specht"
-        @n1_michel = evidence Name primary direct @m1_michel as Holder, given "Michel", family "Specht"
-        @n1_marie = evidence Name primary direct @m1_marie as Holder, given "Marie", family "Ehrhart"
+        @m1_jean:
+            @e1 = baptized on 1755-03-12, at "Ittenheim" primary direct
+                @m1_michel as Father, @m1_marie as Mother
+            @n1_jean = named given "Jean", family "Specht" primary direct
+        @m1_michel:
+            @n1_michel = named given "Michel", family "Specht" primary direct
+        @m1_marie:
+            @n1_marie = named given "Marie", family "Ehrhart" primary direct
 @jean = person from @m1_jean proved
 @michel = person from @m1_michel proved
 @marie = person from @m1_marie proved
@@ -23,8 +27,10 @@ from @jean_birth:
 from @src:
     citation locator "f° 20 v°, acte n° 5" text "Mariage de Jean Specht et Anne Muller":
         mentions @m2_jean, @m2_anne
-        @e2 = evidence Marriage primary direct @m2_jean as Husband, @m2_anne as Wife, on 1778-11-17, at "Ittenheim"
-        @n2_anne = evidence Name primary direct @m2_anne as Holder, given "Anne", family "Muller"
+        @m2_jean:
+            @e2 = married @m2_anne on 1778-11-17, at "Ittenheim" primary direct
+        @m2_anne:
+            @n2_anne = named given "Anne", family "Muller" primary direct
 identify @m2_jean as @jean retained probable "Même nom, même paroisse."
 @anne = person from @m2_anne proved
 from @anne_name:
@@ -34,8 +40,10 @@ question Marriage "Mariage de Jean Specht et Anne Muller" about @jean, @anne:
 from @src:
     citation locator "f° 22 r°, acte n° 31" text "Baptême de Michel":
         mentions @m3_michel2, @m3_jean, @m3_anne
-        @e3 = evidence Baptism primary direct @m3_michel2 as Baptized, @m3_jean as Father, @m3_anne as Mother, on 1779-09-02, at "Ittenheim"
-        @n3_michel2 = evidence Name primary direct @m3_michel2 as Holder, given "Michel", family "Specht"
+        @m3_michel2:
+            @e3 = baptized on 1779-09-02, at "Ittenheim" primary direct
+                @m3_jean as Father, @m3_anne as Mother
+            @n3_michel2 = named given "Michel", family "Specht" primary direct
 @michel2 = person from @m3_michel2 proved
 identify @m3_jean as @jean retained probable "Même nom, même paroisse."
 identify @m3_anne as @anne retained probable "Même nom, même paroisse."
@@ -46,8 +54,10 @@ from @michel2_birth:
 from @src:
     citation locator "f° 25 v°, acte n° 14" text "Baptême de Marie-Anne":
         mentions @m4_marianne, @m4_jean, @m4_anne
-        @e4 = evidence Baptism primary direct @m4_marianne as Baptized, @m4_jean as Father, @m4_anne as Mother, on 1781-04-23, at "Ittenheim"
-        @n4_marianne = evidence Name primary direct @m4_marianne as Holder, given "Marie-Anne", family "Specht"
+        @m4_marianne:
+            @e4 = baptized on 1781-04-23, at "Ittenheim" primary direct
+                @m4_jean as Father, @m4_anne as Mother
+            @n4_marianne = named given "Marie-Anne", family "Specht" primary direct
 @marianne = person from @m4_marianne proved
 identify @m4_jean as @jean retained probable "Même nom, même paroisse."
 identify @m4_anne as @anne retained probable "Même nom, même paroisse."
@@ -58,8 +68,10 @@ from @marianne_birth:
 from @src:
     citation locator "f° 29 r°, acte n° 52" text "Baptême de Joseph":
         mentions @m5_joseph, @m5_jean, @m5_anne
-        @e5 = evidence Baptism primary direct @m5_joseph as Baptized, @m5_jean as Father, @m5_anne as Mother, on 1783-12-08, at "Ittenheim"
-        @n5_joseph = evidence Name primary direct @m5_joseph as Holder, given "Joseph", family "Specht"
+        @m5_joseph:
+            @e5 = baptized on 1783-12-08, at "Ittenheim" primary direct
+                @m5_jean as Father, @m5_anne as Mother
+            @n5_joseph = named given "Joseph", family "Specht" primary direct
 @joseph = person from @m5_joseph proved
 identify @m5_jean as @jean retained probable "Même nom, même paroisse."
 identify @m5_anne as @anne retained probable "Même nom, même paroisse."
@@ -70,15 +82,18 @@ from @joseph_birth:
 from @src:
     citation locator "f° 31 r°, acte n° 9" text "Inhumation d'Anne Muller":
         mentions @m6_anne
-        @e6 = evidence Burial primary direct @m6_anne as Deceased, on 1785-02-14, at "Ittenheim"
+        @m6_anne:
+            @e6 = buried on 1785-02-14, at "Ittenheim" primary direct
 identify @m6_anne as @anne retained probable "Même nom, même paroisse."
 question Burial "Inhumation d'Anne Muller" about @anne:
     conclude retained proved supported by @e6
 from @src:
     citation locator "f° 33 v°, acte n° 3" text "Mariage de Jean Specht, veuf, et Catherine Weber":
         mentions @m7_jean, @m7_cath
-        @e7 = evidence Marriage primary direct @m7_jean as Husband, @m7_cath as Wife, on 1786-01-10, at "Ittenheim"
-        @n7_cath = evidence Name primary direct @m7_cath as Holder, given "Catherine", family "Weber"
+        @m7_jean:
+            @e7 = married @m7_cath on 1786-01-10, at "Ittenheim" primary direct
+        @m7_cath:
+            @n7_cath = named given "Catherine", family "Weber" primary direct
 identify @m7_jean as @jean retained probable "Même nom, même paroisse."
 @cath = person from @m7_cath proved
 from @cath_name:
@@ -88,8 +103,10 @@ question Marriage "Mariage de Jean Specht et Catherine Weber" about @jean, @cath
 from @src:
     citation locator "f° 36 r°, acte n° 22" text "Baptême de Georges":
         mentions @m8_georges, @m8_jean, @m8_cath
-        @e8 = evidence Baptism primary direct @m8_georges as Baptized, @m8_jean as Father, @m8_cath as Mother, on 1787-06-19, at "Ittenheim"
-        @n8_georges = evidence Name primary direct @m8_georges as Holder, given "Georges", family "Specht"
+        @m8_georges:
+            @e8 = baptized on 1787-06-19, at "Ittenheim" primary direct
+                @m8_jean as Father, @m8_cath as Mother
+            @n8_georges = named given "Georges", family "Specht" primary direct
 @georges = person from @m8_georges proved
 identify @m8_jean as @jean retained probable "Même nom, même paroisse."
 identify @m8_cath as @cath retained probable "Même nom, même paroisse."
@@ -100,8 +117,10 @@ from @georges_birth:
 from @src:
     citation locator "f° 41 v°, acte n° 7" text "Baptême de Catherine":
         mentions @m9_catherine2, @m9_jean, @m9_cath
-        @e9 = evidence Baptism primary direct @m9_catherine2 as Baptized, @m9_jean as Father, @m9_cath as Mother, on 1790-02-01, at "Ittenheim"
-        @n9_catherine2 = evidence Name primary direct @m9_catherine2 as Holder, given "Catherine", family "Specht"
+        @m9_catherine2:
+            @e9 = baptized on 1790-02-01, at "Ittenheim" primary direct
+                @m9_jean as Father, @m9_cath as Mother
+            @n9_catherine2 = named given "Catherine", family "Specht" primary direct
 @catherine2 = person from @m9_catherine2 proved
 identify @m9_jean as @jean retained probable "Même nom, même paroisse."
 identify @m9_cath as @cath retained probable "Même nom, même paroisse."
@@ -112,8 +131,10 @@ from @catherine2_birth:
 from @src:
     citation locator "f° 44 r°, acte n° 15" text "Baptême de Thérèse":
         mentions @m10_therese, @m10_jean, @m10_cath
-        @e10 = evidence Baptism primary direct @m10_therese as Baptized, @m10_jean as Father, @m10_cath as Mother, on 1792-08-30, at "Ittenheim"
-        @n10_therese = evidence Name primary direct @m10_therese as Holder, given "Thérèse", family "Specht"
+        @m10_therese:
+            @e10 = baptized on 1792-08-30, at "Ittenheim" primary direct
+                @m10_jean as Father, @m10_cath as Mother
+            @n10_therese = named given "Thérèse", family "Specht" primary direct
 @therese = person from @m10_therese proved
 identify @m10_jean as @jean retained probable "Même nom, même paroisse."
 identify @m10_cath as @cath retained probable "Même nom, même paroisse."

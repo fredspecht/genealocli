@@ -18,7 +18,7 @@ from . import conclusion_links, queries
 from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, jdn_gregorian, to_stored
 from .dsl.syntax import (
-    Citation, Conclude, DslSyntaxError, Evidence, FromBlock, Identify, Link,
+    Citation, Conclude, DslSyntaxError, Evidence, FromBlock, MentionBlock, Identify, Link,
     ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, Show,
     Source, StatusChange,
     parse,
@@ -45,7 +45,7 @@ ATTRIBUTE_FR = {"Given name": "prénom", "Family name": "nom", "Nickname": "surn
 _REF_FIELDS = frozenset({
     "source", "parent", "mention", "person", "about", "question", "place",
     "supported_by", "refuted_by", "target", "of", "involvements", "participations", "relations",
-    "ages",
+    "ages", "subject",
 })
 
 
@@ -207,6 +207,9 @@ class Executor:
         if isinstance(node, FromBlock):
             yield from self._from_block(node, parent=None)
             return
+        if isinstance(node, MentionBlock):
+            yield from self._mention_block(node, owner=None)
+            return
         result = self._statement(node, owner=None)
         # `person` creates the person and its default questions.
         yield from (result if isinstance(result, list) else [result])
@@ -227,6 +230,8 @@ class Executor:
         for item in node.items:
             if isinstance(item, FromBlock):
                 yield from self._from_block(item, parent=owner)
+            elif isinstance(item, MentionBlock):
+                yield from self._mention_block(item, owner)
             else:
                 yield from self._block_item(item, owner)
 
@@ -244,6 +249,24 @@ class Executor:
                 raise
         for name in item.names:
             yield self._statement(Mention(item.line, name), owner=owner)
+
+    def _mention_block(self, node: MentionBlock, owner: Optional[tuple]) -> Iterator:
+        """`@peter:`: its evidences belong to the citation of the mention, which
+        must be the citation of the enclosing block, if any."""
+        try:
+            mention = self._ref(self._code_of(node.mention, node.line), "mention", node.line)
+            citation = self._one("SELECT id_citation FROM mention WHERE code = ?", (mention,))[0]
+            if owner is not None and owner[0] != "citation":
+                self._error(f"a mention block ({node.mention}:) is not allowed in "
+                            f"'from {owner[2]}:' (only in a citation block)", node.line)
+            if owner is not None and owner[1] != citation:
+                self._error(f"mention {node.mention} belongs to citation {citation}, "
+                            f"not {owner[2]}", node.line)
+        except DslError as exc:
+            exc.statement = node.items[0].verb if node.items else None
+            raise
+        for item in node.items:
+            yield self._statement(item, owner=("citation", citation, citation))
 
     def _block_owner(self, node: FromBlock, parent: Optional[tuple]) -> tuple:
         code = self._code_of(node.owner, node.line)
@@ -293,7 +316,7 @@ class Executor:
     def _run_statement(self, node, owner: Optional[tuple]):
         if owner is not None and not isinstance(node, self._ALLOWED_IN[owner[0]]):
             allowed = {"source": "citations and nested 'from' blocks",
-                       "citation": "mentions and evidence",
+                       "citation": "mentions and mention blocks",
                        "question": "conclusions"}[owner[0]]
             kind = type(node).__name__.lower()
             self._error(f"'{kind}' is not allowed in 'from {owner[2]}:' "
@@ -1110,4 +1133,6 @@ def statement_keyword(node) -> str:
         return "list"
     if isinstance(node, SetDefaultQuestions):
         return "set"
+    if isinstance(node, Evidence):
+        return node.verb or "evidence"
     return type(node).__name__.lower()

@@ -10,14 +10,20 @@ BASE = """\
 source "Register":
     citation locator "baptism Marie":
         mentions @b_marie, @b_pierre, @b_anne
-        evidence Name primary direct @b_marie as Holder, given "Marie", family "Muller"
-        evidence Name primary direct @b_pierre as Holder, given "Pierre", family "Muller"
-        evidence Baptism primary direct @b_marie as Baptized, @b_pierre as Father, @b_anne as Mother
+        @b_marie:
+            named given "Marie", family "Muller" primary direct
+        @b_pierre:
+            named given "Pierre", family "Muller" primary direct
+        @b_marie:
+            baptized primary direct
+                @b_pierre as Father, @b_anne as Mother
     citation locator "death Pierre":
         mentions @d_pierre, @d_jean, @d_louis
-        evidence Name primary direct @d_jean as Holder, given "Jean", family "Muller"
-        evidence Death primary direct @d_pierre as Deceased, @d_jean as Son of @d_pierre,
-            @d_louis as Brother of @d_pierre
+        @d_jean:
+            named given "Jean", family "Muller" primary direct
+        @d_pierre:
+            died primary direct
+                @d_jean as Son of @d_pierre, @d_louis as Brother of @d_pierre
 """
 # Codes: C1 M1 Marie, M2 Pierre, M3 Anne, E1-E3; C2 M4 Pierre, M5 Jean, M6 Louis, E4-E5.
 

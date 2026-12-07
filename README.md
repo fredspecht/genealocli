@@ -51,7 +51,7 @@ Le serveur écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes ve
 
 - **Syntaxe de l'instruction en cours** : la ligne sous la saisie rappelle la forme de l'instruction que l'on tape, avec un lien vers son aide.
 - **Complétion selon la position** : Tab ne propose que ce que la grammaire accepte à cet endroit (après `conclude Q1 retained`, les niveaux de confiance ; après `supported by`, les codes de preuves ; après `evidence`, les types de faits ; après `as`, les rôles, et dans une preuve les liens `Daughter`, `Brother`… à faire suivre de `of MENTION`), avec le sens de chaque mot-clé.
-- **Erreurs avec suggestion** : « Vouliez-vous dire « citation » ? », la syntaxe attendue et le sujet d'aide à consulter. Fonctionne pour les mots-clés mal orthographiés, les codes inconnus (`show P9`) et les valeurs de la base (`evidence Brith`).
+- **Erreurs avec suggestion** : « Vouliez-vous dire « citation » ? », la syntaxe attendue et le sujet d'aide à consulter. Fonctionne pour les mots-clés mal orthographiés, les codes inconnus (`show P9`) et les valeurs de la base (`bron` pour `born`).
 - Sujets et liens « voir aussi » cliquables, exemples cliquables pour les insérer dans la saisie (ou les copier).
 
 ### Dans la console
@@ -70,7 +70,8 @@ Exemple : aucun code n'est saisi, l'application les attribue et les affiche.
 source "Acte de naissance" classification original:
     citation locator "acte n° 1234":
         mentions @fred
-        evidence Birth primary direct @fred as Child, on 1986-05-31
+        @fred:
+            born on 31/05/1986 at "Strasbourg" primary direct
 
 → created source S1, created citation C1, created mention M1 (@fred), created evidence E1
 

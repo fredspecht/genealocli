@@ -14,9 +14,10 @@ BASE = """\
 source "Registre des décès":
     citation locator "décès Jean":
         mentions @jean, @marie, @paul
-        evidence Death primary direct @jean as Deceased on 31/05/1986 at "Barr" age 60y,
-            @marie as Spouse age 57y10m5d, @paul as Declarant
-        evidence Name primary direct @jean as Holder, given "Jean", family "Muller"
+        @jean:
+            died on 31/05/1986 at "Barr" age 60y primary direct
+                @marie as Spouse age 57y10m5d, @paul as Declarant
+            named given "Jean", family "Muller" primary direct
 """
 # Codes: S1 C1 M1 (Jean) M2 (Marie) M3 (Paul) E1 (death) E2 (name).
 
@@ -26,7 +27,7 @@ def run(ex, text):
 
 
 def ages(text):
-    return parse("from C1:\n    " + text).statements[0].items[0].ages
+    return parse("from C1:\n    " + text.replace("\n", "\n    ")).statements[0].items[0].items[0].ages
 
 
 @pytest.fixture
@@ -39,29 +40,31 @@ def ex():
 # ------------------------------------------------------------------ syntax
 
 def test_age_forms():
-    assert ages('evidence Death @jean as Deceased on 31/05/1986 at "Barr" age 60y') == (
+    assert ages('@jean:\n    died on 31/05/1986 at"Barr" age 60y') == (
         MentionAge("@jean", 60),)
-    assert ages("evidence Death @jean as Deceased age 57y10m5d") == (
+    assert ages("@jean:\n    died age 57y10m5d") == (
         MentionAge("@jean", 57, 10, 5),)
-    assert ages("evidence Birth @jean as Child age 3d") == (MentionAge("@jean", None, None, 3),)
-    assert ages("evidence Death @jean as Deceased age 2Y6M") == (MentionAge("@jean", 2, 6),)
+    assert ages("@jean:\n    born age 3d") == (MentionAge("@jean", None, None, 3),)
+    assert ages("@jean:\n    died age 2Y6M") == (MentionAge("@jean", 2, 6),)
     assert MentionAge("@jean", 57, 10, 5).text == "57y10m5d"
 
 
 def test_age_goes_with_the_last_mention_clause():
-    assert ages("evidence Death @jean as Deceased age 60y, @marie as Spouse age 55y") == (
+    assert ages("@jean:\n    died age 60y @marie as Spouse age 55y") == (
         MentionAge("@jean", 60), MentionAge("@marie", 55))
-    assert ages("evidence Death @jean as Deceased, @marie as Daughter of @jean age 30y") == (
+    # the object of married, then the subject repeating its role
+    assert ages("@jean:\n    married @marie age 21y @jean as Husband age 25y") == (
+        MentionAge("@marie", 21), MentionAge("@jean", 25))
+    assert ages("@jean:\n    died @marie as Daughter of @jean age 30y") == (
         MentionAge("@marie", 30),)
 
 
 @pytest.mark.parametrize("text, message", [
-    ("evidence Death age 60y @jean as Deceased", "'age' must follow"),
-    ("evidence Death @jean as Deceased age 60", "needs a unit: 60y"),
-    ("evidence Death @jean as Deceased age", "expected an age"),
-    ("evidence Death @jean as Deceased age 10m60y", "needs a unit"),
-    ("evidence Death @jean as Deceased age 60y age 61y", "duplicate age for @jean"),
-    ("evidence Death @jean as Deceased age \"60 ans\"", "expected an age"),
+    ("@jean:\n    died age 60", "needs a unit: 60y"),
+    ("@jean:\n    died age", "expected an age"),
+    ("@jean:\n    died age 10m60y", "needs a unit"),
+    ("@jean:\n    died age 60y age 61y", "duplicate age for @jean"),
+    ("@jean:\n    died age \"60 ans\"", "expected an age"),
 ])
 def test_age_errors(text, message):
     with pytest.raises(DslSyntaxError) as e:
@@ -85,7 +88,7 @@ def test_age_is_stored(ex):
 def test_age_of_a_mention_of_another_citation_is_refused(ex):
     with pytest.raises(Exception) as e:
         run(ex, 'citation of S1 locator "autre":\n    mentions @x\n'
-                '    evidence Death @x as Deceased, @jean as Spouse age 3y')
+                '    @x:\n        died @jean as Spouse age 3y')
     assert "belongs to citation C1" in str(e.value)
 
 
@@ -118,9 +121,9 @@ def test_upgraded_base_gets_the_table(tmp_path):
 
 
 def test_help_and_highlight():
-    h = help_for("help evidence").to_data()
+    h = help_for("help verbs").to_data()
     assert any("age 60y" in x for x in h["examples"]) and "[age ÂGE]" in h["syntax"]
-    assert help_for("help âge").to_data()["name"] == "evidence"
+    assert help_for("help âge").to_data()["name"] == "verbs"
     tokens = list(GenealogyDslLexer().get_tokens("@jean as Deceased age 57y10m5d"))
     assert (Number, "57y10m5d") in tokens
 
@@ -172,7 +175,7 @@ def test_person_from_a_mention_with_an_age_gets_its_birth(ex):
 
 def test_a_conclusion_is_made_even_when_the_question_has_one(ex):
     run(ex, "@j = person from M1 proved\nconclude Q2 retained proved on 1925 supported by E2")
-    (e,) = run(ex, 'from C1:\n    evidence Burial @jean as Deceased on 03/06/1986 age 60y2d')
+    (e,) = run(ex, 'from C1:\n    @jean:\n        buried on 03/06/1986 age 60y2d')
     assert e.code == "E3" and "naissance le 01/06/1926" in e.computed[0]["text"]
     assert sorted(k[:4] for k in conclusions(ex, "Q2")) == [
         ("K1", "proposed", "possible", "vers 1926"), ("K2", "retained", "proved", "1925"),
@@ -200,7 +203,7 @@ def test_no_birth_question_creates_one(ex):
 
 def test_evidence_without_date(ex):
     run(ex, "person from M1 proved")
-    (e,) = run(ex, 'from C1:\n    evidence Residence @jean as Holder age 40y')
+    (e,) = run(ex, 'from C1:\n    @jean:\n        lived at "?" age 40y')
     assert e.computed == [{"kind": "skip", "text": "naissance non calculée d'après E3 (40 ans) : "
                                                   "la preuve n'a pas de date précise"}]
 
@@ -211,9 +214,11 @@ JUDGMENT = """\
 source "Tribunal de Saverne, jugements 1950":
     citation locator "PV du 12/03/1950, affaire Roth contre Weber":
         mentions @roth, @weber, @jean, @juge
-        evidence Judgment primary direct @roth as Plaintiff, @weber as Defendant,
-            @jean as Witness age 50y, @juge as Judge, on 12/03/1950
-        evidence Name primary direct @jean as Holder, given "Jean", family "Muller"
+        @roth:
+            sued @weber on 12/03/1950 primary direct
+                @jean as Witness age 50y, @juge as Judge
+        @jean:
+            named given "Jean", family "Muller" primary direct
 person from @jean proved
 """
 
@@ -230,7 +235,7 @@ def test_judgment_roles_are_closed():
     e = Executor(connect(":memory:"))
     with pytest.raises(Exception) as err:
         run(e, 'source "T":\n    citation locator "x":\n        mentions @a\n'
-               '        evidence Judgment @a as Child')
+               '        mentions @b\n        @a:\n            testified @b as Child')
     assert "Plaintiff" in str(err.value)
 
 
