@@ -835,8 +835,7 @@ function timeBetween(a, b) {
 }
 
 /** Birth, baptism, death and burial as four milestones in a row: a pill
- *  with the full label, then the date, the place, and the codes of the
- *  question and of the conclusion side by side. The
+ *  with the full label, then the date and the place (no codes). The
  *  pill's colour is the confidence (dark green proved, light green probable,
  *  ochre possible, red improbable), its shape the status (filled retained,
  *  outlined proposed, dashed and struck rejected, grey dashed none). Each
@@ -868,8 +867,7 @@ function lifeMilestones(d) {
       el("div", { class: "ms-head" }, el("span", { class: "ms-pill" }, f.label), seg),
       k ? [
         el("div", {}, f.date ? el("span", { class: "t-date" }, f.date) : el("span", { class: "dim" }, "date inconnue"),
-          k.place ? [", ", el("span", { class: "ms-place" }, k.place.label)] : null,
-          " ", el("span", { class: "ms-codes" }, codeLink(f.q.code), codeLink(k.code))),
+          k.place ? [", ", el("span", { class: "ms-place" }, k.place.label)] : null),
       ] : el("div", { class: "dim" }, "—")));
   });
   return row;
@@ -1033,12 +1031,13 @@ function famLife(p) {
 }
 
 /** A link rests on conclusions (codes K, greyed when only proposed) or, with
- *  no conclusion, on evidence only (codes E, greyed, "preuve seule"). */
+ *  no conclusion, on evidence only (greyed, "preuve seule"; the codes of the
+ *  evidences are not shown). */
 const famOnlyEvidence = (x) => x && !x.status && ((x.evidence && x.evidence.length) || x.from === "evidence");
 const famCodes = (x) => {
   // a marriage is one conclusion or evidence; a relative lists those of the link
-  const codes = !x ? [] : !x.conclusions ? [x.code]
-    : (x.conclusions.length ? x.conclusions : x.evidence);
+  const codes = (!x ? [] : !x.conclusions ? [x.code] : x.conclusions)
+    .filter((c) => c && !/^E\d/i.test(c));
   return codes.length ? el("span", { class: "fam-k" }, codes.join(", ")) : null;
 };
 /** A relative read in an evidence that no person stands for yet: its

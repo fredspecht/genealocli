@@ -147,7 +147,6 @@ html.serif .code-link.text-link {
   text-decoration: underline 1px var(--faint); text-underline-offset: .22em;
 }
 html.serif .code-link.text-link:hover { color: var(--accent); text-decoration-color: var(--accent); }
-html.serif .ms-codes .code-link { font-size: var(--fs-xs); }
 html.serif .fam-link { border: 0; border-radius: 0; padding: 0; line-height: inherit; }
 html.serif .fam-link .fam-code { font-family: var(--mono); font-weight: 500; background: var(--bg-soft); padding: 0 .25em; border-radius: 2px; }
 html.serif .fam-link .fam-code + * { text-decoration: underline 1px var(--faint); text-underline-offset: .22em; }
