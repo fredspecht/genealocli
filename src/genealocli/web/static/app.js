@@ -944,7 +944,7 @@ function lifeMilestones(d) {
  *  own (dashed when not retained), a spouse's bar a dot for the marriage,
  *  with its date and place above it. A tinted band marks the person's life,
  *  dashed lines their birth, marriages and death. */
-const LIFE_SIGN = { Birth: "°", Baptism: "b.", Death: "†", Burial: "inh." };
+const LIFE_SIGN = { Birth: "°", Baptism: "b.", Death: "†", Burial: "(†)" };
 
 /** A displayed date as a span on the axis: {a, b, range}; "entre A et B"
  *  goes from A to the end of B. */
