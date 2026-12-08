@@ -614,3 +614,9 @@ table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decorati
 .ll-row.mention .ll-who { color: var(--dim); }
 .ll-text .fam-create { margin-left: 0; }
 .ll-marriage.left { left: 0; transform: none; color: var(--dim); font-style: italic; }
+/* show P chronology: a group title folds its rows (the person's row stays) */
+.ll-row.group { cursor: pointer; user-select: none; }
+.ll-row.group:hover .ll-who, .ll-row.group:focus-visible .ll-who { color: var(--accent); }
+.ll-chev { display: inline-block; width: 1.1em; font-size: var(--fs-xs); }
+.ll-count { text-transform: none; letter-spacing: 0; }
+.ll-row.ll-hidden { display: none; }
