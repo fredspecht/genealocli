@@ -987,7 +987,9 @@ function lifeLines(d) {
     return parts;
   };
   const dot = (at, cls, title) => el("span", { class: "ll-dot" + (cls ? ` ${cls}` : ""), style: `left:${x(at)}`, title });
-  const row = (label, plot, cls = "") => el("div", { class: `ll-row ${cls}` },
+  // each row belongs to the group above it (folded with it)
+  let cur = null;
+  const row = (label, plot, cls = "") => el("div", { class: `ll-row ${cls}`, "data-g": cur },
     el("div", { class: "ll-who" }, label), el("div", { class: "ll-plot" }, plot));
   // the link to a relative, when it is not retained: read in evidence only,
   // or only proposed (short badge)
@@ -995,20 +997,34 @@ function lifeLines(d) {
     ? el("span", { class: "badge evidence-only", title: `lien lu dans une preuve, sans conclusion (${(x.evidence || []).join(", ")})` }, "preuve seule")
     : x.status && x.status !== "retained" ? badges(x.status, x.confidence) : null;
   const who = (p) => [famLink(p.code, famName(p)), linkMark(p)];
-  const group = (title) => el("div", { class: "ll-row group" }, el("div", { class: "ll-who" }, title));
+  // a group title folds or unfolds its rows; folded, it gives their number
+  const group = (title) => {
+    const g = cur = title;
+    const head = el("div", { class: "ll-row group", "data-head": g, role: "button", tabindex: "0", "aria-expanded": "true",
+      title: "Cliquer pour plier ou déplier",
+      onclick: () => toggle(), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } } },
+      el("div", { class: "ll-who" }, el("span", { class: "ll-chev", "aria-hidden": "true" }, "▾"), title, el("span", { class: "ll-count" })));
+    const toggle = () => {
+      const chart = head.parentElement;
+      const folded = head.classList.toggle("folded");
+      head.setAttribute("aria-expanded", String(!folded));
+      head.querySelector(".ll-chev").textContent = folded ? "▸" : "▾";
+      const hidden = [...chart.querySelectorAll(`.ll-row[data-g="${g}"]`)];
+      hidden.forEach((r) => r.classList.toggle("ll-hidden", folded));
+      // the persons it hides (a spouse and their children count each)
+      head.querySelector(".ll-count").textContent = folded ? ` (${hidden.length})` : "";
+    };
+    return head;
+  };
 
-  const rows = [];
+  // the person's own line comes first, out of any group (never folded)
+  const rows = [row(famLink(d.code, d.name || "(aucun nom conclu)"), [...bar(me, true),
+    ...own.map((e) => dot(e.at, e.status !== "retained" ? "proposed" : "", `${fr(e.type)} ${e.date}`)),
+    ...marriages.map((m) => dot(dateParts(m.date), m.status && m.status !== "retained" ? "proposed" : "", `${fr("Marriage")} ${m.date}`))], "me")];
   if (f.parents.length) {
     rows.push(group("Parents"));
     f.parents.forEach((p) => rows.push(row(who(p), bar(p))));
   }
-  // the person comes first among their brothers and sisters, under a heading
-  // even without any, to set them apart from their parents
-  rows.push(group("Fratrie"));
-  rows.push(row(famLink(d.code, d.name || "(aucun nom conclu)"), [...bar(me, true),
-    ...own.map((e) => dot(e.at, e.status !== "retained" ? "proposed" : "", `${fr(e.type)} ${e.date}`)),
-    ...marriages.map((m) => dot(dateParts(m.date), m.status && m.status !== "retained" ? "proposed" : "", `${fr("Marriage")} ${m.date}`))], "me"));
-  f.siblings.forEach((p) => rows.push(row(who(p), bar(p), p.mention ? "mention" : "")));
   if (f.unions.length) {
     rows.push(group("Unions et enfants"));
     f.unions.forEach((u) => {
@@ -1025,6 +1041,10 @@ function lifeLines(d) {
       rows.push(r);
       u.children.forEach((c) => rows.push(row(who(c), bar(c), "child" + (c.mention ? " mention" : ""))));
     });
+  }
+  if (f.siblings.length) {
+    rows.push(group("Fratrie"));
+    f.siblings.forEach((p) => rows.push(row(who(p), bar(p), p.mention ? "mention" : "")));
   }
   // the other links (godfather, uncle…), as seen from the person: « filleul de »
   if (others.length) {
