@@ -227,7 +227,7 @@ tr:hover td { background: var(--bg-soft); }
   margin: 0 0 .5rem; font-size: var(--fs-lg); font-weight: 600;
   display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap;
 }
-.person h3 .name { font-size: var(--fs-lg); }
+.person h3 .name { font-size: var(--fs-xl); }
 .person h3 .sex-icon { font-size: var(--fs-xl); line-height: 1; }
 .sex-icon.M { color: #2f6fd0; }
 .sex-icon.F { color: #d6458f; }

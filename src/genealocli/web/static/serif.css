@@ -124,7 +124,7 @@ html.serif .offer { background: var(--input-bg); }
 /* titles */
 /* the title of a sheet: regular weight, display optical size, like a chapter title */
 html.serif .person h3 { font-weight: 400; font-size: var(--fs-title); gap: .8rem; margin-bottom: .7rem; }
-html.serif .person h3 .name { font-size: 1.5rem; font-weight: 400; font-variation-settings: "opsz" 60; letter-spacing: -.005em; }
+html.serif .person h3 .name { font-size: 1.625rem; font-weight: 400; font-variation-settings: "opsz" 60; letter-spacing: -.005em; }
 html.serif .help .title { font-size: var(--fs-title); }
 html.serif .person h4, html.serif .help h4 {
   text-transform: none; letter-spacing: 0; font-style: italic; font-weight: 400;
