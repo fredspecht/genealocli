@@ -199,7 +199,7 @@ html.serif table.pq tr:not(.pq-last) td:not(.pq-q) { border-bottom: 1px dotted v
 /* Research hypotheses: grey instead of ochre, small capitals */
 html.serif {
   --hyp: #4a4a4a;
-  --hyp-bg: repeating-linear-gradient(135deg, rgba(0, 0, 0, .035) 0 6px, transparent 6px 12px);
+  --hyp-bg: repeating-linear-gradient(135deg, rgba(0, 0, 0, .018) 0 3px, transparent 3px 12px);
 }
 html.serif .h-tag { text-transform: none; font-variant: all-small-caps; letter-spacing: .08em; font-size: var(--fs-sm); }
 html.serif .fl-sep { text-transform: none; font-variant: all-small-caps; font-size: var(--fs-sm); }

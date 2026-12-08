@@ -625,7 +625,7 @@ table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decorati
    from the conclusions: dashed code, hatched background, italics, ochre. */
 :root {
   --hyp: #8a5a00;
-  --hyp-bg: repeating-linear-gradient(135deg, rgba(138, 90, 0, .045) 0 6px, transparent 6px 12px);
+  --hyp-bg: repeating-linear-gradient(135deg, rgba(138, 90, 0, .022) 0 3px, transparent 3px 12px);
 }
 .h-code .code-link, .h-code .t-code { color: var(--hyp); border: 1px dashed var(--hyp); background: transparent; }
 .h-facts { font-style: italic; color: var(--hyp); }
