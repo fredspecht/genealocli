@@ -627,7 +627,9 @@ class Executor:
         whose main evidence holds that mention, and whose participants were
         taken from it, receive the person with the role of the mention (rule
         5 ter). Returns the French lines of the message, {kind, text}:
-        ok (completed), skip (not completed, why), dim (rejected, untouched)."""
+        ok (completed), skip (not completed, why). A rejected conclusion is
+        left untouched and unnamed: rejected conclusions show only in the
+        Questions of show P (and in show Q)."""
         found = self.conn.execute(
             "SELECT k.code, k.status, k.participants_written, q.label, q.id_fact_type,"
             " e.code, e.id_fact_type, k.relations_written FROM conclusion k"
@@ -651,7 +653,6 @@ class Executor:
             title = f"{kid} · {qlabel}" if qlabel else kid
             if status == "rejected":
                 seen.add(kid)
-                lines.append({"kind": "dim", "text": f"{kid} (écartée) laissée telle quelle"})
                 continue
             if written:
                 seen.add(kid)
