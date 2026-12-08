@@ -953,8 +953,14 @@ function dateSpan(s) {
   const a = dateParts(s);
   if (!a) return null;
   if (/entre/.test(s)) {
+    // the end is the second date, to the end of its month or year when it
+    // has no day ("entre 1815 et 1820": to 31/12/1820)
+    const second = s.split(/\set\s/).pop();
+    const full = second.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/), month = second.match(/(\d{1,2})\/(\d{4})/);
     const ys = s.match(/\d{4}/g);
-    return { a, b: { y: +ys[ys.length - 1], m: 12, d: 31, approx: true }, range: true };
+    const b = full ? { y: +full[3], m: +full[2], d: +full[1] }
+      : month ? { y: +month[2], m: +month[1], d: 28 } : { y: +ys[ys.length - 1], m: 12, d: 31 };
+    return { a, b: { ...b, approx: true }, range: true };
   }
   return { a, b: a, range: false };
 }
