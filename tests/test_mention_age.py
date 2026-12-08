@@ -19,7 +19,8 @@ source "Registre des décès":
                 @marie as Spouse age 57y10m5d, @paul as Declarant
             named given "Jean", family "Muller" primary direct
 """
-# Codes: S1 C1 M1 (Jean) M2 (Marie) M3 (Paul) E1 (death) E2 (name).
+# Codes: S1 C1 M1 (Jean) M2 (Marie) M3 (Paul) E1 (death) E2 (spouse, a relationship)
+# E3 (name).
 
 
 def run(ex, text):
@@ -103,7 +104,7 @@ def test_show_evidence_and_mention_give_the_age(ex):
     (e,) = run(ex, "show E1")
     assert e.ages == {"M1": "60 ans", "M2": "57 ans 10 mois 5 jours"}
     (m,) = run(ex, "show M1")
-    assert [(x["code"], x["age"]) for x in m.evidences] == [("E1", "60 ans"), ("E2", None)]
+    assert [(x["code"], x["age"]) for x in m.evidences] == [("E1", "60 ans"), ("E2", None), ("E3", None)]
     (c,) = run(ex, "show C1")
     assert c.evidences[0]["ages"]["M1"] == "60 ans"
 
@@ -115,7 +116,7 @@ def test_upgraded_base_gets_the_table(tmp_path):
     conn.execute("PRAGMA user_version = 7")
     conn.close()
     conn = connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
     run(Executor(conn), BASE)
     assert conn.execute("SELECT count(*) FROM mention_age").fetchone()[0] == 2
 
@@ -161,7 +162,7 @@ def conclusions(ex, question):
 
 def test_person_from_a_mention_with_an_age_gets_its_birth(ex):
     created = run(ex, "@j = person from M1 proved")
-    assert created[-1].code == "Q3" and created[-1].computed == [{"kind": "ok", "text":
+    assert created[-1].code == "Q5" and created[-1].computed == [{"kind": "ok", "text":
         "conclu K1 · Naissance de Jean Muller : vers 1926, proposée, possible ; calculée "
         "d'après E1 (décès : 31/05/1986, défunt à 60 ans) : naissance entre le 01/06/1925 "
         "et le 31/05/1926"}]
@@ -174,9 +175,9 @@ def test_person_from_a_mention_with_an_age_gets_its_birth(ex):
 
 
 def test_a_conclusion_is_made_even_when_the_question_has_one(ex):
-    run(ex, "@j = person from M1 proved\nconclude Q2 retained proved on 1925 supported by E2")
+    run(ex, "@j = person from M1 proved\nconclude Q2 retained proved on 1925 supported by E3")
     (e,) = run(ex, 'from C1:\n    @jean:\n        buried on 03/06/1986 age 60y2d')
-    assert e.code == "E3" and "naissance le 01/06/1926" in e.computed[0]["text"]
+    assert e.code == "E4" and "naissance le 01/06/1926" in e.computed[0]["text"]
     assert sorted(k[:4] for k in conclusions(ex, "Q2")) == [
         ("K1", "proposed", "possible", "vers 1926"), ("K2", "retained", "proved", "1925"),
         ("K3", "proposed", "possible", "vers 01/06/1926")]
@@ -204,7 +205,7 @@ def test_no_birth_question_creates_one(ex):
 def test_evidence_without_date(ex):
     run(ex, "person from M1 proved")
     (e,) = run(ex, 'from C1:\n    @jean:\n        lived at "?" age 40y')
-    assert e.computed == [{"kind": "skip", "text": "naissance non calculée d'après E3 (40 ans) : "
+    assert e.computed == [{"kind": "skip", "text": "naissance non calculée d'après E4 (40 ans) : "
                                                   "la preuve n'a pas de date précise"}]
 
 
@@ -235,7 +236,7 @@ def test_judgment_roles_are_closed():
     e = Executor(connect(":memory:"))
     with pytest.raises(Exception) as err:
         run(e, 'source "T":\n    citation locator "x":\n        mentions @a\n'
-               '        mentions @b\n        @a:\n            testified @b as Child')
+               '        mentions @b\n        @a:\n            testified @b as Deceased')
     assert "Plaintiff" in str(err.value)
 
 

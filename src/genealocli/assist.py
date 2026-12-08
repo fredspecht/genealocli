@@ -238,7 +238,8 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
             for label, _, _, text in _relation_labels(conn):
                 if label.lower().startswith(low):
                     items.append({"text": label, "kind": "lien",
-                                  "meta": f"lien : {text} (puis of MENTION)"})
+                                  "meta": f"preuve de relation : {text} le sujet "
+                                          f"(ou of MENTION)"})
         keywords = []
     elif any_word or role_pos:
         kinds = None
@@ -284,6 +285,13 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
                     continue
                 items.append({"text": code + ":", "kind": "mention",
                               "meta": "bloc de mention (puis un verbe : born, buried…)"})
+
+        if kind == "mention" and conn is not None and word:
+            # `father of @joseph`: an evidence of relationship
+            for label, _, _, text in _relation_labels(conn):
+                if label.lower().startswith(low):
+                    items.append({"text": label.lower() + " of", "kind": "lien",
+                                  "meta": f"preuve de relation : {text} (puis MENTION)"})
 
     for k in keywords:
         if k == low:

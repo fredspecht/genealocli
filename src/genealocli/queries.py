@@ -34,7 +34,7 @@ _PERSON_QUESTIONS = (
 
 # Order of the questions of a person (show P, list questions of P): by
 # priority of their fact type, then in creation order. Other types come last.
-QUESTION_PRIORITY = ("Name", "Birth", "Baptism", "Marriage", "Death", "Burial")
+QUESTION_PRIORITY = ("Name", "Birth", "Baptism", "Marriage", "Death", "Burial", "Relationship")
 _QUESTION_ORDER = (
     " ORDER BY CASE ft.label "
     + " ".join(f"WHEN '{t}' THEN {i}" for i, t in enumerate(QUESTION_PRIORITY, 1))
@@ -92,11 +92,42 @@ def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[str],
 
 # Evidences of a person: those in which a mention identified with the
 # person (identification not rejected) is involved. Takes the person id.
-_PERSON_EVIDENCES = (
-    " JOIN involvement i ON i.id_evidence = e.code"
-    " JOIN identification idf ON idf.id_mention = i.id_mention"
-    " AND idf.id_person = ? AND idf.status <> 'rejected'"
-    " JOIN role ro ON ro.id_role = i.id_role")
+def _person_evidences(conn, person: str, code: str, columns: list, line: int) -> Table:
+    """`list evidences of P`: the evidences of the mentions identified with
+    the person (identification not rejected), with what the person is in each:
+    a role (« baptisé »), or a link of an evidence of relationship (« père de
+    M1 », « enfant de M2 » when the link is written towards the person)."""
+    what: dict = {}
+    for e, label in conn.execute(
+            "SELECT i.id_evidence, ro.label FROM involvement i JOIN role ro USING (id_role)"
+            " JOIN identification idf ON idf.id_mention = i.id_mention"
+            " WHERE idf.id_person = ? AND idf.status <> 'rejected' ORDER BY i.rowid", (person,)):
+        what.setdefault(e, []).append(fr(label))
+    for e, a, label, kind, b, a_mine in conn.execute(
+            "SELECT x.id_evidence, x.id_mention, t.label, t.kind, x.id_mention_to,"
+            " idf.id_mention = x.id_mention FROM mention_relation x"
+            " JOIN relation_type t USING (id_relation_type)"
+            " JOIN identification idf ON idf.id_mention IN (x.id_mention, x.id_mention_to)"
+            " WHERE idf.id_person = ? AND idf.status <> 'rejected' ORDER BY x.rowid", (person,)):
+        if a_mine:
+            text = f"{_relation_label(label)} {b}"
+        else:
+            sex = conn.execute("SELECT sex FROM mention WHERE code = ?", (b,)).fetchone()[0]
+            text = f"{kind_label(INVERSE.get(kind, kind), sex)} {a}"
+        what.setdefault(e, []).append(text)
+    rows = []
+    for e in sorted(what, key=_code_key):
+        r = conn.execute(
+            "SELECT e.code, e.code, ft.label, e.information_quality, e.evidence_kind,"
+            " e.place_text, e.id_citation FROM evidence e JOIN fact_type ft USING (id_fact_type)"
+            " WHERE e.code = ?", (e,)).fetchone()
+        dates = _dates(conn, "id_evidence", e, "fr")
+        date = dates.get("start", {}).get("text")
+        if "end" in dates:
+            date = f"{date or ''} jusqu'à {dates['end']['text']}".strip()
+        rows.append((r[1], fr(r[2]), fr(r[3]), fr(r[4]), date, r[5], r[6],
+                     ", ".join(dict.fromkeys(what[e]))))
+    return Table(f"Preuves de {code}", columns, rows, line)
 
 
 def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Optional[str],
@@ -116,8 +147,7 @@ def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Opti
     elif of_kind == "source":
         sql += " WHERE c.id_source = ?"
     elif of_kind == "person":
-        sql += _PERSON_EVIDENCES
-        columns.append("rôle")
+        return _person_evidences(conn, of_id, of_code, columns + ["rôle"], line)
     if of_kind is not None:
         args = (of_id,)
         title = f"Preuves de {of_code}"
@@ -486,7 +516,12 @@ def person_family(conn: sqlite3.Connection, person_id: str, siblings: bool = Tru
                 entry = parents[(side, other)] = _new_link({**_relative(conn, other), "role": side})
             _link(entry, k)
         elif kind == "parent":      # the other is a child
-            u = next((u for u in unions.values() if other in u["children"]), None) or union(None)
+            u = next((u for u in unions.values() if other in u["children"]), None)
+            if u is None:
+                # the children are grouped by their other parent
+                mates = [o for _, kd, _, o in _person_relations(conn, other)
+                         if kd == "child" and o != person_id]
+                u = union(mates[0] if mates else None)
             entry = u["children"].get(other)
             if entry is None:
                 entry = u["children"][other] = _new_link(_relative(conn, other))

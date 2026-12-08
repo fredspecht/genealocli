@@ -25,7 +25,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 8;
+PRAGMA user_version = 9;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -222,11 +222,15 @@ CREATE TABLE person (
 
 -- A question groups the competing conclusions ("Birth of Frédéric Specht").
 -- The type of a conclusion is the type of its question.
+-- id_relation_type: for a question of type 'Relationship' created by the
+-- application ("Père de Jean Muller": Father), the link it asks about, from
+-- the person it is about (question_person) seen as the target of the link.
 CREATE TABLE question (
     code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
     id_fact_type INTEGER NOT NULL REFERENCES fact_type (id_fact_type),
-    label        TEXT NOT NULL
+    label        TEXT NOT NULL,
+    id_relation_type INTEGER REFERENCES relation_type (id_relation_type)
 );
 
 -- Optional link between a question and the persons it concerns
@@ -435,14 +439,13 @@ INSERT INTO calendar (label) VALUES
 
 INSERT INTO fact_type (label) VALUES
     ('Birth'), ('Baptism'), ('Marriage'), ('Death'), ('Burial'),
-    ('Name'), ('Occupation'), ('Residence'), ('Judgment');
-UPDATE fact_type SET default_question = 1 WHERE label IN ('Name', 'Birth', 'Death');
+    ('Name'), ('Occupation'), ('Residence'), ('Judgment'), ('Relationship');
+UPDATE fact_type SET default_question = 1 WHERE label IN ('Name', 'Birth', 'Death', 'Relationship');
 
 -- The first roles, in their historical order; roles.sync (roles.py) adds
 -- the others, their kinship and the table fact_type_role.
 INSERT INTO role (label) VALUES
-    ('Child'), ('Father'), ('Mother'), ('Husband'), ('Wife'), ('Deceased'),
-    ('Witness'), ('Godfather'), ('Godmother'), ('Holder'), ('Baptized');
+    ('Child'), ('Husband'), ('Wife'), ('Deceased'), ('Witness'), ('Holder'), ('Baptized');
 
 INSERT INTO attribute_type (label) VALUES
     ('Given name'), ('Family name'), ('Nickname'), ('Occupation');

@@ -73,7 +73,8 @@ def test_list_evidences_of_a_person_skips_rejected_identifications(loaded):
 identify M2 as @dad rejected improbable "Not the father."
 """)
     (of_dad,) = run(loaded, "list evidences of @dad")
-    assert [(r[0], r[-1]) for r in of_dad.rows] == [("E7", "père")]
+    # the father is a link: an evidence of relationship of its own
+    assert [(r[0], r[1], r[-1]) for r in of_dad.rows] == [("E8", "Relation", "père de M1")]
 
 
 def test_list_questions_of_a_person(loaded):
@@ -85,30 +86,32 @@ def test_list_questions_of_a_person(loaded):
 @dad = person from @m_dad probable "Father named in the birth record."
 from Q2:
     conclude proposed possible
-        P1 as Child, @dad as Father
+        P1 as Child
         supported by @e_dad""")
     all_q, of_p1, of_dad = run(loaded, "list questions\nlist questions of P1\nlist questions of @dad")
     assert all_q.columns == ["code", "type", "libellé", "conclusions", "retenue"]
-    # the default questions of each person (Name, Birth, Death), then Baptism
-    assert [r[0] for r in all_q.rows] == ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7"]
+    # the default questions of each person (Name, Birth, Death, father,
+    # mother), then Baptism
+    assert [r[0] for r in all_q.rows] == [f"Q{i}" for i in range(1, 12)]
     assert all_q.rows[1] == ("Q2", "Naissance", "Naissance de Frédéric Specht", 3, "K1")
-    assert all_q.rows[5] == ("Q6", "Naissance", "Naissance de P2", 0, None)
+    assert all_q.rows[3] == ("Q4", "Relation", "Père de Frédéric Specht", 1, None)
+    assert all_q.rows[7] == ("Q8", "Naissance", "Naissance de P2", 0, None)
     assert of_p1.title == "Questions de P1"
-    # by priority of the fact type: Name, Birth, Baptism, Death
-    assert [r[0] for r in of_p1.rows] == ["Q1", "Q2", "Q4", "Q3"]
-    # Q2 (birth of P1) makes the father a participant only as Father: it is
-    # not one of his questions (the link stays in the family).
+    # by priority of the fact type: Name, Birth, Baptism, Death, Relationship
+    assert [r[0] for r in of_p1.rows] == ["Q1", "Q2", "Q6", "Q3", "Q4", "Q5"]
+    # the father is no participant of the birth: it is not one of his
+    # questions; his link is concluded on « Père de Frédéric Specht » (Q4)
     assert of_dad.title == "Questions de P2"
-    assert [r[0] for r in of_dad.rows] == ["Q5", "Q6", "Q7"]
+    assert [r[0] for r in of_dad.rows] == ["Q7", "Q8", "Q9", "Q10", "Q11"]
     # Same definition as the Questions section of show.
     dossier = run(loaded, "show P2")[0]
-    assert [q["code"] for q in dossier.questions] == ["Q5", "Q6", "Q7"]
+    assert [q["code"] for q in dossier.questions] == ["Q7", "Q8", "Q9", "Q10", "Q11"]
     assert dossier.family["parents"] or dossier.family["unions"]
 
 
 def test_person_questions_need_an_own_role(loaded):
     """A conclusion adds the question to the person only through a role that
-    makes the fact theirs (Child, Husband...), not Father, Witness..."""
+    makes the fact theirs (Child, Husband...), not Witness..."""
     run(loaded, """from C1:
     mentions @m_dad, @m_wit
     M1:
@@ -119,7 +122,7 @@ def test_person_questions_need_an_own_role(loaded):
 question Birth "Naissance du témoin" about @wit
 from Q2:
     conclude proposed possible
-        P1 as Child, @dad as Father, @wit as Witness
+        P1 as Child, @wit as Witness
         supported by @e_dad""")
     of_p1, of_dad, of_wit = run(loaded, "list questions of P1\nlist questions of @dad\n"
                                         "list questions of @wit")
@@ -136,7 +139,7 @@ def test_show_person(loaded):
     assert isinstance(d, Dossier)
     assert d.name == "Frédéric Specht"
     assert [i["mention"] for i in d.identifications] == ["M1", "M2", "M3"]
-    assert [q["code"] for q in d.questions][:4] == ["Q1", "Q2", "Q4", "Q3"]
+    assert [q["code"] for q in d.questions][:4] == ["Q1", "Q2", "Q6", "Q3"]
     q1 = d.questions[1]
     assert q1["code"] == "Q2"
     k1, k4 = q1["conclusions"]
@@ -171,6 +174,7 @@ def test_questions_of_a_person_are_sorted_by_fact_type(loaded):
                 'question Marriage "Marriage" about P1\n'
                 'question Residence "Residence" about P1')
     expected = ["Nom", "Naissance", "Baptême", "Mariage", "Décès", "Inhumation",
+                "Relation", "Relation",      # father, mother
                 "Profession", "Résidence"]   # other types last, in creation order
     (d,) = run(loaded, "show P1")
     assert [fr(q["fact_type"]) for q in d.questions] == expected
@@ -227,7 +231,7 @@ def test_show_question(loaded):
     assert q.evidences[1]["source"] == {"code": "S1", "title": "Civil birth record (example)"}
     assert q.mentions["M1"]["persons"][0]["code"] == "P1"
     # a conclusion of another question named by a link
-    assert [(k["code"], k["question"], k["fact_type"]) for k in q.linked] == [("K3", "Q4", "Baptism")]
+    assert [(k["code"], k["question"], k["fact_type"]) for k in q.linked] == [("K3", "Q6", "Baptism")]
     assert q.to_data()["result"] == "question"
 
 
@@ -288,10 +292,11 @@ def test_generated_codes_continue_numbering(loaded):
     ("from C1:\n    citation", "not allowed in 'from C1:'"),
     ("from S1:\n    from C2:\n        mentions @x", "does not belong to source S1"),
     ("from C1:\n    M2:\n        born", "belongs to citation C2, not C1"),
-    ("from C1:\n    mentions @x\n    M1:\n        born @x as Godfather", "not allowed for Birth"),
+    ("from C1:\n    mentions @x\n    M1:\n        born @x as Judge", "not allowed for Birth"),
     ("M9:\n    born", "unknown code M9"),
     ("from S1:\n    M1:\n        born", "only in a citation block"),
-    ("from C1:\n    mentions @x\n    M1:\n        born @x as Cousin", "unknown role 'Cousin'"),
+    ("from C1:\n    mentions @x\n    M1:\n        born @x as Foo", "unknown role or link 'Foo'"),
+    ("from C1:\n    mentions @x\n    M1:\n        born @x as Witness secondary", "not after a role"),
     ("from C1:\n    M1:\n        born on 1986-02-30", "day 30 out of range"),
     ("from Q2:\n    conclude retained possible supported by E6", "already has a retained conclusion (K1)"),
     ("retain K4", "first write: reject K1"),
@@ -361,7 +366,8 @@ def test_creation_without_code_and_local_names(ex):
     assert [(r.kind, r.code, r.name) for r in created] == [
         ("source", "S1", None), ("citation", "C1", None), ("mention", "M1", "@fred"),
         ("evidence", "E1", None), ("person", "P1", "@p"), ("question", "Q1", "@p_name"),
-        ("question", "Q2", "@p_birth"), ("question", "Q3", "@p_death")]
+        ("question", "Q2", "@p_birth"), ("question", "Q3", "@p_death"),
+        ("question", "Q4", "@p_father"), ("question", "Q5", "@p_mother")]
     assert all(r.generated for r in created)
     assert created[2].to_data()["name"] == "@fred"
     assert isinstance(results[-1], Dossier) and results[-1].code == "P1"
@@ -369,7 +375,7 @@ def test_creation_without_code_and_local_names(ex):
     (r,) = run(ex, "from C1:\n    @fred:\n        named given \"F\" primary direct")
     assert r.code == "E2"
     assert ex.names == {"@fred": "M1", "@p": "P1", "@p_name": "Q1", "@p_birth": "Q2",
-                        "@p_death": "Q3"}
+                        "@p_death": "Q3", "@p_father": "Q4", "@p_mother": "Q5"}
 
 
 def test_local_name_can_open_a_block_and_be_rebound(ex):
@@ -457,19 +463,25 @@ def test_show_person_gives_the_family(ex):
     run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
     (d,) = run(ex, "show P1")
     f = d.family
-    assert [(p["role"], p["code"], p["conclusions"]) for p in f["parents"]] == [
-        ("Father", "P2", ["K4", "K5"]), ("Mother", "P3", ["K4", "K5"])]
+    # the parents: relationship evidences of the baptism, concluded
+    # automatically (proposed, probable) once the mentions have their persons
+    assert [(p["role"], p["code"], p["conclusions"], p["evidence"], p["status"])
+            for p in f["parents"]] == [("Father", "P2", ["K1"], ["E2"], "proposed"),
+                                       ("Mother", "P3", ["K2"], ["E3"], "proposed")]
     first, second = f["unions"]
     assert first["spouse"]["code"] == "P4" and first["spouse"]["role"] == "Wife"
-    assert first["spouse"]["death"] == {"type": "Burial", "date": "14/02/1785", "conclusion": "K14"}
-    assert first["marriage"]["code"] == "K7" and first["marriage"]["date"] == "17/11/1778"
+    assert first["spouse"]["death"] == {"type": "Burial", "date": "14/02/1785", "conclusion": "K22"}
+    assert first["marriage"]["code"] == "K9" and first["marriage"]["date"] == "17/11/1778"
     assert [c["code"] for c in first["children"]] == ["P5", "P6", "P7"]
     assert first["children"][0]["birth"]["date"] == "02/09/1779"
     assert second["spouse"]["code"] == "P8"
     proposed = second["children"][1]
     assert proposed["code"] == "P10" and proposed["status"] == "proposed"
-    assert proposed["confidence"] == "possible"
+    assert proposed["confidence"] == "probable"
     assert d.to_data()["family"] == f
+    run(ex, "retain K29")
+    (d,) = run(ex, "show P1")
+    assert d.family["unions"][1]["children"][1]["status"] == "retained"
 
 
 def test_family_of_a_parent_without_marriage_and_of_a_child(ex):
@@ -486,7 +498,7 @@ def test_family_of_a_parent_without_marriage_and_of_a_child(ex):
 
 def test_rejected_conclusions_give_no_family_link(ex):
     run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
-    run(ex, "reject K16")
+    run(ex, "reject K24")
     (d,) = run(ex, "show P1")
     second = d.family["unions"][1]
     # the conclusion is rejected, the evidence still states the marriage
@@ -496,17 +508,20 @@ def test_rejected_conclusions_give_no_family_link(ex):
 
 def test_family_links_read_in_evidence_without_conclusion(ex):
     run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
+    # the automatic conclusions of Thérèse's parents are rejected: the links
+    # rest on the evidences of relationship only
+    run(ex, "reject K33\nreject K34")
     (therese,) = run(ex, "show P11")
     assert [(p["role"], p["code"], p["conclusions"], p["evidence"], p["status"])
             for p in therese.family["parents"]] == [
-        ("Father", "P1", [], ["E20"], None), ("Mother", "P8", [], ["E20"], None)]
+        ("Father", "P1", [], ["E33"], None), ("Mother", "P8", [], ["E34"], None)]
     (jean,) = run(ex, "show P1")
     last = jean.family["unions"][1]["children"][-1]
-    assert (last["code"], last["conclusions"], last["evidence"]) == ("P11", [], ["E20"])
+    assert (last["code"], last["conclusions"], last["evidence"]) == ("P11", [], ["E33"])
     # a link also concluded lists its evidence, its status comes from the conclusions
     first = jean.family["unions"][0]["children"][0]
-    assert first["conclusions"] == ["K9"] and first["evidence"] == ["E7"]
-    assert first["status"] == "retained"
+    assert first["conclusions"] == ["K10"] and first["evidence"] == ["E10"]
+    assert first["status"] == "proposed"
     # a rejected identification links no person: the mention, with no person
     # left, stands for itself
     run(ex, "identify M25 as P1 rejected possible")
