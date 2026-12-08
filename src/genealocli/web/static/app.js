@@ -67,10 +67,10 @@ function scrollDown() {
 function codeLink(code, text) {
   if (!code) return "";
   const kind = state.codes[code];
-  if (!kind) return el("span", { class: text ? null : "t-code" }, text ?? code);
+  if (!kind) return el("span", { class: text ? null : "t-code", "data-code": code }, text ?? code);
   const action = clickCommand(code, kind);
   return el("span", {
-    class: text ? "code-link text-link" : "code-link", tabindex: "0", role: "button",
+    class: text ? "code-link text-link" : "code-link", tabindex: "0", role: "button", "data-code": code,
     title: action ? `${code} · ${kind} · click: ${action}` : `${kind} · click to insert`,
     onclick: () => onCode(code),
     onkeydown: (e) => { if (e.key === "Enter") onCode(code); },
@@ -438,6 +438,9 @@ async function execute(text, tokens, opts, entry, body, out) {
   try {
     const res = await api("/api/run", { text, remember: !opts.loaded });
     setCodes(res.codes);
+    // The change set of an input that changed the base: `undo` greys its card.
+    if (res.change_set) entry.dataset.changeSet = res.change_set;
+    for (const r of res.results) if (r.result === "undone") markUndone(r);
     if (!tokens && !opts.loaded) {   // the colours had not arrived yet
       try { renderTokens(body, (await api("/api/highlight", { text })).tokens); } catch (_) { /* */ }
     }
@@ -549,7 +552,55 @@ function renderOne(r) {
     case "evidence": return renderEvidence(r);
     case "question": return renderQuestion(r);
     case "help": return renderHelp(r);
+    case "undone": return renderUndone(r);
     default: return el("pre", { class: "json" }, JSON.stringify(r, null, 2));
+  }
+}
+
+// ------------------------------------------------------------------ undo / redo
+
+/** Card of `undo` / `redo`: the input cancelled or played again, then the
+ *  codes concerned. Removed codes no longer exist: shown struck, not links. */
+function renderUndone(r) {
+  const undo = r.action === "undo";
+  if (!r.change_set) return el("div", { class: "note" }, undo ? "Rien à annuler." : "Rien à refaire.");
+  const box = el("div", { class: "undone-card" },
+    el("div", { class: "line-ok" }, el("span", { class: "mark" }, undo ? "↶ " : "↷ "),
+      undo ? "Annulé" : "Refait", el("span", { class: "dim" }, ` · saisie du ${r.entered_at}`)));
+  const pre = el("pre", { class: "undone-input" });
+  const lines = r.input.split("\n");
+  if (r.tokens) renderTokens(pre, r.tokens); else pre.textContent = r.input;
+  if (lines.length > 6) {
+    box.append(el("details", { class: "script" },
+      el("summary", {}, `${lines[0]}  … (${lines.length} lignes)`), pre));
+  } else box.append(pre);
+  const row = (label, codes, struck) => {
+    if (!codes.length) return;
+    const div = el("div", { class: "undone-codes" }, el("span", { class: "dim" }, label + " : "));
+    codes.forEach((c, i) => {
+      if (i) div.append(", ");
+      div.append(struck ? el("span", { class: "t-code code-undone" }, c) : codeLink(c));
+    });
+    box.append(div);
+  };
+  row(undo ? "Supprimés" : "Supprimés de nouveau", r.removed, true);
+  row(undo ? "Rétablis" : "Recréés", r.restored, false);
+  row("Modifiés", r.modified, false);
+  return box;
+}
+
+/** After `undo` / `redo`: greys (or brings back) the card of the input and
+ *  strikes the codes that no longer exist everywhere in the page. */
+function markUndone(r) {
+  if (!r.change_set) return;
+  for (const card of document.querySelectorAll(`[data-change-set="${r.change_set}"]`)) {
+    card.classList.toggle("undone", r.action === "undo");
+  }
+  for (const c of r.removed) {
+    for (const node of document.querySelectorAll(`[data-code="${CSS.escape(c)}"]`)) node.classList.add("code-undone");
+  }
+  for (const c of r.restored) {
+    for (const node of document.querySelectorAll(`[data-code="${CSS.escape(c)}"]`)) node.classList.remove("code-undone");
   }
 }
 
@@ -1635,6 +1686,7 @@ function pin() {
   const now = new Date();
   const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const card = el("section", { class: "pin-card" });
+  if (last.entry.dataset.changeSet) card.dataset.changeSet = last.entry.dataset.changeSet;
   const close = el("button", {
     class: "pin-x", type: "button", title: "Désépingler", "aria-label": "Désépingler",
     onclick: () => { card.remove(); state.pins--; paintPins(); input.focus(); },

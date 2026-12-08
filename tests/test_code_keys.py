@@ -46,7 +46,7 @@ def test_code_is_the_primary_key():
         info = {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")}
         assert f"id_{table}" not in info
         assert info["code"][5] == 1 and info["code"][2] == "TEXT" and info["code"][3] == 1
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 10
 
 
 def test_foreign_keys_hold_codes():
@@ -130,10 +130,13 @@ def test_version_2_base_is_migrated(tmp_path):
     _to_v2(v3, path)
 
     migrated = connect(str(path))
-    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 10
     assert migrated.execute("PRAGMA foreign_key_check").fetchall() == []
     assert _tables(migrated) == _tables(v3)
     for table in _tables(v3):
+        if table.startswith("change_"):     # the journal is emptied by a migration
+            assert _content(migrated, table)[1] == []
+            continue
         assert _content(migrated, table) == _content(v3, table), table
     views = "SELECT name, sql FROM sqlite_master WHERE type IN ('view', 'index') ORDER BY name"
     assert migrated.execute(views).fetchall() == v3.execute(views).fetchall()

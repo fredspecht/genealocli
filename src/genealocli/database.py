@@ -8,7 +8,7 @@ import sqlite3
 from importlib import resources
 from typing import Optional
 
-from . import conclusion_links, relations, relationships, roles
+from . import conclusion_links, journal, relations, relationships, roles
 
 # Tables that carry a `code`, with the kind name shown to the user and the
 # prefix used to generate codes (grammar rule 1).
@@ -24,10 +24,11 @@ CODED_TABLES = {
 }
 
 
-SCHEMA_VERSION = 9   # 3: the code is the primary key; 4: roles by fact type;
+SCHEMA_VERSION = 10  # 3: the code is the primary key; 4: roles by fact type;
                      # 5: links between mentions, sex; 6: conclusion.participants_written;
                      # 7: links between persons in the conclusions; 8: age of the mentions;
-                     # 9: evidences and conclusions of relationship (PRAGMA user_version)
+                     # 9: evidences and conclusions of relationship;
+                     # 10: journal of the changes, undo / redo (PRAGMA user_version)
 _UPGRADED = 8        # the version _upgrade reaches; the data migration to 9 follows
 
 # Foreign key columns that hold the code of an object, and its table. Used to
@@ -88,6 +89,12 @@ def connect(path: str = ":memory:", *, check_same_thread: bool = True) -> sqlite
     if version < 9:
         _migrate_relationships(conn, path)
         roles.sync(conn)          # the retired roles are no longer used
+    if version < SCHEMA_VERSION:
+        # The journal cannot be replayed on tables of another shape: a new
+        # schema starts with an empty journal (the .bak copy stays).
+        journal.clear(conn)
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    journal.install(conn)
     return conn
 
 
@@ -162,6 +169,11 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
     if "id_relation_type" not in [r[1] for r in conn.execute("PRAGMA table_info(question)")]:
         conn.execute("ALTER TABLE question ADD COLUMN id_relation_type INTEGER"
                      " REFERENCES relation_type (id_relation_type)")
+    # schema 10: journal of the changes (undo / redo)
+    for stmt in _schema_statements():
+        if stmt.startswith("CREATE TABLE change_") or "ON change_log" in stmt:
+            conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1)
+                         .replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
     # schema 8: age of a mention in an evidence
     for stmt in _schema_statements():
         if stmt.startswith("CREATE TABLE mention_age"):

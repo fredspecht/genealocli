@@ -40,7 +40,7 @@ from typing import Optional
 __all__ = [
     "parse", "DslSyntaxError", "KEYWORDS", "CONSOLE_COMMANDS", "console_command",
     "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence", "MentionBlock", "VERBS",
-    "Person", "SetDefaultQuestions", "Identify", "Question", "Conclude", "StatusChange", "Link",
+    "Person", "SetDefaultQuestions", "Undo", "Redo", "Identify", "Question", "Conclude", "StatusChange", "Link",
     "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate", "MentionAge",
 ]
 
@@ -224,6 +224,18 @@ class Person:
 
 
 @dataclass(frozen=True)
+class Undo:
+    """`undo`: cancels the last input that changed the base (grammar 0.28)."""
+    line: int
+
+
+@dataclass(frozen=True)
+class Redo:
+    """`redo`: runs again the last input cancelled by `undo`."""
+    line: int
+
+
+@dataclass(frozen=True)
 class SetDefaultQuestions:
     """`set default questions Name, Birth, Death` (or `none`)."""
     line: int
@@ -341,6 +353,7 @@ KEYWORDS = frozenset("""
     original derivative authored gregorian julian republican
     sources places citations questions evidences
     set default none
+    undo redo
     born baptized married died buried named worked lived testified sued judged
 """.split())
 
@@ -389,6 +402,7 @@ _TOP = {
     "reject": "_status_change", "propose": "_status_change",
     "link": "_link", "list": "_list", "show": "_show",
     "set": "_set",
+    "undo": "_undo", "redo": "_undo",
 }
 _BLOCK = {
     "citation": "_citation", "mentions": "_mentions",
@@ -674,6 +688,14 @@ class _Parser:
                 self.err("unexpected indentation (it matches no enclosing block); top-level statements start "
                          "in column 1", ln.tokens[0])
             statements.append(self._item(in_block=False))
+        # `undo` and `redo` act on whole inputs: they are entered alone.
+        if len(statements) > 1:
+            for node in statements:
+                if isinstance(node, (Undo, Redo)):
+                    word = type(node).__name__.lower()
+                    self.statement = word
+                    self.err(f"'{word}' must be entered alone, not with other statements",
+                             line=node.line, col=1)
         return Script(tuple(statements))
 
     def _item(self, in_block: bool):
@@ -1222,6 +1244,9 @@ class _Parser:
                 cur.next()
                 if cur.at_end():
                     cur.fail_end("a fact type after ','")
+
+    def _undo(self, cur, kw, code, in_block):
+        return (Undo if kw.value.lower() == "undo" else Redo)(kw.line)
 
     def _set(self, cur, kw, code, in_block):
         cur.expect("default")
