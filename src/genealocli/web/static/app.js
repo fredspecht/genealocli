@@ -922,7 +922,8 @@ function lifeLines(d) {
   const years = [...everyone.flatMap((p) => [p.birth, p.death]), ...marriages, ...own]
     .filter(Boolean).flatMap((x) => (x.date.match(/\d{4}/g) || []).map(Number));
   if (!years.length) return null;
-  const y0 = Math.floor((Math.min(...years) - 2) / 10) * 10, y1 = Math.ceil((Math.max(...years) + 2) / 10) * 10;
+  // the axis runs from a year before the first date to a year after the last
+  const y0 = Math.min(...years) - 1, y1 = Math.max(...years) + 2;
   const x = (v) => `${((typeof v === "number" ? v : yearNum(v)) - y0) / (y1 - y0) * 100}%`;
 
   const ageSpan = (b, s) => {
@@ -981,7 +982,7 @@ function lifeLines(d) {
     });
   }
   const ticks = [];
-  for (let y = y0; y <= y1; y += 10) ticks.push(el("span", { style: `left:${x(y)}` }, String(y)));
+  for (let y = Math.ceil(y0 / 10) * 10; y <= y1; y += 10) ticks.push(el("span", { style: `left:${x(y)}` }, String(y)));
   rows.push(el("div", { class: "ll-row axis" }, el("div", { class: "ll-who" }), el("div", { class: "ll-axis" }, ticks)));
 
   const chart = el("div", { class: "lifelines" }, rows);
@@ -990,10 +991,16 @@ function lifeLines(d) {
   [me.birth, ...marriages.map((m) => ({ at: dateParts(m.date) })), me.death].filter(Boolean)
     .forEach((e) => over.append(el("div", { class: "ll-guide", style: `left:${x(e.at)}` })));
   chart.append(over);
-  // a text that would leave the chart on the right ends on its right edge
-  requestAnimationFrame(() => chart.querySelectorAll(".ll-text").forEach((t) => {
-    if (t.offsetLeft + t.offsetWidth > t.parentElement.clientWidth) { t.style.left = "auto"; t.style.right = "0"; }
-  }));
+  // the names column is as wide as its longest name, the axis takes the rest;
+  // then a text that would leave the chart on the right ends on its right edge
+  requestAnimationFrame(() => {
+    const names = [...chart.querySelectorAll(".ll-row:not(.group):not(.axis) .ll-who")].map((w) =>
+      parseFloat(getComputedStyle(w).paddingLeft) + [...w.children].reduce((n, c) => n + c.offsetWidth, 0));
+    if (names.length) chart.style.setProperty("--who", `${Math.ceil(Math.max(...names)) + 18}px`);
+    chart.querySelectorAll(".ll-text").forEach((t) => {
+      if (t.offsetLeft + t.offsetWidth > t.parentElement.clientWidth) { t.style.left = "auto"; t.style.right = "0"; }
+    });
+  });
   return chart;
 }
 

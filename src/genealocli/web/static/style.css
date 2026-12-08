@@ -264,7 +264,7 @@ tr:hover td { background: var(--bg-soft); }
 .lifelines { position: relative; margin: .5rem 0 .2rem; --who: 15rem; --bt: .7rem; --bar: #c9c5bb; }
 .ll-row { display: flex; align-items: flex-start; height: 2.45rem; }
 .ll-row.group { height: 1.35rem; margin-top: .2rem; }
-.ll-row.group .ll-who { padding-top: 0; color: var(--dim-soft); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; }
+.ll-row.group .ll-who { padding-top: 0; overflow: visible; color: var(--dim-soft); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; }
 .ll-row.spouse { height: 3.6rem; padding-top: 1rem; }
 .ll-row.axis { height: 1.4rem; }
 .ll-who { width: var(--who); flex: none; padding: .2rem .6rem 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -274,7 +274,7 @@ tr:hover td { background: var(--bg-soft); }
 .ll-row.child .ll-who::before { content: ""; position: absolute; left: .55rem; top: -1.45rem; height: 2.5rem; width: .7rem;
   border-left: 1px solid var(--faint); border-bottom: 1px solid var(--faint); }
 .ll-row.spouse + .ll-row.child .ll-who::before { top: -1.15rem; height: 2.2rem; }
-.ll-plot { position: relative; flex: 1; height: 100%; margin-right: 1.5rem; }
+.ll-plot { position: relative; flex: 1; height: 100%; margin-right: .4rem; }
 .ll-bar { position: absolute; top: var(--bt); height: .5rem; margin-top: -.25rem; min-width: .35rem; border-radius: .25rem; background: var(--bar); }
 .ll-bar.self { background: var(--accent); height: .7rem; margin-top: -.35rem; }
 .ll-bar.fade-l { background: linear-gradient(to right, transparent, var(--bar) 2.2rem); }
@@ -292,10 +292,10 @@ tr:hover td { background: var(--bg-soft); }
   white-space: nowrap; background: var(--bg); padding: 0 .25rem; z-index: 3; }
 .ll-marriage .ll-d { color: var(--accent); }
 .ll-marriage .ll-pl { color: var(--dim); }
-.ll-axis { position: relative; flex: 1; height: 1.3rem; margin-right: 1.5rem; border-top: 1px solid var(--faint); }
+.ll-axis { position: relative; flex: 1; height: 1.3rem; margin-right: .4rem; border-top: 1px solid var(--faint); }
 .ll-axis span { position: absolute; transform: translateX(-50%); top: .1rem; font-size: var(--fs-xs); color: var(--dim); }
 .ll-axis span::before { content: ""; position: absolute; left: 50%; top: -.35rem; height: .25rem; border-left: 1px solid var(--faint); }
-.ll-over { position: absolute; top: 0; bottom: 1.4rem; left: var(--who); right: 1.5rem; pointer-events: none; }
+.ll-over { position: absolute; top: 0; bottom: 1.4rem; left: var(--who); right: .4rem; pointer-events: none; }
 .ll-life { position: absolute; top: 0; bottom: 0; background: rgba(201, 100, 66, .06); }
 .ll-guide { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--accent); opacity: .55; }
 .person h4 {
