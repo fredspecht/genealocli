@@ -176,6 +176,13 @@ html.serif .ms-pill { font-weight: 400; font-size: var(--fs-base); text-transfor
 html.serif .ms-pill::before { width: .6em; height: .6em; }
 html.serif .ms-gap, html.serif .ms-place { font-style: italic; }
 
+/* show P life lines: small caps group titles, warmer bars, italic places */
+html.serif .lifelines { --bar: #cfc6b4; }
+html.serif .ll-row.group .ll-who { text-transform: none; font-variant-caps: all-small-caps; letter-spacing: .06em; font-size: var(--fs-sm); }
+html.serif .ll-life { background: rgba(178, 58, 31, .05); }
+html.serif .ll-pl { font-style: italic; }
+html.serif .ll-axis span { font-variant-numeric: oldstyle-nums; }
+
 /* show Q */
 html.serif .fl-node { border-radius: 2px; border-color: var(--rule); font-size: var(--fs-sm); }
 html.serif .fl-l2, html.serif .fl-why { font-size: var(--fs-xs); }
