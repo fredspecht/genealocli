@@ -316,7 +316,9 @@ TOPICS = (
             "principale cite la mention sont complétées : la personne y prend le rôle de "
             "la mention (père, mère…), sauf si la conclusion est écartée, si ses "
             "participants ont été écrits dans conclude, ou si le rôle est déjà tenu ; "
-            "le message de création le dit.",
+            "le message de création le dit. Chaque preuve où la mention est le sujet "
+            "est conclue sur la question de même type de la personne (conclusion "
+            "proposée, possible), comme avec identify.",
        examples=(
            '@fred = person from M1 proved "Personne créée à partir de l\'acte de naissance."',
            '@jean = person from @m_jean proved',
@@ -355,7 +357,12 @@ TOPICS = (
             "Plusieurs identifications concurrentes d'une même mention sont "
             "possibles : on en retient une avec retain M2 as P1. Une identification "
             "retenue complète les conclusions déjà faites à partir de la preuve de la "
-            "mention, comme person from M1.",
+            "mention, comme person from M1. Elle conclut aussi chaque preuve où la "
+            "mention est le sujet (born, buried, worked as…) : une conclusion "
+            "proposée, possible, sur la question de même type que la personne a déjà "
+            "(Profession de Johann), avec ce que conclude reprendrait de la preuve. "
+            "Sans question de ce type, rien n'est conclu ; une preuve écrite après "
+            "l'identification est conclue de même.",
        examples=(
            'identify M2 as P1 retained probable\n'
            '    "Même nom, même date et même lieu de naissance que M1."',
@@ -418,6 +425,10 @@ TOPICS = (
             "écrit sans lieu normalisé de même nom, est laissé de côté et signalé ; "
             "la mention laissée est ajoutée plus tard, quand sa personne est créée "
             "(person from M2) ou son identification retenue. "
+            "Une conclusion automatique (proposée, possible, créée quand la mention "
+            "a reçu sa personne) restée telle quelle est remplacée par la conclusion "
+            "écrite qui cite sa preuve dans supported by : la conclusion écrite "
+            "prend son code si c'est sa preuve principale. "
             "Une relation (père, mère, conjoint, parrain…) se conclut sur une question "
             "de type Relationship : la conclusion reprend le lien de sa preuve de "
             "relation principale entre les personnes des deux mentions (P1 père de "

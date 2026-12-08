@@ -163,14 +163,14 @@ def conclusions(ex, question):
 def test_person_from_a_mention_with_an_age_gets_its_birth(ex):
     created = run(ex, "@j = person from M1 proved")
     assert created[-1].code == "Q5" and created[-1].computed == [{"kind": "ok", "text":
-        "conclu K1 · Naissance de Jean Muller : vers 1926, proposée, possible ; calculée "
+        "conclu K3 · Naissance de Jean Muller : vers 1926, proposée, possible ; calculée "
         "d'après E1 (décès : 31/05/1986, défunt à 60 ans) : naissance entre le 01/06/1925 "
         "et le 31/05/1926"}]
-    assert conclusions(ex, "Q2") == [("K1", "proposed", "possible", "vers 1926",
+    assert conclusions(ex, "Q2") == [("K3", "proposed", "possible", "vers 1926",
         "calculée d'après E1 (décès : 31/05/1986, défunt à 60 ans) : naissance entre le "
         "01/06/1925 et le 31/05/1926", ["P1"])]
     row = ex.conn.execute("SELECT qualifier, julian_day_min, julian_day_max FROM genealogical_date"
-                          " WHERE id_conclusion = 'K1'").fetchone()
+                          " WHERE id_conclusion = 'K3'").fetchone()
     assert tuple(row) == ("between", jd(1925, 6, 1), jd(1926, 5, 31))
 
 
@@ -179,14 +179,14 @@ def test_a_conclusion_is_made_even_when_the_question_has_one(ex):
     (e,) = run(ex, 'from C1:\n    @jean:\n        buried on 03/06/1986 age 60y2d')
     assert e.code == "E4" and "naissance le 01/06/1926" in e.computed[0]["text"]
     assert sorted(k[:4] for k in conclusions(ex, "Q2")) == [
-        ("K1", "proposed", "possible", "vers 1926"), ("K2", "retained", "proved", "1925"),
-        ("K3", "proposed", "possible", "vers 01/06/1926")]
+        ("K3", "proposed", "possible", "vers 1926"), ("K4", "retained", "proved", "1925"),
+        ("K5", "proposed", "possible", "vers 01/06/1926")]
 
 
 def test_identification_computes_once(ex):
     run(ex, "@j = person from M1 proved")
     (c,) = run(ex, "identify M2 as P1 retained possible")
-    assert [x["text"][:30] for x in c.completions] == ["conclu K2 · Naissance de Jean "]
+    assert [x["text"][:30] for x in c.completions] == ["conclu K4 · Naissance de Jean "]
     run(ex, "reject M2 as P1")
     (c,) = run(ex, "retain M2 as P1")
     assert not c.completions                # already computed from E1 for Q2
@@ -228,7 +228,7 @@ def test_judgment_witness_gives_a_birth():
     e = Executor(connect(":memory:"))
     out = run(e, JUDGMENT)
     assert out[-1].computed[0]["text"].startswith(
-        "conclu K1 · Naissance de Jean Muller : vers 1900, proposée, possible ; calculée "
+        "conclu K2 · Naissance de Jean Muller : vers 1900, proposée, possible ; calculée "
         "d'après E1 (jugement : 12/03/1950, témoin à 50 ans) : naissance entre le 13/03/1899")
 
 

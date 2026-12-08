@@ -771,17 +771,21 @@ class Executor:
         return lines
 
     def _person_question(self, person: str, fact: int, evidence: str):
-        """(code, label) of the person's question of that fact type: the one
-        linked to the most persons of the evidence (a marriage of the two
-        spouses), else the first; None when the person has none."""
+        """(code, label) of the person's question of that fact type whose
+        other persons are all persons of the evidence (a marriage with another
+        spouse does not answer), the one with most of them first (a marriage
+        of the two spouses), else the first by code; None when there is none."""
+        persons = ("SELECT d.id_person FROM identification d JOIN involvement i"
+                   " ON i.id_mention = d.id_mention WHERE d.status = 'retained'"
+                   " AND i.id_evidence = ?")
         return self._one(
             "SELECT q.code, q.label FROM question q JOIN question_person qp ON qp.id_question = q.code"
             " WHERE qp.id_person = ? AND q.id_fact_type = ?"
-            " ORDER BY (SELECT COUNT(*) FROM question_person o JOIN identification d"
-            "  ON d.id_person = o.id_person AND d.status = 'retained'"
-            "  JOIN involvement i ON i.id_mention = d.id_mention AND i.id_evidence = ?"
-            "  WHERE o.id_question = q.code) DESC, q.code COLLATE code_order LIMIT 1",
-            (person, fact, evidence))
+            " AND NOT EXISTS (SELECT 1 FROM question_person o WHERE o.id_question = q.code"
+            f"  AND o.id_person <> ? AND o.id_person NOT IN ({persons}))"
+            " ORDER BY (SELECT COUNT(*) FROM question_person o WHERE o.id_question = q.code) DESC,"
+            " q.code COLLATE code_order LIMIT 1",
+            (person, fact, person, evidence))
 
     def _births_from_ages(self, mention: str, person: str, evidence: Optional[str] = None) -> list:
         """The mention has its person (retained identification): each age
@@ -979,9 +983,17 @@ class Executor:
             participants = inherit["participants"]
         if inherit["place"] is not None:
             place = inherit["place"]
-        code, gen = self._new_code("conclusion", n.code, n.line)
+        # The automatic conclusions of its supporting evidences, left as made
+        # (rule 5 sexies), give way to the written one, which takes the code
+        # of that of its main evidence.
+        autos = [(eid, k) for eid in dict.fromkeys(supports)
+                 for k in [self._automatic_conclusion(qid, eid)] if k]
+        auto = autos[0][1] if autos and autos[0][0] == supports[0] and not n.code else None
+        code, gen = (auto, True) if auto else self._new_code("conclusion", n.code, n.line)
         with self._tx(n.line):
             kid = code
+            for _, k in autos:
+                self.conn.execute("DELETE FROM conclusion WHERE code = ?", (k,))
             self.conn.execute(
                 "INSERT INTO conclusion (code, id_question, status, confidence, justification,"
                 " description, id_place, id_main_evidence, participants_written,"
@@ -1012,10 +1024,31 @@ class Executor:
                     "INSERT INTO conclusion_attribute (id_conclusion, rank, id_attribute_type,"
                     " value) SELECT ?, rank, id_attribute_type, value FROM evidence_attribute"
                     " WHERE id_evidence = ?", (kid, supports[0]))
+        if autos:
+            inherit["skipped"].insert(0, "remplace " + ", ".join(
+                f"la conclusion automatique {k} d'après {eid}" for eid, k in autos))
         return Created("conclusion", code, n.line, gen,
                        inherited=(f"repris de {supports[0]} : " + " ; ".join(inherit["taken"])
                                   if inherit["taken"] else None),
                        skipped=inherit["skipped"] or None, links=links or None)
+
+    def _automatic_conclusion(self, question: str, evidence: str):
+        """Code of the automatic conclusion (rule 5 sexies) of that question
+        and main evidence, still as it was made: proposed, possible, no
+        justification nor note, no other evidence, no link to another
+        conclusion, not a computed birth. None when there is none."""
+        row = self._one(
+            "SELECT k.code FROM conclusion k WHERE k.id_question = ? AND k.id_main_evidence = ?"
+            " AND k.status = 'proposed' AND k.confidence = 'possible'"
+            " AND k.justification IS NULL AND k.description IS NULL"
+            " AND k.participants_written = 0 AND k.relations_written = 0"
+            " AND (SELECT COUNT(*) FROM conclusion_evidence ce WHERE ce.id_conclusion = k.code) = 1"
+            " AND NOT EXISTS (SELECT 1 FROM conclusion_link l"
+            "  WHERE k.code IN (l.id_conclusion_from, l.id_conclusion_to))"
+            " AND NOT EXISTS (SELECT 1 FROM genealogical_date d WHERE d.id_conclusion = k.code"
+            "  AND d.original_text IS NOT NULL)"
+            " ORDER BY k.code COLLATE code_order LIMIT 1", (question, evidence))
+        return row[0] if row else None
 
     def _who(self, person: str) -> str:
         """« Jean Muller (P1) », or the code alone without a name."""
