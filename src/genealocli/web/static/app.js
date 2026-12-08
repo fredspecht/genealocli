@@ -103,6 +103,34 @@ function linkify(text) {
   return out;
 }
 
+/** A free text (justification, note, transcription, where to look…) with
+ *  every web address turned into a link that opens in a new tab: http(s)://…
+ *  or www.…; the punctuation that ends a sentence, and a closing bracket or
+ *  quote that does not belong to the address, stay outside the link. */
+const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"«»]+/gi;
+function freeText(text) {
+  if (text === null || text === undefined || text === "") return [];
+  const str = String(text);
+  const out = [];
+  let last = 0;
+  for (const m of str.matchAll(URL_RE)) {
+    let url = m[0];
+    while (/[.,;:!?'’)\]]$/.test(url)) {
+      const end = url.slice(-1);
+      if (end === ")" && (url.match(/\(/g) || []).length >= (url.match(/\)/g) || []).length) break;
+      if (end === "]" && (url.match(/\[/g) || []).length >= (url.match(/\]/g) || []).length) break;
+      url = url.slice(0, -1);
+    }
+    out.push(str.slice(last, m.index));
+    const href = /^www\./i.test(url) ? `https://${url}` : url;
+    out.push(el("a", { class: "free-link", href, target: "_blank", rel: "noopener noreferrer",
+                       title: `Ouvrir ${href} dans un nouvel onglet` }, url));
+    last = m.index + url.length;
+  }
+  out.push(str.slice(last));
+  return out;
+}
+
 function setCodes(codes) {
   if (!codes) return;
   state.codes = codes;
@@ -800,7 +828,7 @@ function renderTable(t) {
     el("thead", {}, el("tr", {}, cols.map((c) => el("th", {}, c)))),
     el("tbody", {}, t.rows.map((row) => el("tr", {}, cols.map((c) => {
       const v = row[c];
-      const cell = CODE_COLUMNS.has(c) ? codeLink(v) : (v ?? "");
+      const cell = CODE_COLUMNS.has(c) ? codeLink(v) : typeof v === "string" ? freeText(v) : (v ?? "");
       return el("td", { class: WIDE_COLUMNS.has(c) ? "wide" : null }, cell);
     })))));
   wrap.append(el("div", { class: "table-wrap" }, table));
@@ -1108,7 +1136,7 @@ function personMentions(ids) {
         el("td", { class: "pm-ev" }, rs.map((r, n) => [sep(n), ...codeList(r.evidence)]).flat(Infinity)),
         el("td", { class: "pm-cit" }, codeLink(i.citation, i.locator || i.citation)),
         el("td", { class: "pm-st" }, badges(i.status, i.confidence)),
-        el("td", { class: "pm-why" }, i.justification || ""));
+        el("td", { class: "pm-why" }, freeText(i.justification)));
     })));
 }
 
@@ -1180,11 +1208,11 @@ function personQuestions(questions) {
     if (!k) return el("td", {}, el("span", { class: "pq-none" }, "aucune conclusion"));
     if (q.asks) return el("td", {},
       el("span", { class: "pq-k" }, codeLink(k.code), kinAnswer(k, q.about || [])),
-      k.because ? el("div", { class: "because pq-sub" }, k.because) : null);
+      k.because ? el("div", { class: "because pq-sub" }, freeText(k.because)) : null);
     return el("td", {},
       el("span", { class: "pq-k" }, codeLink(k.code), facts(k)),
       relationLines(k, "pq-sub pq-rel"),
-      k.because ? el("div", { class: "because pq-sub" }, k.because) : null);
+      k.because ? el("div", { class: "because pq-sub" }, freeText(k.because)) : null);
   };
   const evidenceCell = (k) => {
     const lines = [["supports", "soutenue par"], ["refutes", "réfutée par"]].map(([stance, label]) => {
@@ -1247,8 +1275,8 @@ function hypothesisFacts(h, q) {
 function hypothesisLines(h, q, cls) {
   return [
     q && q.asks ? null : relationLines(h, `${cls} pq-rel`),
-    el("div", { class: `h-why ${cls}` }, `« ${h.because} »`),
-    h.abandon_reason ? el("div", { class: `h-why ${cls}` }, `abandonnée : « ${h.abandon_reason} »`) : null,
+    el("div", { class: `h-why ${cls}` }, "« ", freeText(h.because), " »"),
+    h.abandon_reason ? el("div", { class: `h-why ${cls}` }, "abandonnée : « ", freeText(h.abandon_reason), " »") : null,
   ];
 }
 
@@ -1261,7 +1289,7 @@ function hypothesisEvidence(h) {
     h.refuted_by.flatMap((e, i) => [i ? el("span", { class: "pm-sep" }, "·") : null,
       el("span", { class: "pq-ev" }, codeLink(e.code), e.date ? el("span", { class: "t-date" }, e.date) : null)])));
   else out.push(el("div", { class: "h-none" }, "aucune preuve"));
-  if (h.check && h.status === "open") out.push(el("div", { class: "h-check" }, el("b", {}, "à chercher : "), h.check));
+  if (h.check && h.status === "open") out.push(el("div", { class: "h-check" }, el("b", {}, "à chercher : "), freeText(h.check)));
   return out;
 }
 
@@ -1411,7 +1439,7 @@ function renderCitation(c) {
       c.source.url ? extButton(c.source.url) : null));
 
   card.append(...renderChain(c.chain, { kind: "citation", code: c.code }, c.evidences));
-  if (c.text) card.append(el("h4", {}, "Transcription"), el("div", { class: "transcription" }, c.text));
+  if (c.text) card.append(el("h4", {}, "Transcription"), el("div", { class: "transcription" }, freeText(c.text)));
 
   return card;
 }
@@ -1467,7 +1495,7 @@ function renderEvidence(e) {
     el("li", {}, chainNode(e.chain.source.code, e.chain.source.title), citations)));
 
   if (e.citation.text) card.append(el("h4", {}, "Transcription"),
-    el("div", { class: "transcription" }, e.citation.text));
+    el("div", { class: "transcription" }, freeText(e.citation.text)));
   card.append(el("h4", {}, "Conclusions"));
   const kept = e.conclusions.filter((k) => k.status !== "rejected");
   card.append(kept.length ? el("table", { class: "evidence" }, el("tbody", {}, kept.map((k) =>
@@ -1477,7 +1505,7 @@ function renderEvidence(e) {
       el("td", {}, codeLink(k.question), " ", fr(k.fact_type)),
       el("td", {}, el("span", { class: "row" }, badges(k.status, k.confidence)))))))
     : el("div", { class: "empty" }, NONE));
-  if (e.note) card.append(el("h4", {}, "Note"), el("div", {}, e.note));
+  if (e.note) card.append(el("h4", {}, "Note"), el("div", {}, freeText(e.note)));
   return card;
 }
 
@@ -1523,7 +1551,7 @@ function renderMention(m) {
   card.append(m.identifications.length ? el("ul", {}, m.identifications.map((i) => el("li", {},
     el("div", { class: "row" }, personLink(i.person, i.name),
       badges(i.status, i.confidence)),
-    i.justification ? el("div", { class: "because" }, i.justification) : null)))
+    i.justification ? el("div", { class: "because" }, freeText(i.justification)) : null)))
     : el("div", { class: "empty" }, "(non identifiée)"));
   return card;
 }
@@ -1598,7 +1626,7 @@ function renderQuestion(q) {
       : [el("div", { class: "fl-l1" }, codeLink(k.code), conclusionFacts(k)),
          ...(k.relations || []).map((x) => el("div", { class: "fl-l2" }, relationLine(x)))]),
     el("div", { class: "fl-l1" }, badges(k.status, k.confidence)),
-    k.because ? el("div", { class: "fl-why" }, k.because) : null);
+    k.because ? el("div", { class: "fl-why" }, freeText(k.because)) : null);
   const linkedNode = (k) => node(k.code, `fl-k fl-ext ${k.status === "rejected" ? "rejected k-rejected" : ""}`,
     el("div", { class: "fl-l1" }, codeLink(k.code), el("span", { class: "dim" }, "question"), codeLink(k.question), el("span", {}, fr(k.fact_type))),
     el("div", { class: "fl-l1" }, conclusionFacts(k)),
@@ -1609,7 +1637,7 @@ function renderQuestion(q) {
     el("div", { class: "fl-l1" }, hTag(H_STATE[h.status]),
       h.status === "confirmed" && h.conclusion ? el("span", { class: "dim h-small" }, "devenue ", codeLink(h.conclusion)) : null),
     hypothesisLines(h, q, "fl-why"),
-    h.check && h.status === "open" ? el("div", { class: "h-check" }, el("b", {}, "à chercher : "), h.check) : null);
+    h.check && h.status === "open" ? el("div", { class: "h-check" }, el("b", {}, "à chercher : "), freeText(h.check)) : null);
 
   const eNode = (e) => node(e.code, "fl-e",
     el("div", { class: "fl-l1" }, codeLink(e.code), el("b", {}, fr(e.fact_type))),
