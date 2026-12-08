@@ -641,7 +641,8 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
             " JOIN citation c ON c.code = m.id_citation"
             " JOIN source s ON s.code = c.id_source"
             " WHERE i.id_person = ? ORDER BY m.code COLLATE code_order", (person_id,)):
-        dossier.identifications.append({**dict(r), "roles": _mention_roles(conn, r["mention"])})
+        dossier.identifications.append({**dict(r), "mention_name": _mention_name(conn, r["mention"]),
+                                         "roles": _mention_roles(conn, r["mention"])})
 
     for r in conn.execute(
             "SELECT q.code, q.label, ft.label AS fact_type"
@@ -721,7 +722,7 @@ def _evidences(conn, where: str, value: str) -> list:
                 (eid,))],
             "ages": _ages(conn, eid),
             "relations": [{"mention": x[0], "relation": x[1], "label": _relation_label(x[1]),
-                           "target": x[2]} for x in conn.execute(
+                           "target": x[2], "target_name": _mention_name(conn, x[2])} for x in conn.execute(
                 "SELECT x.id_mention, t.label, x.id_mention_to FROM mention_relation x"
                 " JOIN relation_type t USING (id_relation_type) WHERE x.id_evidence = ?"
                 " ORDER BY x.id_mention COLLATE code_order, x.rowid", (eid,))],
@@ -854,7 +855,8 @@ def _mention_sex(conn, mention_id: str) -> dict:
                 " JOIN relation_type t USING (id_relation_type)"
                 " WHERE x.id_mention = ? AND t.sex = ?", (mention_id, sex, mention_id, sex)):
             sources.append({"evidence": r[0], "label": fr(r[1]) if r[2] is None
-                            else _relation_label(r[1]), "target": r[2]})
+                            else _relation_label(r[1]), "target": r[2],
+                            "target_name": _mention_name(conn, r[2]) if r[2] else None})
         sources.sort(key=lambda x: _code_key(x["evidence"]))
     return {"value": sex, "sources": sources}
 

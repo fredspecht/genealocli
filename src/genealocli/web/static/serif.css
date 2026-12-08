@@ -150,7 +150,6 @@ html.serif .code-link.text-link:hover { color: var(--accent); text-decoration-co
 html.serif .fam-link { border: 0; border-radius: 0; padding: 0; line-height: inherit; }
 html.serif .fam-link .fam-code { font-family: var(--mono); font-weight: 500; background: var(--bg-soft); padding: 0 .25em; border-radius: 2px; }
 html.serif .fam-link .fam-code + * { text-decoration: underline 1px var(--faint); text-underline-offset: .22em; }
-html.serif .fam-link.mention .fam-code + * { text-decoration-style: dotted; }
 html.serif .fam-link:hover { background: none; }
 html.serif .fam-link:hover > * { color: var(--accent); text-decoration-color: var(--accent); }
 html.serif .tn.current > .fam-link { background: none; border: 0; }
