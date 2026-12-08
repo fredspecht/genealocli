@@ -1169,7 +1169,7 @@ function personQuestions(questions) {
           q.fact_type === "Relationship" ? q.label : fr(q.fact_type))));
       if (!ks.length) return [el("tr", { class: "pq-first pq-last" }, qCell,
         el("td", { colspan: 2 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—"))];
-      return ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 ? "pq-last" : null, k.status === "rejected" ? "off" : null].filter(Boolean).join(" ") || null },
+      return ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 ? "pq-last" : null, k.status === "rejected" ? "off k-rejected" : null].filter(Boolean).join(" ") || null },
         i ? null : qCell,
         conclusionCell(k),
         el("td", { class: "pq-st" }, badges(k.status, k.confidence)),
@@ -1453,7 +1453,7 @@ function renderEvidence(e) {
     el("div", { class: "transcription" }, e.citation.text));
   card.append(el("h4", {}, "Conclusions"));
   card.append(e.conclusions.length ? el("table", { class: "evidence" }, el("tbody", {}, e.conclusions.map((k) =>
-    el("tr", {},
+    el("tr", { class: k.status === "rejected" ? "k-rejected" : null },
       el("td", { class: `stance-${k.stance}` }, k.stance === "supports" ? "+ soutient" : "− réfute"),
       el("td", {}, codeLink(k.code)),
       el("td", {}, codeLink(k.question), " ", fr(k.fact_type)),
@@ -1569,12 +1569,12 @@ function renderQuestion(q) {
     el("div", { class: "fl-l1" }, codeLink(q.code), el("b", {}, fr(q.fact_type))),
     q.persons.map((p) => el("div", { class: "fl-l2" }, personLink(p.code, p.name))));
 
-  const kNode = (k) => node(k.code, `fl-k ${k.status}`,
+  const kNode = (k) => node(k.code, `fl-k ${k.status}${k.status === "rejected" ? " k-rejected" : ""}`,
     el("div", { class: "fl-l1" }, codeLink(k.code), conclusionFacts(k)),
     (k.relations || []).map((x) => el("div", { class: "fl-l2" }, relationLine(x))),
     el("div", { class: "fl-l1" }, badges(k.status, k.confidence)),
     k.because ? el("div", { class: "fl-why" }, k.because) : null);
-  const linkedNode = (k) => node(k.code, "fl-k fl-ext",
+  const linkedNode = (k) => node(k.code, `fl-k fl-ext ${k.status === "rejected" ? "rejected k-rejected" : ""}`,
     el("div", { class: "fl-l1" }, codeLink(k.code), el("span", { class: "dim" }, "question"), codeLink(k.question), el("span", {}, fr(k.fact_type))),
     el("div", { class: "fl-l1" }, conclusionFacts(k)),
     el("div", { class: "fl-l1" }, badges(k.status, k.confidence)));
@@ -1678,7 +1678,7 @@ function renderQuestion(q) {
       el("span", {}, el("i", { class: "fl-key refutes" }), "réfute"),
       el("span", {}, el("i", { class: "fl-key link" }), "lien entre conclusions"),
       el("span", {}, "trait épais : preuve principale"),
-      el("span", {}, "grisé : conclusion écartée")));
+      el("span", {}, el("s", {}, "barré"), " : conclusion écartée")));
   return card;
 }
 
