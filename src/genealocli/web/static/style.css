@@ -650,3 +650,8 @@ table.pq tr.h-row.h-abandoned .h-facts { text-decoration: line-through; }
 .fl-hyp-label { fill: var(--hyp); font-size: var(--fs-xs); font-family: var(--font); font-style: italic; text-anchor: end; }
 .fl-key.hyp { border-color: var(--hyp); border-top-style: dotted; }
 .fl-key.hbox { width: 18px; height: 12px; border: 1.5px dashed var(--hyp); border-radius: 3px; background: var(--hyp-bg); }
+
+/* Web addresses in free texts (justifications, notes, transcriptions): open in a new tab */
+a.free-link { color: var(--t-keyword); text-decoration: underline 1px; text-underline-offset: .18em;
+  overflow-wrap: anywhere; font-style: normal; }
+a.free-link:hover { color: var(--accent); }
