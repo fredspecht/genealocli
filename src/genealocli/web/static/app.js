@@ -1073,7 +1073,7 @@ function personMentions(ids) {
     const by = new Map();
     for (const r of i.roles || []) {
       const key = r.role ? fr(r.role) : `${r.link} ${r.name || r.mention}`;
-      if (!by.has(key)) by.set(key, { label: r.role ? fr(r.role) : [`${r.link} `, r.name ? codeLink(r.mention, r.name) : codeLink(r.mention)], evidence: [] });
+      if (!by.has(key)) by.set(key, { label: r.role ? fr(r.role) : [`${r.link} `, mentionLink(r.mention, r.name)], evidence: [] });
       by.get(key).evidence.push(r.evidence);
     }
     return [...by.values()];
@@ -1085,7 +1085,7 @@ function personMentions(ids) {
     el("tbody", {}, ids.map((i) => {
       const rs = roles(i);
       return el("tr", { class: i.status === "rejected" ? "off" : null },
-        el("td", {}, codeLink(i.mention)),
+        el("td", {}, mentionLink(i.mention, i.mention_name)),
         el("td", { class: "pm-role" }, rs.map((r, n) => [sep(n), r.label]).flat(Infinity)),
         el("td", { class: "pm-ev" }, rs.map((r, n) => [sep(n), ...codeList(r.evidence)]).flat(Infinity)),
         el("td", { class: "pm-cit" }, codeLink(i.citation, i.locator || i.citation)),
@@ -1210,6 +1210,8 @@ function famLink(code, name, chain = false) {
 /** Link to a person, everywhere it is named: code and name in one pill, as
  *  in the family tree. */
 const personLink = (code, name) => famLink(code, name || "(aucun nom conclu)");
+/** Link to a mention, the same pill with a dashed border. */
+const mentionLink = (code, name) => famLink(code, name || "(sans nom)");
 
 /** Family of a person, as a tree: parents, the person (highlighted), each
  *  union (marriage date, spouse) and its children. Only the codes of the
@@ -1303,6 +1305,7 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 function chainNode(code, label, extra, cls = "") {
   // the item of the sheet: code and label in one pill, like the person in the family tree
   if (cls === "current") return el("div", { class: "tn current" }, famLink(code, label || "", true), extra || null);
+  if (state.codes[code] === "mention") return el("div", { class: `tn ${cls}` }, mentionLink(code, label), extra || null);
   return el("div", { class: `tn ${cls}` },
     codeLink(code), label ? el("span", { class: "tn-label" }, label) : null, extra || null);
 }
@@ -1425,7 +1428,7 @@ function renderEvidence(e) {
       m.sex ? el("span", { class: "sex", title: `sexe : ${SEX[m.sex]}` }, SEX_SIGN[m.sex]) : null,
       rs.length ? el("span", { class: "ch-role" }, rs.map((r) => fr(r.role)).join(", ")) : null,
       links.length ? el("span", { class: "rel" }, links.flatMap((l, i) =>
-        [i || rs.length ? "· " : "", `${l.label} `, codeLink(l.target), " "])) : null,
+        [i || rs.length ? "· " : "", `${l.label} `, mentionLink(l.target, l.target_name), " "])) : null,
       e.ages && e.ages[code] ? el("span", { class: "age", title: "âge donné par la preuve" },
         `à ${e.ages[code]}`) : null,
       el("span", { class: "row" }, el("span", { class: "ch-arrow" }, "→"), chainPersons(m.persons))]));
@@ -1493,7 +1496,7 @@ function renderMention(m) {
     card.append(el("h4", {}, "Liens"), el("table", { class: "rels" }, el("tbody", {}, m.relations.map((r) =>
       el("tr", {},
         el("td", { class: r.direct ? "rel" : "rel rel-inv" }, r.label),
-        el("td", {}, el("span", { class: "row" }, codeLink(r.mention), el("span", {}, r.name || "(sans nom)"))),
+        el("td", {}, mentionLink(r.mention, r.name)),
         el("td", {}, codeLink(r.evidence)),
         el("td", { class: "dim" }, r.direct ? "" : `réciproque de « ${r.written} »`))))));
   }
@@ -1512,7 +1515,7 @@ function mentionSex(sex) {
   if (!sex || !sex.value) return el("span", {}, "— ", el("span", { class: "dim" }, "(aucune preuve ne l'indique)"));
   return el("span", {}, SEX[sex.value], " ", el("span", { class: "dim" }, "(",
     sex.sources.flatMap((x, i) => [i ? ", " : "", codeLink(x.evidence), ` ${x.label}`,
-      ...(x.target ? [" ", codeLink(x.target)] : [])]), ")"));
+      ...(x.target ? [" ", mentionLink(x.target, x.target_name)] : [])]), ")"));
 }
 
 /** Fiche of a question: the path of the research as a flow in five columns,
@@ -1600,7 +1603,7 @@ function renderQuestion(q) {
   const mNode = (c) => node(`m-${c.code}`, "fl-m", [...c.mentions].map(([code, roles]) => {
     const m = q.mentions[code] || { name: null, persons: [] };
     return el("div", { class: "fl-mention" },
-      el("div", { class: "fl-l1" }, codeLink(code), el("span", { class: m.name ? null : "dim" }, m.name || "(sans nom)"),
+      el("div", { class: "fl-l1" }, mentionLink(code, m.name),
         roles.length ? el("span", { class: "ch-role" }, roles.map(fr).join(", ")) : null),
       el("div", { class: "fl-l1 fl-persons" }, el("span", { class: "ch-arrow" }, "→"), chainPersons(m.persons)));
   }));

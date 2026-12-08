@@ -174,7 +174,8 @@ def test_show_evidence_lists_the_links(ex):
     assert e.fact_type == "Death" and e.relations == []
     (e,) = run(ex, "show E11")
     assert e.fact_type == "Relationship" and e.relations == [
-        {"mention": "M10", "relation": "Daughter", "label": "fille de", "target": "M8"}]
+        {"mention": "M10", "relation": "Daughter", "label": "fille de", "target": "M8",
+             "target_name": None}]
     c3 = [c for c in e.chain["citations"] if c["code"] == "C3"][0]
     assert [x["code"] for x in c3["evidences"]] == ["E9", "E10", "E11", "E12"]
     assert {m["code"]: m["sex"] for m in c3["mentions"]}["M10"] == "F"
@@ -189,7 +190,7 @@ def test_show_mention_gives_links_both_ways_and_sex(ex):
         ("frère ou sœur de", "M11", False, "M11 frère de M8")]
     (m,) = run(ex, "show M10")
     assert m.sex == {"value": "F", "sources": [{"evidence": "E11", "label": "fille de",
-                                                "target": "M8"}]}
+                                                "target": "M8", "target_name": None}]}
     assert [(r["label"], r["mention"], r["direct"]) for r in m.relations] == [
         ("fille de", "M8", True)]
 
