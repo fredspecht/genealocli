@@ -227,36 +227,12 @@ tr:hover td { background: var(--bg-soft); }
   margin: 0 0 .5rem; font-size: var(--fs-lg); font-weight: 600;
   display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap;
 }
-.person h3 .name { font-size: var(--fs-lg); }
+.person h3 .name { font-size: var(--fs-xl); }
 .person h3 .sex-icon { font-size: var(--fs-xl); line-height: 1; }
 .sex-icon.M { color: #2f6fd0; }
 .sex-icon.F { color: #d6458f; }
 .sex-icon.conflict { color: var(--t-confidence); font-size: var(--fs-base); }
 
-/* show P: birth, baptism, death, burial as four milestones */
-.milestones { display: grid; grid-template-columns: repeat(4, 1fr); position: relative; margin: .9rem 0 .7rem; }
-.ms { position: relative; min-width: 0; font-size: var(--fs-base); line-height: 1.4; }
-.ms-head { display: flex; align-items: center; margin-bottom: .2rem; }
-.ms-seg { flex: 1; position: relative; border-top: 1px solid var(--faint); display: flex; justify-content: center; }
-.ms-seg.missing { border-top: 1px dashed var(--faint); }
-/* the milestone: a dot (full when retained, hollow when proposed, dashed when
-   missing) then the label, both in the colour of the confidence */
-.ms-pill { position: relative; display: inline-flex; align-items: center;
-  flex: none; padding: 0 .55rem 0 0; color: var(--c);
-  font-weight: 600; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .06em; --c: var(--faint); }
-.ms-pill::before { content: ""; flex: none; width: .75em; height: .75em; border-radius: 50%; margin-right: .45em;
-  background: var(--c); border: 1.5px solid var(--c); box-sizing: border-box; }
-.ms.c-proved .ms-pill { --c: #2f7d4f; }
-.ms.c-probable .ms-pill { --c: #7fae5a; }
-.ms.c-possible .ms-pill { --c: #d39a2c; }
-.ms.c-improbable .ms-pill { --c: #c0392b; }
-.ms.s-proposed .ms-pill::before { background: var(--bg); }
-.ms.s-none .ms-pill { color: var(--dim-soft); }
-.ms.s-none .ms-pill::before { background: var(--bg); border: 1.5px dashed var(--faint); }
-.ms > div:not(.ms-head) { padding-right: .5rem; }
-.ms-place { color: var(--dim); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ms-gap { position: absolute; top: -.85em; font-size: var(--fs-xs); line-height: 1.6;
-  color: var(--accent); background: var(--bg); padding: 0 .35rem; white-space: nowrap; }
 /* show P: life lines of the person and their family on one time axis */
 .lifelines { position: relative; margin: .5rem 0 .2rem; --who: 15rem; --bt: .7rem; --bar: #c9c5bb; }
 .ll-row { display: flex; align-items: flex-start; height: 2.45rem; }
@@ -526,20 +502,11 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: var(--fs-ba
 .age { color: var(--dim); white-space: nowrap; }
 .ch-person.proposed, .ch-person.rejected { color: var(--dim); }
 
-/* show P: family tree (parents, the person, unions and children), same lines as the chain */
-.fam-role { color: var(--dim-soft); font-size: var(--fs-sm); }
-.fam-ring { color: var(--dim); }
-.fam-k { color: var(--dim-soft); font-size: var(--fs-sm); }
-.fam-life { gap: .5rem; }
-.fam-tree .off { opacity: .55; }
-
 /* Links between mentions (M1 as Daughter of M2) and sex */
 .rel { color: var(--dim); }
 .rel-inv { font-style: italic; }
 .sex { color: var(--dim-soft); font-size: var(--fs-sm); }
-table.rels td, table.fam-others td { padding: .25rem .9rem .25rem 0; vertical-align: middle; }
-table.fam-others { margin-top: .4rem; }
-table.fam-others tr.off { opacity: .55; }
+table.rels td { padding: .25rem .9rem .25rem 0; vertical-align: middle; }
 
 /* show Q: the path of a research as a flow in five columns, joined by curves */
 .person.question-sheet { max-width: none; }
@@ -595,7 +562,6 @@ table.fam-others tr.off { opacity: .55; }
 .fam-create:disabled { opacity: .5; cursor: default; background: transparent; color: var(--accent); }
 .linked-opts { grid-template-columns: minmax(0, 1fr); }
 .linked-opts .code { font-family: var(--mono, monospace); color: var(--accent); }
-.fam-tree .mention-only, table.fam-others tr.mention-only { color: var(--dim); }
 .badge.mention-only { color: var(--dim); font-style: italic; }
 
 /* show P, Mentions : une ligne par mention (mention, rôle, preuve, citation, identification, justification) */
@@ -637,3 +603,14 @@ table.pq tr.off td:not(.pq-q) { opacity: .5; }
 /* …but not the question, written once over all its conclusions */
 table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decoration: none !important; }
 .fl-q .fl-l2 { margin-top: .25rem; }
+
+/* show P: birth and death on the line of the name */
+.lifespan { display: inline-flex; gap: 1.1rem; margin-left: .4rem; font-size: var(--fs-base); font-weight: 400; color: var(--dim); }
+.lifespan .ls-sign { color: var(--accent); }
+.lifespan .t-date { color: var(--fg); }
+.lifespan .ls-pl { color: var(--dim); }
+.ll-who .badge, .ll-who .sc-icon { margin-left: .35rem; }
+.ll-rel { font-size: var(--fs-xs); color: var(--dim); font-style: italic; margin-right: .4rem; }
+.ll-row.mention .ll-who { color: var(--dim); }
+.ll-text .fam-create { margin-left: .3rem; }
+.ll-marriage.left { left: 0; transform: none; color: var(--dim); font-style: italic; }

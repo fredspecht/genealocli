@@ -310,7 +310,7 @@ TOPICS = (
             "local (@jean), chaque question en reçoit un : @jean_name, @jean_birth…, "
             "utilisable aussitôt dans from @jean_birth:. Les preuves de relation de la "
             "mention (père, conjoint, enfants…) deviennent des conclusions de relation "
-            "proposées dès que chaque mention liée a sa personne. En attendant, la Famille de show P les montre "
+            "proposées dès que chaque mention liée a sa personne. En attendant, la chronologie de show P les montre "
             "avec leur code M, et la console web propose de créer leurs personnes "
             "(person from M… proved). Les conclusions déjà faites dont la preuve "
             "principale cite la mention sont complétées : la personne y prend le rôle de "
@@ -553,7 +553,8 @@ TOPICS = (
        signature="show PERSONNE | SOURCE | CITATION | MENTION | PREUVE | QUESTION",
        syntax="show PERSONNE\nshow SOURCE\nshow CITATION\nshow MENTION\nshow PREUVE\nshow QUESTION",
        text="Affiche le dossier d'une personne : son nom retenu en titre (dans la console "
-            "web, suivi de sa naissance, son baptême, son décès et son inhumation retenus), les mentions "
+            "web, suivi sur la même ligne de sa naissance, à défaut son baptême, et de son décès, "
+            "à défaut son inhumation, puis la chronologie de sa famille en lignes de vie), les mentions "
             "qui lui sont rattachées (avec citation et source), puis chaque question qui "
             "la concerne (dont ses questions de nom) avec ses conclusions et les preuves "
             "pour et contre. Les questions sont triées par type : Name, Birth, Baptism, "
@@ -743,7 +744,7 @@ TOPICS = (
             "créées avec chaque personne), « Jean Specht, oncle de Joseph Specht » "
             "pour les autres liens ; si une conclusion dit déjà ce lien, la preuve "
             "s'y ajoute. Les liens parent, enfant, conjoint et frère ou sœur forment "
-            "la section Famille de show P ; les autres la ligne « autres liens ».",
+            "la chronologie de show P ; les autres son groupe « Autres liens ».",
        examples=('from C2:\n    @joseph:\n        baptized on 02/07/1763 primary direct\n'
                  '            @pierre as Father, @anne as Mother, @jean as Godfather\n'
                  '            @jean as Uncle of @joseph secondary',
