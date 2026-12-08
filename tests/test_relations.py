@@ -270,3 +270,19 @@ def test_person_mentions_give_roles_and_links(ex):
     assert [(r["evidence"], r.get("link")) for r in pierre["M2"]] == [("E2", "père de")]
     # Only the links written from the mention: none from Pierre's death mention.
     assert pierre["M8"] == [{"evidence": "E9", "role": "Deceased"}]
+
+
+def test_kinship_question_gives_the_link_it_asks_for(ex):
+    """show P and show Q title a kinship question by its link alone (« Père »),
+    the web showing the answer as one pill; the other questions have none."""
+    from genealocli.queries import _question_asks, person_dossier, question_sheet
+    conn = ex.conn
+    asks = [(q["fact_type"], q["asks"], q["about"]) for q in person_dossier(conn, "P3", "P3").questions]
+    assert ("Relationship", "Père", ["P3"]) in asks and ("Relationship", "Mère", ["P3"]) in asks
+    assert all(a is None for t, a, _ in asks if t != "Relationship")
+    q = next(q["code"] for q in person_dossier(conn, "P3", "P3").questions if q["asks"] == "Père")
+    assert question_sheet(conn, q, q).asks == "Père"
+    # a link between two given persons keeps its label
+    two = conn.execute("SELECT q.code FROM question q WHERE (SELECT COUNT(*) FROM question_person"
+                       " qp WHERE qp.id_question = q.code) = 2").fetchone()
+    assert two and _question_asks(conn, two[0]) is None

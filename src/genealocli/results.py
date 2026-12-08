@@ -201,6 +201,7 @@ class QuestionSheet:
     code: str
     label: str = ""
     fact_type: str = ""
+    asks: Optional[str] = None                       # « Père »: link asked by a kinship question
     persons: list = field(default_factory=list)      # code, name
     conclusions: list = field(default_factory=list)  # retained first; evidence with stance and main
     linked: list = field(default_factory=list)       # conclusions of other questions in the links

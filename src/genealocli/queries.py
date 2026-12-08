@@ -651,6 +651,8 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
             + _QUESTION_ORDER, (person_id, person_id)):
         dossier.questions.append({
             "code": r["code"], "label": r["label"], "fact_type": r["fact_type"],
+            "asks": _question_asks(conn, r["code"]),
+            "about": _question_about(conn, r["code"]),
             "conclusions": _conclusions_for(conn, r["code"]),
         })
     dossier.family = person_family(conn, person_id)
@@ -927,6 +929,28 @@ def _conclusion_summary(conn, conclusion_id: str) -> dict:
             "end": dates.get("end", {}).get("text")}
 
 
+def _question_asks(conn: sqlite3.Connection, question_id: str) -> Optional[str]:
+    """The link a question of kinship asks for, as its heading: « Père »,
+    « Mère » (a question of type Relationship about one person, created for
+    a link: `Father`, `Mother`…). None for any other question, also for a
+    link between two given persons (« Jean Specht, oncle de Joseph »)."""
+    r = conn.execute(
+        "SELECT t.label, (SELECT COUNT(*) FROM question_person qp WHERE qp.id_question = q.code)"
+        " FROM question q JOIN relation_type t USING (id_relation_type) WHERE q.code = ?",
+        (question_id,)).fetchone()
+    if not r or r[1] != 1 or r[0] not in RELATIONS:
+        return None
+    words = RELATIONS[r[0]][2]
+    words = words[:-3] if words.endswith(" de") else words
+    return words[:1].upper() + words[1:]
+
+
+def _question_about(conn: sqlite3.Connection, question_id: str) -> list:
+    return [p[0] for p in conn.execute(
+        "SELECT id_person FROM question_person WHERE id_question = ?"
+        " ORDER BY id_person COLLATE code_order", (question_id,))]
+
+
 def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
                    line: int = 0) -> QuestionSheet:
     """The path of a research: the question, its competing conclusions (the
@@ -936,6 +960,7 @@ def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
     r = conn.execute("SELECT q.label, ft.label FROM question q JOIN fact_type ft USING (id_fact_type)"
                      " WHERE q.code = ?", (question_id,)).fetchone()
     sheet = QuestionSheet(code, r[0], r[1], line=line)
+    sheet.asks = _question_asks(conn, question_id)
     sheet.persons = [{"code": p[0], "name": _person_name(conn, p[0])} for p in conn.execute(
         "SELECT id_person FROM question_person WHERE id_question = ?"
         " ORDER BY id_person COLLATE code_order", (question_id,))]
