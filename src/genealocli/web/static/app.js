@@ -1002,8 +1002,9 @@ function lifeLines(d) {
     rows.push(group("Parents"));
     f.parents.forEach((p) => rows.push(row(who(p), bar(p))));
   }
-  // the person comes first among their brothers and sisters
-  if (f.siblings.length) rows.push(group("Frères et sœurs"));
+  // the person comes first among their brothers and sisters, under a heading
+  // even without any, to set them apart from their parents
+  rows.push(group("Fratrie"));
   rows.push(row(famLink(d.code, d.name || "(aucun nom conclu)"), [...bar(me, true),
     ...own.map((e) => dot(e.at, e.status !== "retained" ? "proposed" : "", `${fr(e.type)} ${e.date}`)),
     ...marriages.map((m) => dot(dateParts(m.date), m.status && m.status !== "retained" ? "proposed" : "", `${fr("Marriage")} ${m.date}`))], "me"));
