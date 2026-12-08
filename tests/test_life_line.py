@@ -51,3 +51,32 @@ def test_life_line_falls_back_on_baptism_burial_proposed_and_evidence():
     # the brother: no conclusion at all, the baptism evidence of his mention
     assert pierre["line"]["birth"]["type"] == "Baptism" and pierre["line"]["birth"]["status"] == "evidence"
     assert pierre["line"]["birth"]["date"] == "20/08/1758" and pierre["line"]["death"] is None
+
+
+def test_death_concluded_from_evidences_of_other_types_ends_the_line():
+    # Q3 Décès concluded from a residence and a death "before": the conclusion
+    # has no principal (participants not inherited), its question is about P1
+    ex = Executor(connect(":memory:"))
+    list(ex.run('''
+@src = source "Registre" type "parish register" classification original
+from @src:
+    citation locator "1" text "Baptême de Jean":
+        mentions @m1
+        @m1:
+            @e1 = baptized on 12/03/1600 at "Ittenheim" primary direct
+    citation locator "2" text "Jean vivant en 1626":
+        mentions @m2
+        @m2:
+            @e2 = lived at "Ittenheim" on 25/06/1626 primary direct
+    citation locator "3" text "Feu Jean en 1646":
+        mentions @m3
+        @m3:
+            @e3 = died on before 10/06/1646 secondary indirect
+@jean = person from @m1 proved
+identify @m2 as @jean retained probable
+identify @m3 as @jean retained probable
+from @jean_death:
+    conclude retained possible on between 25/06/1626 and 10/06/1646 supported by @e2, @e3
+'''))
+    death = person_family(ex.conn, "P1")["line"]["death"]
+    assert (death["type"], death["date"], death["status"]) == ("Death", "entre 25/06/1626 et 10/06/1646", "retained")

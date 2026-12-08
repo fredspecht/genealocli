@@ -277,6 +277,18 @@ _STATUS_RANK = {"retained": 0, "proposed": 1}
 PARENT_SIDES = ("Father", "Mother", "Parent")
 
 
+# A conclusion is a fact of a person when the person has the principal role
+# in it, or when it has no principal at all and its question is about the
+# person (a death concluded from evidences of other types, whose participants
+# could not be inherited): show P lists it the same way.
+_OWN_FACT = ("(EXISTS (SELECT 1 FROM participation pa JOIN role ro USING (id_role)"
+             " WHERE pa.id_conclusion = k.code AND pa.id_person = :p AND ro.kinship = 'principal')"
+             " OR (NOT EXISTS (SELECT 1 FROM participation pa JOIN role ro USING (id_role)"
+             " WHERE pa.id_conclusion = k.code AND ro.kinship = 'principal')"
+             " AND NOT EXISTS (SELECT 1 FROM participation pa WHERE pa.id_conclusion = k.code AND pa.id_person = :p)"
+             " AND EXISTS (SELECT 1 FROM question_person qp WHERE qp.id_question = k.id_question AND qp.id_person = :p)))")
+
+
 def _life(conn, person_id: str) -> dict:
     """Birth (or else baptism) and death (or else burial) of a person: the
     retained conclusion in which the person has the principal role, with its
@@ -286,11 +298,9 @@ def _life(conn, person_id: str) -> dict:
             r = conn.execute(
                 "SELECT k.code, pl.label FROM conclusion k JOIN question q ON q.code = k.id_question"
                 " JOIN fact_type ft USING (id_fact_type)"
-                " JOIN participation pa ON pa.id_conclusion = k.code JOIN role ro USING (id_role)"
                 " LEFT JOIN place pl ON pl.code = k.id_place"
-                " WHERE ft.label = ? AND k.status = 'retained' AND pa.id_person = ?"
-                " AND ro.kinship = 'principal'"
-                " ORDER BY k.code COLLATE code_order LIMIT 1", (t, person_id)).fetchone()
+                f" WHERE ft.label = :t AND k.status = 'retained' AND {_OWN_FACT}"
+                " ORDER BY k.code COLLATE code_order LIMIT 1", {"t": t, "p": person_id}).fetchone()
             if r:
                 d = _dates(conn, "id_conclusion", r[0], "fr").get("start")
                 if d:
@@ -311,10 +321,9 @@ def _line(conn, person_id: str) -> dict:
             for code, place in conn.execute(
                     "SELECT k.code, pl.label FROM conclusion k JOIN question q ON q.code = k.id_question"
                     " JOIN fact_type ft USING (id_fact_type)"
-                    " JOIN participation pa ON pa.id_conclusion = k.code JOIN role ro USING (id_role)"
                     " LEFT JOIN place pl ON pl.code = k.id_place"
-                    " WHERE ft.label = ? AND k.status = ? AND pa.id_person = ? AND ro.kinship = 'principal'"
-                    " ORDER BY k.code COLLATE code_order", (t, status, person_id)):
+                    f" WHERE ft.label = :t AND k.status = :s AND {_OWN_FACT}"
+                    " ORDER BY k.code COLLATE code_order", {"t": t, "s": status, "p": person_id}):
                 d = _dates(conn, "id_conclusion", code, "fr").get("start")
                 if d:
                     return {"type": t, "date": d["text"], "place": place, "status": status, "conclusion": code}
