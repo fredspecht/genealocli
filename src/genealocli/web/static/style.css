@@ -452,6 +452,16 @@ kbd {
 /* font-weight must not change widths under the textarea */
 #hl span { font-weight: inherit !important; }
 
+/* undo / redo: the card of a cancelled input is greyed, the codes that no
+   longer exist are struck everywhere (conversation and pins) */
+.entry.undone, .pin-card.undone { opacity: .5; }
+.entry.undone .offer, .pin-card.undone .offer { pointer-events: none; }
+.entry.undone .cmd { text-decoration: line-through; text-decoration-color: var(--dim); }
+.code-undone, .code-undone.code-link { text-decoration: line-through; opacity: .6; }
+.undone-input { margin: .3rem 0 .2rem; white-space: pre-wrap; font: var(--fs-base)/1.5 var(--font);
+  padding: .3rem .6rem; border-left: 2px solid var(--rule); }
+.undone-codes { font-size: var(--fs-base); }
+
 details.script summary { cursor: pointer; color: var(--dim); }
 details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: var(--fs-base)/1.5 var(--font); }
 

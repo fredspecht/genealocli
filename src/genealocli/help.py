@@ -479,8 +479,32 @@ TOPICS = (
            'link K4 replaces K1 because "Nouvel examen des registres."',
            'link K7 derives from K1',
        ),
-       see=("retain", "conclude"),
+       see=("retain", "conclude", "undo"),
        aliases=("lien", "liens", "replaces", "derives", "remplace")),
+
+    _T("undo", "undo, redo : annuler la dernière saisie", "Révision",
+       "annuler la dernière saisie qui a modifié la base, ou la refaire",
+       signature='undo | redo   (seul dans la saisie)',
+       syntax='undo\n'
+              'redo',
+       text="undo annule la dernière saisie qui a modifié la base : tout ce qui a été "
+            "envoyé en une fois, une ligne, un bloc entier ou un fichier .load, avec ce "
+            "que l'application a créé en même temps (questions par défaut, conclusions "
+            "complétées, naissance calculée, preuves de relation). Les show, list, pin "
+            "et help ne comptent pas : undo annule la dernière saisie qui a écrit "
+            "quelque chose. Si une saisie s'est arrêtée sur une erreur, undo annule ce "
+            "qui avait déjà été enregistré. undo répété remonte les saisies une à une. "
+            "redo refait la dernière saisie annulée ; toute nouvelle saisie qui modifie "
+            "la base efface ce qui pouvait être refait. L'historique de la base est gardé "
+            "dans la base : undo fonctionne aussi après un redémarrage du serveur (il est "
+            "vidé quand une nouvelle version change le schéma). Un code annulé est "
+            "réattribué au prochain objet créé ; dans la conversation et les épingles, "
+            "il apparaît grisé et barré. Les noms @ des objets annulés sont oubliés. "
+            "Après undo, la flèche Haut rappelle la saisie annulée : on la corrige et on "
+            "la renvoie. undo et redo s'écrivent seuls dans leur saisie.",
+       examples=('undo', 'redo'),
+       see=("retain", "console", "codes"),
+       aliases=("annuler", "annulation", "défaire", "refaire", "redo", "retour")),
 
     # ------------------------------------------------------------- queries
     _T("list", "list : lister des objets", "Requêtes",
@@ -768,6 +792,8 @@ TOPICS = (
               '.load FICHIER     exécute un script\n'
               '.json             bascule l\'affichage JSON des résultats\n'
               '.clear            efface l\'écran (aussi Ctrl+L)\n'
+              'undo              annule la dernière saisie qui a modifié la base\n'
+              'redo              refait la dernière saisie annulée\n'
               'pin               déplace à droite le résultat de la dernière commande\n'
               'unpin             retire la dernière épingle\n'
               'unpin all         retire toutes les épingles',
@@ -802,6 +828,7 @@ STATEMENT_TOPIC = {
     "identify": "identify", "question": "question", "conclude": "conclude",
     "retain": "retain", "reject": "retain", "propose": "retain", "link": "link",
     "list": "list", "show": "show", "set": "set", "verbs": "verbs",
+    "undo": "undo", "redo": "undo",
     **{verb: "verbs" for verb in ("born", "baptized", "married", "died", "buried", "named",
                                   "worked", "lived", "testified", "sued", "judged")},
 }
@@ -852,6 +879,8 @@ KEYWORD_DOC = {
     "places": "tous les lieux", "citations": "citations",
     "questions": "questions", "evidences": "preuves",
     "set": "set default questions : questions par défaut",
+    "undo": "annuler la dernière saisie qui a modifié la base",
+    "redo": "refaire la dernière saisie annulée",
     "pin": "déplacer à droite le résultat de la dernière commande",
     "unpin": "retirer la dernière épingle du panneau droit",
     "unpin all": "retirer toutes les épingles du panneau droit",

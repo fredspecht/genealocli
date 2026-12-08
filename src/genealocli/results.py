@@ -58,6 +58,23 @@ class Changed:
 
 
 @dataclass
+class Undone:
+    """`undo` or `redo`: the input cancelled or played again and the codes
+    concerned. `change_set` is None when there was nothing to do."""
+    action: str                     # "undo" | "redo"
+    line: int
+    change_set: Optional[int] = None
+    entered_at: Optional[str] = None   # "08/12/2026 à 16:02"
+    input: Optional[str] = None
+    removed: list = field(default_factory=list)
+    restored: list = field(default_factory=list)
+    modified: list = field(default_factory=list)
+
+    def to_data(self) -> dict:
+        return {"result": "undone", **asdict(self)}
+
+
+@dataclass
 class Table:
     """Rows of a `list` query, in creation order."""
     title: str

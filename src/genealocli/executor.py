@@ -14,18 +14,18 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
-from . import conclusion_links, queries, relationships
+from . import conclusion_links, journal, queries, relationships
 from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, jdn_gregorian, to_stored
 from .dsl.syntax import (
     Citation, Conclude, DslSyntaxError, Evidence, FromBlock, MentionBlock, Identify, Link,
     ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, Show,
-    Source, StatusChange,
+    Redo, Source, StatusChange, Undo,
     parse,
 )
 from .age_birth import birth_interval, dmy
 from .fr import age_text, fr
-from .results import Changed, Created, DslError
+from .results import Changed, Created, DslError, Undone
 from .roles import FACT_TYPE_ROLES, OWN_ROLES, RELATIONSHIP
 from .relations import RELATIONS
 
@@ -56,6 +56,8 @@ class Executor:
         # Local names (`@fred = person`, `mentions @fred`) -> code given by the application.
         # They live as long as the executor: the script, or the console session.
         self.names: dict = {}
+        # The change set of the last input that changed the base (undo / redo).
+        self.last_change_set: Optional[int] = None
 
     # ------------------------------------------------------------------ public
 
@@ -65,15 +67,43 @@ class Executor:
         Raises DslSyntaxError before anything is written if the script does
         not parse, or DslError at the first statement that fails.
         """
+        self.last_change_set = None
         try:
             script = parse(text)
             self._src_lines = text.splitlines()
-            for node in script.statements:
-                yield from self._top(node)
+            if len(script.statements) == 1 and isinstance(script.statements[0], (Undo, Redo)):
+                yield self._undo(script.statements[0])
+                return
+            # The whole input is one change set: `undo` cancels it at once.
+            # Even when a statement fails, what was written before it is kept
+            # and can be undone.
+            rec = None
+            try:
+                with journal.recording(self.conn, text) as rec:
+                    for node in script.statements:
+                        yield from self._top(node)
+            finally:
+                if rec is not None and rec.changed:
+                    self.last_change_set = rec.id
         except (DslSyntaxError, DslError) as exc:
             from .assist import hint_for   # late import: assist imports this module's deps
             exc.hint = hint_for(exc, self.conn)
             raise
+
+    def _undo(self, node) -> Undone:
+        """`undo` / `redo`: replays the journal, then forgets the local names
+        of the objects that no longer exist."""
+        action = type(node).__name__.lower()
+        done = (journal.undo if action == "undo" else journal.redo)(self.conn)
+        if done is None:
+            return Undone(action, node.line)
+        for name, code in list(self.names.items()):
+            if resolve(self.conn, code) is None:
+                del self.names[name]
+        day, _, time = done.entered_at.partition("T")
+        y, m, d = day.split("-")
+        return Undone(action, node.line, done.change_set, f"{d}/{m}/{y} à {time[:5]}",
+                      done.input, done.removed, done.restored, done.modified)
 
     # ------------------------------------------------------------------ helpers
 

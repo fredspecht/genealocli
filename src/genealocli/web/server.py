@@ -230,8 +230,15 @@ class Console:
                         linked = linked_mentions(self.conn, found[1]) if found else []
                         if linked:
                             data["linked"] = {"person": data["code"], "mentions": linked}
+            # undo / redo: the input cancelled or played again, coloured
+            for data in results:
+                if data["result"] == "undone" and data["input"]:
+                    data["tokens"] = highlight_tokens(data["input"])
+            change_set = self.executor.last_change_set
             codes = self.codes()
         out = {"results": results, "codes": codes}
+        if change_set is not None:
+            out["change_set"] = change_set   # the entry that `undo` greys
         if error:
             out["error"] = error
         return out

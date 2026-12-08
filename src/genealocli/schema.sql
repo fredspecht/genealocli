@@ -25,7 +25,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 9;
+PRAGMA user_version = 10;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -371,6 +371,32 @@ CREATE TABLE genealogical_date (
     UNIQUE (id_conclusion, bound)
 );
 
+-- ============================================================
+-- Journal of the changes (undo / redo, grammar 0.28, schema 10)
+-- One change_set per input of the console (a line, a block, a .load file)
+-- that changed the base; one change_log row per row inserted, updated or
+-- deleted, with its values before and after, as JSON. The rows are written
+-- by TEMP triggers that journal.install creates at each opening: they are
+-- never stored in the file. The journal is emptied when the schema changes.
+-- ============================================================
+
+CREATE TABLE change_set (
+    id_change_set INTEGER PRIMARY KEY,
+    entered_at    TEXT NOT NULL,           -- local date and time, ISO 8601
+    input         TEXT NOT NULL,           -- the text entered
+    state         TEXT NOT NULL DEFAULT 'done' CHECK (state IN ('done', 'undone'))
+);
+
+CREATE TABLE change_log (
+    id_change_log INTEGER PRIMARY KEY,
+    id_change_set INTEGER NOT NULL REFERENCES change_set (id_change_set) ON DELETE CASCADE,
+    table_name    TEXT NOT NULL,
+    operation     TEXT NOT NULL CHECK (operation IN ('insert', 'update', 'delete')),
+    row_id        INTEGER NOT NULL,        -- rowid of the row
+    old_values    TEXT,                    -- JSON object, update and delete
+    new_values    TEXT                     -- JSON object, insert and update
+);
+
 -- ------------------------------------------------------------
 -- Indexes on the most used foreign keys
 -- ------------------------------------------------------------
@@ -394,6 +420,8 @@ CREATE INDEX idx_crelation_person_to  ON conclusion_relation (id_person_to);
 CREATE INDEX idx_link_to              ON conclusion_link (id_conclusion_to);
 CREATE INDEX idx_identification_pers  ON identification (id_person);
 CREATE INDEX idx_date_julian_range    ON genealogical_date (julian_day_min, julian_day_max);
+
+CREATE INDEX idx_change_log_set       ON change_log (id_change_set);
 
 -- ------------------------------------------------------------
 -- Views
