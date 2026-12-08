@@ -987,10 +987,9 @@ function lifeLines(d) {
     return parts;
   };
   const dot = (at, cls, title) => el("span", { class: "ll-dot" + (cls ? ` ${cls}` : ""), style: `left:${x(at)}`, title });
-  // each row belongs to the group above it (folded with it), except the
-  // person's own row, always shown
+  // each row belongs to the group above it (folded with it)
   let cur = null;
-  const row = (label, plot, cls = "") => el("div", { class: `ll-row ${cls}`, "data-g": /\bme\b/.test(cls) ? null : cur },
+  const row = (label, plot, cls = "") => el("div", { class: `ll-row ${cls}`, "data-g": cur },
     el("div", { class: "ll-who" }, label), el("div", { class: "ll-plot" }, plot));
   // the link to a relative, when it is not retained: read in evidence only,
   // or only proposed (short badge)
@@ -1018,17 +1017,15 @@ function lifeLines(d) {
     return head;
   };
 
-  const rows = [];
+  // the person's own line comes first, out of any group (never folded)
+  const rows = [row(famLink(d.code, d.name || "(aucun nom conclu)"), [...bar(me, true),
+    ...own.map((e) => dot(e.at, e.status !== "retained" ? "proposed" : "", `${fr(e.type)} ${e.date}`)),
+    ...marriages.map((m) => dot(dateParts(m.date), m.status && m.status !== "retained" ? "proposed" : "", `${fr("Marriage")} ${m.date}`))], "me")];
   if (f.parents.length) {
     rows.push(group("Parents"));
     f.parents.forEach((p) => rows.push(row(who(p), bar(p))));
   }
-  // the person comes first among their brothers and sisters, under a heading
-  // even without any, to set them apart from their parents
-  rows.push(group("Fratrie"));
-  rows.push(row(famLink(d.code, d.name || "(aucun nom conclu)"), [...bar(me, true),
-    ...own.map((e) => dot(e.at, e.status !== "retained" ? "proposed" : "", `${fr(e.type)} ${e.date}`)),
-    ...marriages.map((m) => dot(dateParts(m.date), m.status && m.status !== "retained" ? "proposed" : "", `${fr("Marriage")} ${m.date}`))], "me"));
+  if (f.siblings.length) rows.push(group("Fratrie"));
   f.siblings.forEach((p) => rows.push(row(who(p), bar(p), p.mention ? "mention" : "")));
   if (f.unions.length) {
     rows.push(group("Unions et enfants"));
