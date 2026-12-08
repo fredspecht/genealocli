@@ -767,7 +767,7 @@ const period = (start, end) => (start && end ? `${start} jusqu'à ${end}` : star
  *  Given only one of the two, the sign or the bars alone. */
 const STATUS_SVG = {
   retained: '<path d="M2 6.4l2.6 2.6L10 3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-  proposed: '<g fill="currentColor"><circle cx="2.4" cy="6" r="1.35"/><circle cx="6" cy="6" r="1.35"/><circle cx="9.6" cy="6" r="1.35"/></g>',
+  proposed: '<path d="M3.6 4.1a2.4 2.4 0 1 1 3.4 2.2c-.7.35-1 .8-1 1.5v.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="10.5" r="1.1" fill="currentColor"/>',
   rejected: '<path d="M2.8 2.8l6.4 6.4M9.2 2.8l-6.4 6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };
 const CONF_BARS = { proved: 4, probable: 3, possible: 2, improbable: 1 };
@@ -1104,7 +1104,9 @@ function personQuestions(questions) {
       const ks = q.conclusions.map((k, i) => [k, i])
         .sort((x, y) => (ORDER[x[0].status] ?? 3) - (ORDER[y[0].status] ?? 3) || x[1] - y[1]).map(([k]) => k);
       const qCell = el("td", { class: "pq-q", rowspan: Math.max(ks.length, 1) },
-        el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type))));
+        el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" },
+          // a relationship says which one: « Père de Marie Specht »
+          q.fact_type === "Relationship" ? q.label : fr(q.fact_type))));
       if (!ks.length) return [el("tr", { class: "pq-first pq-last" }, qCell,
         el("td", { colspan: 2 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—"))];
       return ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 ? "pq-last" : null, k.status === "rejected" ? "off" : null].filter(Boolean).join(" ") || null },

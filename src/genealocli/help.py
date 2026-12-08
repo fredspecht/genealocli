@@ -50,6 +50,8 @@ def _roles_syntax() -> str:
     width = max(len(t) for t in FACT_TYPE_ROLES) + 1
     lines = []
     for t, roles in FACT_TYPE_ROLES.items():
+        if not roles:
+            continue
         items = ", ".join(f"{r} ({fr(r)})".replace(" ", "\u00a0") for r in roles)
         lines.append(textwrap.fill(items, 76, initial_indent=f"{t:<{width}}: ",
                                    subsequent_indent=" " * (width + 2),
@@ -67,7 +69,8 @@ def _links_syntax() -> str:
               ("alliance", ("parent_in_law", "child_in_law", "sibling_in_law")),
               ("famille recomposée", ("step_parent", "step_child")),
               ("parrainage, tutelle", ("godparent", "godchild", "guardian", "ward")))
-    lines = ["MENTION as LIEN of MENTION   (dans une preuve)", ""]
+    lines = ["MENTION as LIEN [of MENTION] [QUALITÉ]   (sous un verbe de fait)",
+             "LIEN of MENTION [QUALITÉ]                (ligne d'un bloc de mention)", ""]
     for g, kinds in groups:
         items = ", ".join(f"{label} ({text})".replace(" ", "\u00a0")
                           for label, (kind, _, text) in RELATIONS.items() if kind in kinds)
@@ -242,10 +245,12 @@ TOPICS = (
             "sued prennent une deuxième mention : @jean: married @anne fait de Jean "
             "l'époux et d'Anne l'épouse ; @anne: married @jean as Husband part de "
             "l'épouse. worked as \"tisserand\" donne la profession, lived at \"Barr\" "
-            "le lieu. Les autres personnes de l'acte (père, mère, témoin, parrain…) "
-            "s'écrivent MENTION as ROLE (help roles), et les liens MENTION as LIEN "
-            "of MENTION (help relations), sur la ligne du verbe ou sur les lignes "
-            "suivantes, plus indentées ; toutes les mentions viennent de la même "
+            "le lieu. Les autres personnes du fait (témoin, déclarant, officiant…) "
+            "s'écrivent MENTION as ROLE (help roles) ; les liens de famille (père, "
+            "mère, conjoint, parrain…) s'écrivent MENTION as LIEN, vers le sujet, ou "
+            "MENTION as LIEN of MENTION, et chacun devient une preuve de relation à "
+            "part (help relations). Ces clauses vont sur la ligne du verbe ou sur les "
+            "lignes suivantes, plus indentées ; toutes les mentions viennent de la même "
             "citation et doivent avoir été créées avec mentions. Le sujet ne prend "
             "pas d'autre rôle dans la même preuve. primary/secondary est la "
             "qualité de l'information (témoin direct ou non), direct/indirect dit si "
@@ -275,7 +280,7 @@ TOPICS = (
            '    mentions @peter, @anna, @hans\n'
            '    @peter:\n'
            '        buried on 01/02/1665 at "Heiligenstein" age 60y primary direct\n'
-           '            @anna as Spouse, @hans as Witness, @anna as Widow of @peter',
+           '            @anna as Widow, @hans as Witness',
        ),
        see=("mention", "roles", "relations", "dates", "attributes", "values", "conclude"),
        aliases=("verbes", "verbe", "preuve", "preuves", "fait", "faits", "naissance",
@@ -296,15 +301,16 @@ TOPICS = (
             "se rattachent ensuite avec identify. Le nom, la naissance, etc. ne sont "
             "pas des attributs de la personne : ce sont des conclusions (question puis "
             "conclude). Chaque personne créée reçoit aussitôt les questions par défaut "
-            "(Name, Birth, Death au départ, à changer avec set default questions), liées "
+            "(Name, Birth, Death et Relationship au départ, à changer avec set default "
+            "questions ; Relationship donne deux questions, « Père de … » et « Mère de "
+            "… »), liées "
             "à la personne (about), avec un libellé généré à partir du nom écrit dans la "
             "mention : « Naissance de Jean Muller » (à défaut, le code de la personne). "
             "Une autre question s'ajoute ensuite avec question TYPE about P. Si la personne a un nom "
             "local (@jean), chaque question en reçoit un : @jean_name, @jean_birth…, "
-            "utilisable aussitôt dans from @jean_birth:. Les parents, conjoint, "
-            "enfants et autres liens lus dans les preuves de la mention restent sur "
-            "les mentions : ils deviennent des liens entre personnes dès que chaque "
-            "mention liée est identifiée. En attendant, la Famille de show P les montre "
+            "utilisable aussitôt dans from @jean_birth:. Les preuves de relation de la "
+            "mention (père, conjoint, enfants…) deviennent des conclusions de relation "
+            "proposées dès que chaque mention liée a sa personne. En attendant, la Famille de show P les montre "
             "avec leur code M, et la console web propose de créer leurs personnes "
             "(person from M… proved). Les conclusions déjà faites dont la preuve "
             "principale cite la mention sont complétées : la personne y prend le rôle de "
@@ -329,10 +335,11 @@ TOPICS = (
        text="Remplace la liste des types de faits dont chaque création de personne "
             "(person, person from M, carte Personnes liées) crée une question. Le réglage "
             "est gardé dans la base (il vaut pour toutes les sessions) ; au départ : Name, "
-            "Birth, Death. none vide la liste : les personnes sont alors créées sans "
+            "Birth, Death, Relationship (les questions « Père de … » et « Mère de … »). "
+            "none vide la liste : les personnes sont alors créées sans "
             "question.",
        examples=(
-           'set default questions Name, Birth, Baptism, Marriage, Death, Burial',
+           'set default questions Name, Birth, Baptism, Marriage, Death, Burial, Relationship',
            'set default questions none',
        ),
        see=("person", "question", "values"),
@@ -399,27 +406,28 @@ TOPICS = (
             "qu'une conclusion retenue. "
             "Ce que la conclusion n'écrit pas est repris de la preuve principale : "
             "chaque mention devient la personne de son identification retenue, avec "
-            "son rôle (un lien « père de », « mère de » ou « conjoint de » la mention "
-            "principale vaut le rôle Father, Mother ou Spouse) ; la date ; le lieu normalisé dont le nom est celui du lieu écrit "
+            "son rôle ; la date ; le lieu normalisé dont le nom est celui du lieu écrit "
             "dans la preuve ; les attributs (prénom, nom…). Une clause écrite remplace "
             "toute sa catégorie : avec on, la date n'est pas reprise, mais les personnes "
             "et le lieu le sont. Si la preuve a un autre type de fait que la question "
             "(une naissance conclue d'un baptême), seules les personnes sont reprises, "
-            "par leur parenté (baptisé devient enfant ; parrain et témoins sont laissés) : "
+            "par leur rôle principal (baptisé devient enfant ; témoins et officiant sont laissés) : "
             "date et lieu s'écrivent. Les valeurs sont copiées. Une mention principale "
             "(enfant, baptisé, défunt, époux, épouse, titulaire) sans identification "
             "retenue est une erreur ; une autre mention non identifiée, ou un lieu "
             "écrit sans lieu normalisé de même nom, est laissé de côté et signalé ; "
             "la mention laissée est ajoutée plus tard, quand sa personne est créée "
             "(person from M2) ou son identification retenue. "
-            "Les liens entre mentions de la preuve principale (@jean as Son of @judith) "
-            "deviennent des liens entre personnes de la conclusion (P1 fils de P2) "
-            "quand les deux mentions ont une identification retenue, quel que soit le "
-            "type de fait ; un lien déjà dit par les rôles n'est pas répété, un lien "
-            "dont une mention attend sa personne est complété avec elle. PERSONNE as "
-            "LIEN of PERSONNE écrit les liens : ils remplacent alors ceux de la preuve. "
-            "La section Famille de show P montre le code de la conclusion au lieu de "
-            "« preuve seule ». Le "
+            "Une relation (père, mère, conjoint, parrain…) se conclut sur une question "
+            "de type Relationship : la conclusion reprend le lien de sa preuve de "
+            "relation principale entre les personnes des deux mentions (P1 père de "
+            "P3), et le complète quand une mention reçoit sa personne ; PERSONNE as "
+            "LIEN of PERSONNE l'écrit. Un lien n'est permis que dans la conclusion "
+            "d'une relation. La plupart des conclusions de relation se font seules : "
+            "dès que les deux mentions d'une preuve de relation ont leur personne, une "
+            "conclusion proposée, probable, est créée sur la question du lien (« Père "
+            "de Joseph Specht », créée si besoin), ou la preuve s'ajoute à la "
+            "conclusion qui dit déjà ce lien (help relations). Le "
             "message de création dit ce qui a été repris. Ici at désigne un lieu "
             "normalisé (code L…), pas un texte.",
        examples=(
@@ -431,7 +439,8 @@ TOPICS = (
            '    conclude retained proved on 11/03/1755, at L1 supported by E7',
            'conclude Q1 proposed possible P1 as Child, on 30/05/1986\n'
            '    supported by E6 refuted by E1 because "Source dérivée ; contredit K1."',
-           'conclude Q8 retained proved P1 as Son of P2 supported by E4',
+           'question Relationship "Père de Joseph Specht" about P3:\n'
+           '    conclude retained proved P1 as Father of P3 supported by E4, E9',
        ),
        see=("question", "retain", "link", "dates", "attributes", "values"),
        aliases=("conclusion", "conclusions", "conclure", "supported", "refuted",
@@ -648,67 +657,68 @@ TOPICS = (
                 "qualité")),
 
     _T("roles", "rôles : qui fait quoi dans un fait", "Éléments communs",
-       "les rôles permis pour chaque type de fait, et ce qu'ils disent de la famille",
+       "les rôles permis pour chaque type de fait",
        syntax=_roles_syntax(),
        text="Le rôle dit ce qu'une mention (dans une preuve) ou une personne (dans "
             "une conclusion) est dans le fait. La liste est fermée : un rôle qui "
             "n'est pas permis pour le type de fait est refusé, avec la liste des "
             "rôles permis (pour une conclusion, le type est celui de la question). "
-            "Tab ne propose que les rôles du fait en cours. Les rôles de parenté "
-            "construisent la section Famille de la fiche d'une personne : Father "
-            "et Mother sont les parents de l'enfant (Child), du baptisé (Baptized) "
-            "ou du défunt (Deceased) ; HusbandFather, HusbandMother, WifeFather et "
-            "WifeMother sont les parents des époux ; Husband et Wife d'un mariage, "
-            "Deceased et Spouse d'un décès ou d'une inhumation forment un couple. "
-            "Witness, Godfather, Godmother, Declarant, Officiant, Holder, et les "
-            "rôles d'un jugement (Judgment : Plaintiff demandeur, Defendant "
-            "défendeur, Witness témoin, Judge juge) ne créent aucun lien familial. Father, Mother, Husband, Wife, leurs "
-            "parents, Godfather et Godmother donnent aussi le sexe de la mention. "
-            "Pour dire qu'une mention est la fille, le frère… d'une autre, voir "
-            "help relations.",
+            "Tab ne propose que les rôles du fait en cours. Le sujet d'un fait (Child, "
+            "Baptized, Deceased, Husband et Wife d'un mariage, Holder) en fait un fait "
+            "de sa vie ; Husband et Wife d'un mariage forment un couple et donnent le "
+            "sexe de la mention. Witness, Declarant, Officiant et les rôles d'un "
+            "jugement (Judgment : Plaintiff demandeur, Defendant défendeur, Witness "
+            "témoin, Judge juge) ne créent aucun lien familial. Les liens de famille ne "
+            "sont pas des rôles : père, mère, conjoint, parrain… sont des preuves de "
+            "relation (help relations) ; @pierre as Father sous un baptême en crée "
+            "une.",
        examples=('from C1:\n    M1:\n        baptized primary direct\n'
-                 '            M2 as Father, M3 as Mother, M4 as Godfather',
-                 'from C1:\n    M1:\n        married M2 primary direct\n'
-                 '            M3 as HusbandFather, M4 as WifeMother',
+                 '            M2 as Father, M3 as Mother, M4 as Witness',
                  'from C2:\n    @roth:\n        sued @weber on 12/03/1950 primary direct\n'
                  '            @jean as Witness age 50y',
                  'from C2:\n    @jean:\n        testified age 50y on 12/03/1950 primary direct'),
        see=("verbs", "relations", "conclude", "values"),
-       aliases=("rôle", "rôles", "role", "roles", "parenté", "famille", "Child", "Baptized",
-                "Father", "Mother", "Husband", "Wife", "Deceased", "Spouse", "Witness",
-                "Godfather", "Godmother", "Holder", "Declarant", "Officiant",
-                "parrain", "marraine", "témoin", "officiant", "déclarant",
+       aliases=("rôle", "rôles", "role", "roles", "Child", "Baptized",
+                "Husband", "Wife", "Deceased", "Witness", "Holder", "Declarant", "Officiant",
+                "témoin", "officiant", "déclarant",
                 "Judgment", "Plaintiff", "Defendant", "Judge", "jugement", "demandeur",
                 "défendeur", "juge", "procès")),
 
-    _T("relations", "liens : une mention fille, frère… d'une autre", "Éléments communs",
-       "dire dans une preuve qu'une mention est le père, la fille, l'époux… d'une autre",
-       signature="MENTION as LIEN of MENTION   (dans une preuve)",
+    _T("relations", "relations : père, mère, conjoint… comme preuves", "Éléments communs",
+       "chaque lien de famille écrit dans un document est une preuve de relation",
+       signature="MENTION as LIEN [of MENTION] [QUALITÉ]   |   LIEN of MENTION   (bloc de mention)",
        syntax=_links_syntax(),
-       text="Dans une preuve, MENTION as LIEN of MENTION recopie un lien écrit dans le "
-            "document : @marie as Daughter of @pierre dit que Marie est la fille de "
-            "Pierre. Les deux mentions viennent de la citation de la preuve ; une "
-            "mention peut avoir un lien sans avoir de rôle dans le fait. Les liens "
-            "s'ajoutent aux rôles, dans tous les types de preuve. La liste est fermée ; "
-            "un même lien répété dans une preuve est refusé. Le lien est gardé tel "
-            "qu'écrit et son inverse est calculé à l'affichage (la fiche de Pierre "
-            "dit « père ou mère de M10 »). Un lien comme Daughter, Brother ou Widow "
-            "donne le sexe de la mention ; deux sexes contraires pour une même "
-            "mention sont une erreur. Le sexe d'une personne vient de ses mentions "
-            "identifiées (« contradictoire » si les documents divergent). Les liens "
-            "parent, enfant, conjoint et frère ou sœur complètent la section Famille "
-            "de la fiche d'une personne (« preuve seule » sans conclusion) ; les "
-            "autres sont affichés sur la ligne « autres liens ». Une conclusion "
-            "reprend les liens de sa preuve principale entre les personnes des "
-            "mentions, ou les écrit : conclude … P1 as Son of P2 supported by E4 "
-            "(help conclude).",
-       examples=('from C3:\n    @pierre:\n        died on 04/01/1802 primary direct\n'
-                 '            @marie as Declarant, @marie as Daughter of @pierre,\n'
-                 '            @anne as Widow of @pierre',
-                 'from C2:\n    @joseph:\n        baptized primary direct\n'
-                 '            @jean as Godfather, @jean as Uncle of @joseph'),
-       see=("verbs", "roles", "show"),
-       aliases=("relation", "sexe", "sex",
+       text="Un lien écrit dans un document (Pierre est le père de Joseph) est une "
+            "preuve de relation à part entière (type Relationship) : son code E, sa "
+            "qualité (primary/secondary, direct/indirect), ses conclusions. Trois "
+            "écritures : dans le bloc de la mention, une ligne LIEN of MENTION "
+            "(@pierre: father of @joseph secondary direct) ; sous un verbe de fait, "
+            "MENTION as LIEN, vers le sujet du verbe (@pierre as Father sous le "
+            "baptême de Joseph) ; ou MENTION as LIEN of MENTION, vers une autre "
+            "mention (@jean as Uncle of @joseph). Sous un verbe, chaque lien crée sa "
+            "preuve, de la qualité du fait sauf si une qualité suit le lien (@anne as "
+            "Wife secondary) ; le message de création donne leurs codes. Les deux "
+            "mentions viennent de la même citation. La liste est fermée ; un lien "
+            "répété dans une preuve est refusé. Le lien est gardé tel qu'écrit, son "
+            "inverse est calculé à l'affichage. Un lien comme Father, Daughter ou "
+            "Widow donne le sexe de la mention ; deux sexes contraires pour une même "
+            "mention sont une erreur. Dès que les deux mentions ont leur personne, la "
+            "preuve crée une conclusion proposée, probable, sur la question du lien : "
+            "« Père de Joseph Specht » (une par personne pour le père et la mère, "
+            "créées avec chaque personne), « Jean Specht, oncle de Joseph Specht » "
+            "pour les autres liens ; si une conclusion dit déjà ce lien, la preuve "
+            "s'y ajoute. Les liens parent, enfant, conjoint et frère ou sœur forment "
+            "la section Famille de show P ; les autres la ligne « autres liens ».",
+       examples=('from C2:\n    @joseph:\n        baptized on 02/07/1763 primary direct\n'
+                 '            @pierre as Father, @anne as Mother, @jean as Godfather\n'
+                 '            @jean as Uncle of @joseph secondary',
+                 'from C3:\n    @pierre:\n        died on 04/01/1802 primary direct\n'
+                 '            @anne as Widow, @marie as Declarant\n'
+                 '    @marie:\n        daughter of @pierre secondary direct'),
+       see=("verbs", "roles", "conclude", "show"),
+       aliases=("relation", "relationship", "lien de famille", "sexe", "sex",
+                "parenté", "famille", "père", "mère", "parrain", "marraine", "conjoint",
+                "Father", "Mother", "Spouse", "Godfather", "Godmother",
                 "fratrie", "frère", "sœur", "fille", "fils", "tante", "cousin",
                 "Daughter", "Son", "Brother", "Sister", "Widow", "Widower", "Uncle",
                 "Aunt", "Nephew", "Niece")),

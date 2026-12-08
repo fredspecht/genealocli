@@ -19,7 +19,7 @@ from @src:
         mentions @d_pierre, @d_anne, @d_marie, @d_jean
         @d_pierre:
             @ed = died on 1802-01-04, at "Ittenheim" primary direct
-                @d_anne as Spouse, @d_marie as Declarant, @d_jean as Witness, @d_anne as Wife of @d_pierre, @d_marie as Daughter of @d_pierre, @d_jean as Brother of @d_pierre
+                @d_anne as Wife, @d_marie as Declarant, @d_jean as Witness, @d_marie as Daughter, @d_jean as Brother
             @nd1 = named given "Pierre", family "Specht" primary direct
         @d_marie:
             @nd2 = named given "Marie", family "Specht" primary direct

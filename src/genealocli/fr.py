@@ -24,7 +24,7 @@ LABELS = {
     # fact types
     "Birth": "Naissance", "Baptism": "Baptême", "Marriage": "Mariage", "Death": "Décès",
     "Burial": "Inhumation", "Name": "Nom", "Occupation": "Profession",
-    "Residence": "Résidence", "Judgment": "Jugement",
+    "Residence": "Résidence", "Judgment": "Jugement", "Relationship": "Relation",
     # roles
     "Child": "enfant", "Father": "père", "Mother": "mère", "Husband": "époux",
     "Wife": "épouse", "Deceased": "défunt", "Witness": "témoin", "Godfather": "parrain",

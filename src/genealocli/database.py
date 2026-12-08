@@ -8,7 +8,7 @@ import sqlite3
 from importlib import resources
 from typing import Optional
 
-from . import conclusion_links, relations, roles
+from . import conclusion_links, relations, relationships, roles
 
 # Tables that carry a `code`, with the kind name shown to the user and the
 # prefix used to generate codes (grammar rule 1).
@@ -24,10 +24,11 @@ CODED_TABLES = {
 }
 
 
-SCHEMA_VERSION = 8   # 3: the code is the primary key; 4: roles by fact type;
+SCHEMA_VERSION = 9   # 3: the code is the primary key; 4: roles by fact type;
                      # 5: links between mentions, sex; 6: conclusion.participants_written;
-                     # 7: links between persons in the conclusions; 8: age of the mentions
-                     # (PRAGMA user_version)
+                     # 7: links between persons in the conclusions; 8: age of the mentions;
+                     # 9: evidences and conclusions of relationship (PRAGMA user_version)
+_UPGRADED = 8        # the version _upgrade reaches; the data migration to 9 follows
 
 # Foreign key columns that hold the code of an object, and its table. Used to
 # migrate a version 2 base, where they held integer ids.
@@ -84,7 +85,25 @@ def connect(path: str = ":memory:", *, check_same_thread: bool = True) -> sqlite
     relations.sync(conn)
     if version < 7:
         conclusion_links.backfill(conn)
+    if version < 9:
+        _migrate_relationships(conn, path)
+        roles.sync(conn)          # the retired roles are no longer used
     return conn
+
+
+def _migrate_relationships(conn: sqlite3.Connection, path: str) -> None:
+    """Schema 8 -> 9 (relationships.migrate), in one transaction, after a
+    copy of the file (base.db.v8.bak)."""
+    if conn.execute("SELECT 1 FROM evidence LIMIT 1").fetchone():
+        _backup(conn, path, "v8")
+    conn.execute("BEGIN")
+    try:
+        relationships.migrate(conn)
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
 
 
 def _upgrade(conn: sqlite3.Connection, path: str) -> None:
@@ -139,12 +158,16 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
         if stmt.startswith("CREATE TABLE conclusion_relation") or "ON conclusion_relation" in stmt:
             conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1)
                          .replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
+    # schema 9: the link a question of relationship asks for
+    if "id_relation_type" not in [r[1] for r in conn.execute("PRAGMA table_info(question)")]:
+        conn.execute("ALTER TABLE question ADD COLUMN id_relation_type INTEGER"
+                     " REFERENCES relation_type (id_relation_type)")
     # schema 8: age of a mention in an evidence
     for stmt in _schema_statements():
         if stmt.startswith("CREATE TABLE mention_age"):
             conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1))
-    if conn.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
-        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    if conn.execute("PRAGMA user_version").fetchone()[0] < _UPGRADED:
+        conn.execute(f"PRAGMA user_version = {_UPGRADED}")
 
 
 def _fill_mention_sex(conn: sqlite3.Connection) -> None:
@@ -153,7 +176,7 @@ def _fill_mention_sex(conn: sqlite3.Connection) -> None:
     by_mention: dict = {}
     for mention, label in conn.execute(
             "SELECT i.id_mention, r.label FROM involvement i JOIN role r USING (id_role)"):
-        sex = roles.ROLE_SEX.get(label)
+        sex = roles.ROLE_SEX.get(label) or roles.RETIRED_ROLE_SEX.get(label)
         if sex:
             by_mention.setdefault(mention, set()).add(sex)
     for mention, sexes in by_mention.items():
@@ -161,15 +184,15 @@ def _fill_mention_sex(conn: sqlite3.Connection) -> None:
             conn.execute("UPDATE mention SET sex = ? WHERE code = ?", (sexes.pop(), mention))
 
 
-def _backup(conn: sqlite3.Connection, path: str) -> Optional[str]:
+def _backup(conn: sqlite3.Connection, path: str, version: str = "v2") -> Optional[str]:
     """Copies the base next to it before a migration: base.db.v2.bak (then
     .v2-1.bak, ...). Returns the path of the copy, or None for a base in memory."""
     if not path or path == ":memory:" or path.startswith("file:"):
         return None
-    target, n = f"{path}.v2.bak", 0
+    target, n = f"{path}.{version}.bak", 0
     while os.path.exists(target):
         n += 1
-        target = f"{path}.v2-{n}.bak"
+        target = f"{path}.{version}-{n}.bak"
     copy = sqlite3.connect(target)
     with copy:
         conn.backup(copy)
@@ -255,7 +278,7 @@ def _migrate_to_code_keys(conn: sqlite3.Connection, path: str) -> None:
         if problems:
             raise sqlite3.IntegrityError(
                 f"migration to schema {SCHEMA_VERSION}: broken foreign keys {problems[:5]}")
-        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        conn.execute(f"PRAGMA user_version = {_UPGRADED}")
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")

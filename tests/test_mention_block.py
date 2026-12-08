@@ -57,12 +57,15 @@ def test_other_mentions_links_and_ages(ex):
             '            @anna as Spouse age 55y, @hans as Witness\n'
             '            @anna as Widow of @peter\n'
             '        named given "Peter" family "Muller"\n')
-    assert [tuple(x) for x in roles(ex, "E1")] == [
-        ("M1", "Deceased"), ("M2", "Spouse"), ("M3", "Witness")]
+    # `as Spouse` is a link: a relationship evidence of its own, like `Widow of`
+    assert [tuple(x) for x in roles(ex, "E1")] == [("M1", "Deceased"), ("M3", "Witness")]
     ages = ex.conn.execute("SELECT id_mention, years FROM mention_age ORDER BY 1").fetchall()
     assert [tuple(a) for a in ages] == [("M1", 60), ("M2", 55)]
-    assert ex.conn.execute("SELECT COUNT(*) FROM mention_relation").fetchone()[0] == 1
-    assert tuple(fact(ex, "E2"))[0] == "Name" and [tuple(x) for x in roles(ex, "E2")] == [
+    assert [tuple(r) for r in ex.conn.execute(
+        "SELECT r.id_evidence, t.label FROM mention_relation r JOIN relation_type t"
+        " USING (id_relation_type) ORDER BY 1")] == [("E2", "Spouse"), ("E3", "Widow")]
+    assert tuple(fact(ex, "E2")) == ("Relationship", "primary", "direct", None)
+    assert tuple(fact(ex, "E4"))[0] == "Name" and [tuple(x) for x in roles(ex, "E4")] == [
         ("M1", "Holder")]
     assert ex.names["@e"] == "E1"
 
@@ -98,7 +101,9 @@ def test_block_by_code_at_top_level(ex):
     ('source "Autre":\n    citation:\n        @peter:\n            born',
      "belongs to citation C1, not C2"),
     ("from C1:\n    @peter:\n        born @x as Father", "unknown name @x"),
-    ("from C1:\n    @peter:\n        baptized @anna as Spouse", "not allowed for Baptism"),
+    ("from C1:\n    @peter:\n        baptized @anna as Declarant", "not allowed for Baptism"),
+    ("from C1:\n    @peter:\n        baptized @anna as Nobody", "unknown role or link 'Nobody'"),
+    ("from C1:\n    @peter:\n        baptized @anna as Witness primary", "quality"),
 ])
 def test_errors(ex, text, message):
     with pytest.raises(DslError) as err:
@@ -116,7 +121,8 @@ def test_former_evidence_keyword_is_a_plain_syntax_error(ex):
 def test_verbs_follow_roles_py():
     from genealocli.dsl.syntax import VERBS
     from genealocli.roles import FACT_TYPE_ROLES
-    assert {fact for fact, _, _ in VERBS.values()} == set(FACT_TYPE_ROLES)
+    # a relationship is written `father of @x`, not with a verb
+    assert {fact for fact, _, _ in VERBS.values()} == set(FACT_TYPE_ROLES) - {"Relationship"}
     for verb, (fact, subject, obj) in VERBS.items():
         assert subject in FACT_TYPE_ROLES[fact], verb
         assert obj is None or obj in FACT_TYPE_ROLES[fact], verb

@@ -1,8 +1,7 @@
-"""Links between persons in the conclusions (grammar rule 5 quater): taken
-from the links between mentions of the main evidence, written in `conclude`,
-completed when a mention gets its person, shown in the family."""
-
-import sqlite3
+"""Relationship conclusions (grammar rule 5 quater, 0.27): concluded
+automatically when both mentions of a relationship evidence have their
+person, taken from the evidence or written in `conclude`, shown in the
+family."""
 
 import pytest
 
@@ -30,8 +29,9 @@ person from @b_jean proved
 person from @judith proved
 question Burial about P2
 """
-# Codes: S1, C1 (M1 Jean, M2 Nicolas, E1-E2), C2 (M3 Judith, M4 Jean, E3 burial, E4),
-# P1 Jean, P2 Judith, Q1 burial of Judith.
+# Codes: S1, C1 (M1 Jean, M2 Nicolas, E1 baptism, E2 father, E3 name),
+# C2 (M3 Judith, M4 Jean, E4 burial, E5 son, E6 name), P1 Jean, P2 Judith,
+# Q1 burial of Judith.
 
 
 def make(extra=""):
@@ -53,127 +53,75 @@ def child_of_judith(conn):
     return c
 
 
-def test_link_taken_from_the_main_evidence():
-    conn, ex = make("identify M4 as P1 retained probable\n")
-    (k,) = list(ex.run("conclude Q1 retained proved supported by E3"))
-    assert links(conn, "K1") == [("P1", "Son", "P2")]
-    assert k.links == ["lien repris de E3 : Jean Muller (P1) fils de Judith Roth (P2)"]
-    c = child_of_judith(conn)
-    assert c["code"] == "P1" and c["conclusions"] == ["K1"] and c["status"] == "retained"
+def count(conn):
+    return conn.execute("SELECT COUNT(*) FROM conclusion").fetchone()[0]
 
 
-def test_without_conclusion_the_link_is_evidence_only():
-    conn, ex = make("identify M4 as P1 retained probable\n")
-    c = child_of_judith(conn)
-    assert c["conclusions"] == [] and c["evidence"] == ["E3"] and c["status"] is None
-
-
-def test_link_waits_for_the_person_then_is_completed():
+def test_link_concluded_when_the_mention_gets_its_person():
     conn, ex = make()
-    (k,) = list(ex.run("conclude Q1 retained proved supported by E3"))
-    assert links(conn, "K1") == []
-    assert k.links is None
-    assert ("lien M4 fils de Judith Roth (P2) non repris : aucune identification retenue "
-            "pour M4 ; il sera complété avec elle") in k.skipped
+    assert count(conn) == 0
+    c = child_of_judith(conn)
+    assert c["code"] == "M4" and c["evidence"] == ["E5"] and c["status"] is None
     (i,) = list(ex.run("identify M4 as P1 retained probable"))
+    assert i.completions == [{"kind": "ok", "text":
+        "conclu K1 · Jean Muller, fils de Judith Roth (question créée) : Jean Muller (P1) "
+        "fils de Judith Roth (P2), proposée, probable, d'après E5"}]
     assert links(conn, "K1") == [("P1", "Son", "P2")]
-    assert {"kind": "ok", "text": "complété K1 · Inhumation de Judith Roth : lien Jean Muller (P1) "
-                                  "fils de Judith Roth (P2), d'après E3"} in i.completions
+    c = child_of_judith(conn)
+    assert c["code"] == "P1" and c["conclusions"] == ["K1"] and c["status"] == "proposed"
 
 
-def test_written_link_replaces_the_links_of_the_evidence():
-    conn, ex = make("identify M4 as P1 retained probable\nperson\n")
-    (k,) = list(ex.run("conclude Q1 retained proved P3 as Son of P2 supported by E3"))
-    assert links(conn, "K1") == [("P3", "Son", "P2")]
+def test_conclude_takes_the_link_of_the_evidence():
+    conn, ex = make("identify M4 as P1 retained probable\nreject K1\n")
+    (k,) = list(ex.run("conclude Q2 retained proved supported by E5"))
+    assert links(conn, "K2") == [("P1", "Son", "P2")]
+    assert k.links == ["lien repris de E5 : Jean Muller (P1) fils de Judith Roth (P2)"]
+    assert child_of_judith(conn)["status"] == "retained"
+
+
+def test_written_link_replaces_the_link_of_the_evidence():
+    conn, ex = make("identify M4 as P1 retained probable\nperson\nreject K1\n")
+    (k,) = list(ex.run("conclude Q2 retained proved P3 as Son of P2 supported by E5"))
+    assert links(conn, "K2") == [("P3", "Son", "P2")]
     assert k.links[0].startswith("lien écrit : P3 fils de Judith Roth (P2)")
-    assert "liens de E3 non repris : liens écrits dans conclude" in k.links
-    # the participants are still taken: a separate category
-    assert conn.execute("SELECT COUNT(*) FROM participation WHERE id_conclusion = 'K1'").fetchone()[0] == 2
-
-
-def test_written_links_are_not_completed():
-    conn, ex = make("person\n")
-    list(ex.run("conclude Q1 retained proved P3 as Son of P2 supported by E3"))
-    (i,) = list(ex.run("identify M4 as P1 retained probable"))
-    assert links(conn, "K1") == [("P3", "Son", "P2")]
-    assert any("liens écrits dans conclude" in l["text"] for l in i.completions)
+    assert "liens de E5 non repris : liens écrits dans conclude" in k.links
 
 
 def test_written_link_errors():
-    conn, ex = make()
+    conn, ex = make("identify M4 as P1 retained probable\n")
     with pytest.raises(DslError, match="linked to itself"):
-        list(ex.run("conclude Q1 proved P1 as Son of P1 supported by E3"))
+        list(ex.run("conclude Q2 proved P1 as Son of P1 supported by E5"))
     with pytest.raises(DslError, match="unknown link"):
-        list(ex.run("conclude Q1 proved P1 as Nobody of P2 supported by E3"))
+        list(ex.run("conclude Q2 proved P1 as Nobody of P2 supported by E5"))
     with pytest.raises(DslError, match="duplicate link"):
-        list(ex.run("conclude Q1 proved P1 as Son of P2, P1 as Son of P2 supported by E3"))
+        list(ex.run("conclude Q2 proved P1 as Son of P2, P1 as Son of P2 supported by E5"))
+    # a fact question takes no link: the links are relationships
+    with pytest.raises(DslError):
+        list(ex.run("conclude Q1 proved P1 as Son of P2 supported by E4"))
 
 
 def test_rejected_conclusion_does_not_count():
-    conn, ex = make("identify M4 as P1 retained probable\n")
-    list(ex.run("conclude Q1 retained proved supported by E3\nreject K1"))
+    conn, ex = make("identify M4 as P1 retained probable\nreject K1\n")
     c = child_of_judith(conn)
-    assert c["conclusions"] == [] and c["evidence"] == ["E3"]
+    assert c["conclusions"] == [] and c["evidence"] == ["E5"]
 
 
-def test_two_mentions_of_one_person_are_not_linked():
+def test_two_mentions_of_one_person_are_not_concluded():
     conn, ex = make("identify M4 as P2 retained possible\n")
-    (k,) = list(ex.run("conclude Q1 retained proved supported by E3"))
-    assert links(conn, "K1") == []
-    assert "lien M4 fils de M3 non repris : les deux mentions sont identifiées à P2" in k.skipped
+    assert count(conn) == 0
 
 
-def test_link_already_said_by_a_role_is_not_written_twice():
-    conn = connect(":memory:")
-    ex = Executor(conn)
-    list(ex.run("""\
-source "Register":
-    citation locator "baptism Jean":
-        mentions @jean, @nico
-        @jean:
-            baptized primary direct
-                @nico as Father of @jean
-set default questions none
-person from @jean proved
-person from @nico proved
-question Baptism about P1
-conclude Q1 retained proved supported by E1
-"""))
-    assert [tuple(r) for r in conn.execute(
-        "SELECT p.id_person, r.label FROM participation p JOIN role r USING (id_role)")] \
-        == [("P1", "Baptized"), ("P2", "Father")]
-    assert links(conn, "K1") == []
-
-
-def test_other_fact_type_still_takes_the_links():
-    conn, ex = make("identify M4 as P1 retained probable\nquestion Death about P2\n")
-    list(ex.run("conclude Q2 retained probable supported by E3"))
-    assert links(conn, "K1") == [("P1", "Son", "P2")]
-
-
-def test_dossier_lists_the_links_of_a_conclusion():
+def test_burial_conclusion_takes_no_link():
     conn, ex = make("identify M4 as P1 retained probable\n")
-    list(ex.run("conclude Q1 retained proved supported by E3"))
-    d = queries.person_dossier(conn, "P2", "P2")
-    (q,) = [q for q in d.questions if q["code"] == "Q1"]
-    # Jean is only a witness (and son) at the burial: not one of his questions
-    assert "Q1" not in [q["code"] for q in queries.person_dossier(conn, "P1", "P1").questions]
-    assert q["conclusions"][0]["relations"] == [
-        {"person": "P1", "name": "Jean Muller", "label": "fils de", "to": "P2", "to_name": "Judith Roth"}]
+    list(ex.run("conclude Q1 retained proved supported by E4"))
+    assert links(conn, "K2") == []
 
 
-def test_migration_takes_the_links_of_existing_conclusions(tmp_path):
-    path = str(tmp_path / "old.db")
+def test_dossier_lists_the_relationship_in_both_persons():
     conn, ex = make("identify M4 as P1 retained probable\n")
-    list(ex.run("conclude Q1 retained proved supported by E3"))
-    conn.execute(f"VACUUM INTO '{path}'")
-    raw = sqlite3.connect(path)
-    raw.execute("DELETE FROM conclusion_relation")
-    raw.execute("ALTER TABLE conclusion DROP COLUMN relations_written")
-    raw.execute("DROP TABLE conclusion_relation")
-    raw.execute("PRAGMA user_version = 6")
-    raw.commit()
-    raw.close()
-    migrated = connect(path)
-    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 8
-    assert links(migrated, "K1") == [("P1", "Son", "P2")]
+    for p in ("P1", "P2"):
+        (q,) = [q for q in queries.person_dossier(conn, p, p).questions if q["code"] == "Q2"]
+        assert q["fact_type"] == "Relationship"
+        assert q["conclusions"][0]["relations"] == [
+            {"person": "P1", "name": "Jean Muller", "label": "fils de", "to": "P2",
+             "to_name": "Judith Roth"}]

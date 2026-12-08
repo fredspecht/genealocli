@@ -6,12 +6,17 @@ fact types listed here. The kinship of a role tells how the family of a
 person is derived from the conclusions (see queries.person_family):
 
 - principal: the person the fact is about (the child at a birth or a baptism,
-  the deceased); `father` and `mother` are their parents;
-- husband, wife: the spouses of a marriage; `husband_father`,
-  `husband_mother`, `wife_father`, `wife_mother` are their parents;
-- spouse: the spouse of the deceased (death, burial);
-- None: no family link (holder, witness, godparents, declarant, officiant,
-  the parties and the judge of a judgment).
+  the deceased);
+- husband, wife: the spouses of a marriage, who make a couple;
+- None: no family link (holder, witness, declarant, officiant, the parties
+  and the judge of a judgment).
+
+Since grammar 0.27 the family links themselves (father, mother, spouse,
+godparents, uncle...) are no roles: each is an evidence of its own, of type
+`Relationship` (relations.py), and is concluded on a question of that type.
+`RETIRED_ROLES` gives, for the roles of earlier versions, the link that
+replaces them, written towards the mention of a kinship of the same evidence
+(the migration to schema 9 uses it).
 
 This module is the only source of the list: `sync` writes it into the
 reference tables `role` and `fact_type_role` each time a base is opened.
@@ -26,19 +31,10 @@ ROLES = {
     "Child": "principal",
     "Baptized": "principal",
     "Deceased": "principal",
-    "Father": "father",
-    "Mother": "mother",
     "Husband": "husband",
     "Wife": "wife",
-    "HusbandFather": "husband_father",
-    "HusbandMother": "husband_mother",
-    "WifeFather": "wife_father",
-    "WifeMother": "wife_mother",
-    "Spouse": "spouse",
     "Holder": None,
     "Witness": None,
-    "Godfather": None,
-    "Godmother": None,
     "Declarant": None,
     "Officiant": None,
     "Plaintiff": None,
@@ -47,39 +43,45 @@ ROLES = {
 }
 
 # Roles that give the sex of the mention (or person) holding them.
-ROLE_SEX = {
-    "Father": "M", "Mother": "F", "Husband": "M", "Wife": "F",
-    "HusbandFather": "M", "HusbandMother": "F", "WifeFather": "M", "WifeMother": "F",
-    "Godfather": "M", "Godmother": "F",
-}
+ROLE_SEX = {"Husband": "M", "Wife": "F"}
+# ... and those of the roles of schema 8 and before (migration of an old base).
+RETIRED_ROLE_SEX = {"Father": "M", "Mother": "F", "HusbandFather": "M", "HusbandMother": "F",
+                    "WifeFather": "M", "WifeMother": "F", "Godfather": "M", "Godmother": "F"}
+
+# The fact type of the evidences and questions of a link between two persons.
+RELATIONSHIP = "Relationship"
 
 # fact type -> roles allowed, the principal role first
 FACT_TYPE_ROLES = {
-    "Birth": ("Child", "Father", "Mother", "Witness", "Declarant", "Officiant"),
-    "Baptism": ("Baptized", "Father", "Mother", "Godfather", "Godmother", "Witness",
-                "Officiant"),
-    "Marriage": ("Husband", "Wife", "HusbandFather", "HusbandMother", "WifeFather",
-                 "WifeMother", "Witness", "Officiant"),
-    "Death": ("Deceased", "Spouse", "Father", "Mother", "Witness", "Declarant", "Officiant"),
-    "Burial": ("Deceased", "Spouse", "Father", "Mother", "Witness", "Declarant", "Officiant"),
+    "Birth": ("Child", "Witness", "Declarant", "Officiant"),
+    "Baptism": ("Baptized", "Witness", "Officiant"),
+    "Marriage": ("Husband", "Wife", "Witness", "Officiant"),
+    "Death": ("Deceased", "Witness", "Declarant", "Officiant"),
+    "Burial": ("Deceased", "Witness", "Declarant", "Officiant"),
     "Name": ("Holder",),
     "Occupation": ("Holder",),
     "Residence": ("Holder",),
     "Judgment": ("Plaintiff", "Defendant", "Witness", "Judge"),
+    RELATIONSHIP: (),
 }
 
-# The parent kinships, with the kinship of their child and the side shown
-# (father or mother).
-PARENT_KINSHIPS = {
-    "father": ("principal", "Father"), "mother": ("principal", "Mother"),
-    "husband_father": ("husband", "Father"), "husband_mother": ("husband", "Mother"),
-    "wife_father": ("wife", "Father"), "wife_mother": ("wife", "Mother"),
+# Roles of schema 8 and before -> (link, kinship of the mention it points to).
+RETIRED_ROLES = {
+    "Father": ("Father", "principal"), "Mother": ("Mother", "principal"),
+    "Spouse": ("Spouse", "principal"),
+    "Godfather": ("Godfather", "principal"), "Godmother": ("Godmother", "principal"),
+    "HusbandFather": ("Father", "husband"), "HusbandMother": ("Mother", "husband"),
+    "WifeFather": ("Father", "wife"), "WifeMother": ("Mother", "wife"),
 }
+
+# No role gives a parent any more: parents come from the links (kept for the
+# family code, which reads both).
+PARENT_KINSHIPS: dict = {}
 # Pairs of kinships that make a couple.
-SPOUSE_KINSHIPS = (("husband", "wife"), ("principal", "spouse"))
+SPOUSE_KINSHIPS = (("husband", "wife"),)
 
 # Roles that make the fact the person's own (a birth where the person is only
-# the father is not their birth).
+# a witness is not their birth).
 OWN_ROLES = frozenset({"Child", "Baptized", "Deceased", "Husband", "Wife", "Holder"})
 
 # Labels of earlier versions, renamed in the bases (no other effect: the old
@@ -114,3 +116,8 @@ def sync(conn: sqlite3.Connection) -> None:
         conn.execute("DELETE FROM fact_type_role WHERE id_fact_type ="
                      " (SELECT id_fact_type FROM fact_type WHERE label = ?) AND id_role ="
                      " (SELECT id_role FROM role WHERE label = ?)", (t, r))
+    # roles of earlier versions, once no evidence or conclusion uses them
+    for label in RETIRED_ROLES:
+        conn.execute("DELETE FROM role WHERE label = ? AND NOT EXISTS (SELECT 1 FROM involvement i"
+                     " WHERE i.id_role = role.id_role) AND NOT EXISTS (SELECT 1 FROM participation p"
+                     " WHERE p.id_role = role.id_role)", (label,))

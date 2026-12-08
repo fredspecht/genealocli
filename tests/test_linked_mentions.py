@@ -25,7 +25,8 @@ source "Register":
             died primary direct
                 @d_jean as Son of @d_pierre, @d_louis as Brother of @d_pierre
 """
-# Codes: C1 M1 Marie, M2 Pierre, M3 Anne, E1-E3; C2 M4 Pierre, M5 Jean, M6 Louis, E4-E5.
+# Codes: C1 M1 Marie, M2 Pierre, M3 Anne, E1-E2 names, E3 baptism,
+# E4 father, E5 mother; C2 M4 Pierre, M5 Jean, M6 Louis, E6 name, E7 death, E8 son, E9 brother.
 
 
 def make():
@@ -40,8 +41,8 @@ def test_family_shows_relatives_still_mentions():
     list(ex.run("person from M1 proved"))
     f = person_family(conn, "P1")
     assert [(p["role"], p["code"], p["name"], p.get("mention"), p["evidence"])
-            for p in f["parents"]] == [("Father", "M2", "Pierre Muller", True, ["E3"]),
-                                       ("Mother", "M3", None, True, ["E3"])]
+            for p in f["parents"]] == [("Father", "M2", "Pierre Muller", True, ["E4"]),
+                                       ("Mother", "M3", None, True, ["E5"])]
     # once the father is a person, he replaces his mention
     list(ex.run("person from M2 proved"))
     f = person_family(conn, "P1")
@@ -60,16 +61,16 @@ def test_links_between_mentions_give_relatives_still_mentions():
         [("M5", "Jean Muller", True)]
     assert [(s["code"], s["mention"]) for s in f["siblings"]] == [("M6", True)]
     assert linked_mentions(conn, "P1") == [
-        {"mention": "M5", "name": "Jean Muller", "links": ["fils"], "evidence": ["E5"]},
-        {"mention": "M6", "name": None, "links": ["frère"], "evidence": ["E5"]}]
+        {"mention": "M5", "name": "Jean Muller", "links": ["fils"], "evidence": ["E8"]},
+        {"mention": "M6", "name": None, "links": ["frère"], "evidence": ["E9"]}]
 
 
 def test_linked_mentions_labels():
     conn, ex = make()
     list(ex.run("person from M1 proved"))
     assert linked_mentions(conn, "P1") == [
-        {"mention": "M2", "name": "Pierre Muller", "links": ["père"], "evidence": ["E3"]},
-        {"mention": "M3", "name": None, "links": ["mère"], "evidence": ["E3"]}]
+        {"mention": "M2", "name": "Pierre Muller", "links": ["père"], "evidence": ["E4"]},
+        {"mention": "M3", "name": None, "links": ["mère"], "evidence": ["E5"]}]
     list(ex.run("person from M2 proved\nperson from M3 proved"))
     assert linked_mentions(conn, "P1") == []
 
@@ -86,8 +87,8 @@ def test_web_offers_the_linked_persons():
     persons = [r for r in res if r["result"] == "created" and r["kind"] == "person"]
     assert [r["code"] for r in persons] == ["P2", "P3"]
     assert all("linked" not in r for r in res)
-    # each one comes with its default questions (Name, Birth, Death)
-    assert [r["code"] for r in res if r["kind"] == "question"] == ["Q4", "Q5", "Q6", "Q7", "Q8", "Q9"]
+    # each one comes with its default questions (Name, Birth, Death, Father, Mother)
+    assert [r["code"] for r in res if r["kind"] == "question"] == [f"Q{n}" for n in range(6, 16)]
     # a person created without a mention offers nothing
     res = c.run("person", remember=False)["results"]
     assert "linked" not in res[0]
