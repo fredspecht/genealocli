@@ -679,7 +679,8 @@ function renderCreated(list) {
   const div = el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "), "created ");
   list.forEach((r, i) => {
     if (i) div.append(", ");
-    div.append(el("span", { class: "kind" }, r.kind + " "), codeLink(r.code));
+    div.append(el("span", { class: "kind" }, r.kind + " "),
+      r.kind === "person" && r.label ? personLink(r.code, r.label) : codeLink(r.code));
     if (r.name) div.append(el("span", { class: "note" }, ` (${r.name})`));
   });
   return div;
@@ -1115,8 +1116,8 @@ function renderPerson(d) {
 
 /** A link between persons of a conclusion (`P1 as Son of P2`): « P1 Jean
  *  Muller fils de P2 Judith Roth » (`short`: without the second name). */
-const relationLine = (x, short) => [codeLink(x.person), " ", x.name || "", " ",
-  el("i", { class: "rel-label" }, x.label), " ", codeLink(x.to), short ? "" : ` ${x.to_name || ""}`];
+const relationLine = (x) => [personLink(x.person, x.name), " ",
+  el("i", { class: "rel-label" }, x.label), " ", personLink(x.to, x.to_name)];
 const relationLines = (k, cls) => (k.relations || []).map((x) =>
   el("div", { class: cls }, "lien : ", relationLine(x)));
 
@@ -1199,12 +1200,16 @@ function famLink(code, name, chain = false) {
   const kind = state.codes[code];
   if (!kind) return [el("span", { class: "t-code" }, code), el("span", {}, name)];
   return el("span", {
-    class: "fam-link" + (kind === "mention" && !chain ? " mention" : ""), tabindex: "0", role: "button",
+    class: "fam-link" + (kind === "mention" && !chain ? " mention" : ""), tabindex: "0", role: "button", "data-code": code,
     title: `${code} · ${kind} · click: show ${code}`,
     onclick: () => onCode(code),
     onkeydown: (e) => { if (e.key === "Enter") onCode(code); },
   }, el("span", { class: "fam-code" }, code), el("span", { class: "fam-name" }, name));
 }
+
+/** Link to a person, everywhere it is named: code and name in one pill, as
+ *  in the family tree. */
+const personLink = (code, name) => famLink(code, name || "(aucun nom conclu)");
 
 /** Family of a person, as a tree: parents, the person (highlighted), each
  *  union (marriage date, spouse) and its children. Only the codes of the
@@ -1304,8 +1309,7 @@ function chainNode(code, label, extra, cls = "") {
 
 function chainPersons(persons) {
   if (!persons.length) return el("span", { class: "dim" }, "non identifiée");
-  return persons.map((p) => el("span", { class: `ch-person ${p.status}` }, codeLink(p.code), " ",
-    p.name || "(aucun nom conclu)",
+  return persons.map((p) => el("span", { class: `ch-person ${p.status}` }, personLink(p.code, p.name),
     p.status !== "retained" ? el("span", { class: "dim" }, ` (${fr(p.status)})`) : null));
 }
 
@@ -1496,8 +1500,7 @@ function renderMention(m) {
 
   card.append(el("h4", {}, "Identifications"));
   card.append(m.identifications.length ? el("ul", {}, m.identifications.map((i) => el("li", {},
-    el("div", { class: "row" }, codeLink(i.person),
-      i.name ? el("span", {}, i.name) : el("span", { class: "dim" }, "(aucun nom conclu)"),
+    el("div", { class: "row" }, personLink(i.person, i.name),
       badges(i.status, i.confidence)),
     i.justification ? el("div", { class: "because" }, i.justification) : null)))
     : el("div", { class: "empty" }, "(non identifiée)"));
@@ -1542,7 +1545,7 @@ function renderQuestion(q) {
     el("div", { class: "fields" },
       cardField("type", fr(q.fact_type)),
       q.persons.length ? cardField(q.persons.length > 1 ? "personnes" : "personne",
-        q.persons.flatMap((p, i) => [i ? ", " : "", codeLink(p.code), " ", p.name || "(aucun nom conclu)"])) : null,
+        q.persons.flatMap((p, i) => [i ? ", " : "", personLink(p.code, p.name)])) : null,
       cardField("réponse retenue", retained
         ? [el("span", { class: "row" }, codeLink(retained.code), conclusionFacts(retained), el("span", { class: "dim" }, `· ${fr(retained.confidence)}`)),
            ...relationLines(retained, "dim q-rel")]
@@ -1561,11 +1564,11 @@ function renderQuestion(q) {
 
   const qNode = node("Q", "fl-q",
     el("div", { class: "fl-l1" }, codeLink(q.code), el("b", {}, fr(q.fact_type))),
-    q.persons.length ? el("div", { class: "fl-l2" }, q.persons.flatMap((p, i) => [i ? ", " : "", codeLink(p.code), " ", p.name || ""])) : null);
+    q.persons.map((p) => el("div", { class: "fl-l2" }, personLink(p.code, p.name))));
 
   const kNode = (k) => node(k.code, `fl-k ${k.status}`,
     el("div", { class: "fl-l1" }, codeLink(k.code), conclusionFacts(k)),
-    (k.relations || []).map((x) => el("div", { class: "fl-l2" }, relationLine(x, true))),
+    (k.relations || []).map((x) => el("div", { class: "fl-l2" }, relationLine(x))),
     el("div", { class: "fl-l1" }, badges(k.status, k.confidence)),
     k.because ? el("div", { class: "fl-why" }, k.because) : null);
   const linkedNode = (k) => node(k.code, "fl-k fl-ext",

@@ -586,6 +586,9 @@ class Executor:
             # One question per fact type, about the new person, in the same
             # statement: the person never exists without them.
             who = queries.mention_name_of(self.conn, pid) or code
+            # the console shows the new person as "P3 Jean Specht", in one pill
+            if who != code:
+                created[0].label = who
             prefix = n.code if n.code and n.code.startswith("@") else None
             for fact_id, fact in types:
                 if fact == RELATIONSHIP:

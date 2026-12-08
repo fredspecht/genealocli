@@ -623,11 +623,12 @@ table.pm tr.off td { opacity: .6; }
 .fam-link:hover { background: var(--link-bg); border-color: var(--accent); }
 .fam-link:focus-visible { outline: 1px solid var(--accent); }
 .fam-link.mention { border-style: dashed; }
-.tn.current .fam-link { border-color: var(--accent); background: var(--link-bg); }
+.tn.current > .fam-link { border-color: var(--accent); background: var(--link-bg); }
 
 /* Links between persons of a conclusion (`P1 as Son of P2`) */
-.rel-label { font-style: italic; }
+.rel-label { font-style: italic; white-space: nowrap; }
 .q-rel { margin-top: .2rem; }
 table.pq tr:not(.pq-last) td:not(.pq-q) { border-bottom: 1px dotted var(--faint); }
 table.pq tr:not(.pq-first) td { padding-top: .3rem; }
 table.pq tr.off td:not(.pq-q) { opacity: .6; }
+.fl-q .fl-l2 { margin-top: .25rem; }

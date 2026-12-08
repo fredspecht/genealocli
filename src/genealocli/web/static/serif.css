@@ -153,8 +153,8 @@ html.serif .fam-link .fam-code + * { text-decoration: underline 1px var(--faint)
 html.serif .fam-link.mention .fam-code + * { text-decoration-style: dotted; }
 html.serif .fam-link:hover { background: none; }
 html.serif .fam-link:hover > * { color: var(--accent); text-decoration-color: var(--accent); }
-html.serif .tn.current .fam-link { background: none; border: 0; }
-html.serif .tn.current .fam-link > *, html.serif .tn.current > .code-link { color: var(--accent); }
+html.serif .tn.current > .fam-link { background: none; border: 0; }
+html.serif .tn.current > .fam-link > *, html.serif .tn.current > .code-link { color: var(--accent); }
 html.serif .linked-opts .code { font-family: var(--mono); }
 html.serif a.ext-button { border: 0; padding: 0; font-style: italic; text-decoration: underline 1px; text-underline-offset: .22em; }
 html.serif a.ext-button:hover { background: none; }
