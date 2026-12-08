@@ -554,10 +554,9 @@ TOPICS = (
        syntax="show PERSONNE\nshow SOURCE\nshow CITATION\nshow MENTION\nshow PREUVE\nshow QUESTION",
        text="Affiche le dossier d'une personne : son nom retenu en titre (dans la console "
             "web, suivi sur la même ligne de sa naissance, à défaut son baptême, et de son décès, "
-            "à défaut son inhumation, puis la chronologie de sa famille en lignes de vie), les mentions "
-            "qui lui sont rattachées (avec citation et source), puis chaque question qui "
+            "à défaut son inhumation, puis la chronologie de sa famille en lignes de vie), chaque question qui "
             "la concerne (dont ses questions de nom) avec ses conclusions et les preuves "
-            "pour et contre. Les questions sont triées par type : Name, Birth, Baptism, "
+            "pour et contre, puis les mentions qui lui sont rattachées (avec leur citation). Les questions sont triées par type : Name, Birth, Baptism, "
             "Marriage, Death, Burial, puis les autres types ; à type égal, dans l'ordre "
             "de création. show S1 affiche la fiche d'une source : son titre, son type, "
             "sa classification, son dépôt, sa référence, un bouton « consulter ↗ » en haut à droite qui ouvre son url, ses citations (référence, début du "

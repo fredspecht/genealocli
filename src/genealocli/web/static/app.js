@@ -1116,11 +1116,11 @@ function renderPerson(d) {
   const lines = lifeLines(d);
   if (lines) card.append(el("h4", {}, "Chronologie"), lines);
 
-  card.append(el("h4", {}, "Mentions"));
-  card.append(d.identifications.length ? personMentions(d.identifications) : el("div", { class: "empty" }, NONE));
-
   card.append(el("h4", {}, "Questions"));
   card.append(d.questions.length ? personQuestions(d.questions) : el("div", { class: "empty" }, NONE));
+
+  card.append(el("h4", {}, "Mentions"));
+  card.append(d.identifications.length ? personMentions(d.identifications) : el("div", { class: "empty" }, NONE));
   return card;
 }
 
