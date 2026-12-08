@@ -760,20 +760,30 @@ const fr = (v) => (v === null || v === undefined ? v : state.labels[v] ?? v);
 const NONE = "(aucune)";
 const period = (start, end) => (start && end ? `${start} jusqu'à ${end}` : start || "");
 
-/** Status and confidence as icons, the words in the tooltip: the status is a
- *  round (retained: green, full, ✓; proposed: orange, hollow, ✓; rejected:
- *  red, full, ✕), the confidence signal bars (4 green proved, 3 light green
- *  probable, 2 orange possible, 1 red improbable). */
-const STATUS_SIGN = { retained: "✓", proposed: "✓", rejected: "✕" };
+/** Status and confidence as one icon, the words in the tooltip: the
+ *  confidence signal bars (4 green proved, 3 light green probable, 2 orange
+ *  possible, 1 red improbable) with the status sign in the top left corner,
+ *  without a round (retained: green ✓; proposed: orange …; rejected: red ✕).
+ *  Given only one of the two, the sign or the bars alone. */
+const STATUS_SVG = {
+  retained: '<path d="M2 6.4l2.6 2.6L10 3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  proposed: '<g fill="currentColor"><circle cx="2.4" cy="6" r="1.35"/><circle cx="6" cy="6" r="1.35"/><circle cx="9.6" cy="6" r="1.35"/></g>',
+  rejected: '<path d="M2.8 2.8l6.4 6.4M9.2 2.8l-6.4 6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+};
 const CONF_BARS = { proved: 4, probable: 3, possible: 2, improbable: 1 };
+function statusSign(status) {
+  const node = el("span", { class: `st-sign ${status}` });
+  node.innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true">${STATUS_SVG[status] || ""}</svg>`;
+  return node;
+}
+const confBars = (confidence) => el("span", { class: `conf-bars ${confidence}` },
+  [1, 2, 3, 4].map((n) => el("i", { class: n <= (CONF_BARS[confidence] || 0) ? "on" : null })));
 function badges(status, confidence) {
-  return [
-    status ? el("span", { class: `st-icon ${status}`, title: fr(status), "aria-label": fr(status), role: "img" },
-      STATUS_SIGN[status] || "") : null,
-    confidence ? el("span", { class: `conf-bars ${confidence}`, title: `confiance : ${fr(confidence)}`,
-      "aria-label": `confiance : ${fr(confidence)}`, role: "img" },
-      [1, 2, 3, 4].map((n) => el("i", { class: n <= (CONF_BARS[confidence] || 0) ? "on" : null }))) : null,
-  ];
+  const what = [status ? fr(status) : null, confidence ? `confiance : ${fr(confidence)}` : null].filter(Boolean).join(", ");
+  if (!what) return null;
+  return el("span", { class: ["sc-icon", status, confidence, status && confidence ? "both" : null].filter(Boolean).join(" "),
+    title: what, "aria-label": what, role: "img" },
+    confidence ? confBars(confidence) : null, status ? statusSign(status) : null);
 }
 
 const cardField = (label, value) => el("div", { class: "field" },
@@ -889,8 +899,8 @@ function personMentions(ids) {
   };
   const sep = (i) => (i ? el("span", { class: "pm-sep" }, " · ") : null);
   return el("table", { class: "pm" },
-    el("thead", {}, el("tr", {}, ["mention", "rôle", "preuve", "citation", "statut", "confiance", "justification"].map((h) =>
-      el("th", { class: h === "statut" || h === "confiance" ? "c" : null }, h)))),
+    el("thead", {}, el("tr", {}, ["mention", "rôle", "preuve", "citation", "évaluation", "justification"].map((h) =>
+      el("th", { class: h === "évaluation" ? "c" : null }, h)))),
     el("tbody", {}, ids.map((i) => {
       const rs = roles(i);
       return el("tr", { class: i.status === "rejected" ? "off" : null },
@@ -898,8 +908,7 @@ function personMentions(ids) {
         el("td", { class: "pm-role" }, rs.map((r, n) => [sep(n), r.label]).flat(Infinity)),
         el("td", { class: "pm-ev" }, rs.map((r, n) => [sep(n), ...codeList(r.evidence)]).flat(Infinity)),
         el("td", { class: "pm-cit" }, codeLink(i.citation, i.locator || i.citation)),
-        el("td", { class: "pm-st" }, badges(i.status, null)),
-        el("td", { class: "pm-conf" }, badges(null, i.confidence)),
+        el("td", { class: "pm-st" }, badges(i.status, i.confidence)),
         el("td", { class: "pm-why" }, i.justification || ""));
     })));
 }
@@ -966,19 +975,18 @@ function personQuestions(questions) {
   const ORDER = { retained: 0, proposed: 1, rejected: 2 };
   return el("table", { class: "pq" },
     el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion"),
-      el("th", { class: "c" }, "statut"), el("th", { class: "c" }, "confiance"), el("th", {}, "preuves"))),
+      el("th", { class: "c" }, "évaluation"), el("th", {}, "preuves"))),
     el("tbody", {}, questions.flatMap((q) => {
       const ks = q.conclusions.map((k, i) => [k, i])
         .sort((x, y) => (ORDER[x[0].status] ?? 3) - (ORDER[y[0].status] ?? 3) || x[1] - y[1]).map(([k]) => k);
       const qCell = el("td", { class: "pq-q", rowspan: Math.max(ks.length, 1) },
         el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type))));
       if (!ks.length) return [el("tr", { class: "pq-first pq-last" }, qCell,
-        el("td", { colspan: 3 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—"))];
+        el("td", { colspan: 2 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—"))];
       return ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 ? "pq-last" : null, k.status === "rejected" ? "off" : null].filter(Boolean).join(" ") || null },
         i ? null : qCell,
         conclusionCell(k),
-        el("td", { class: "pq-st" }, badges(k.status, null)),
-        el("td", { class: "pq-conf" }, badges(null, k.confidence)),
+        el("td", { class: "pq-st" }, badges(k.status, k.confidence)),
         evidenceCell(k)));
     })));
 }

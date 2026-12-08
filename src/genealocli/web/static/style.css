@@ -312,16 +312,16 @@ table.pq td.pq-q .label { font-weight: 600; }
   font-size: var(--fs-sm); border-radius: 3px; padding: 0 .35rem;
   border: 1px solid currentColor;
 }
-/* status: a round with a sign; confidence: signal bars coloured by level */
-.st-icon {
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 1.25em; height: 1.25em; border-radius: 50%; box-sizing: border-box;
-  font-size: var(--fs-sm); font-weight: 700; line-height: 1; vertical-align: -.2em;
-  font-family: var(--font); font-style: normal;
-}
-.st-icon.retained { background: #2f7d4f; border: 1.5px solid #2f7d4f; color: #fff; }
-.st-icon.proposed { background: transparent; border: 1.5px solid #e07b1a; color: #e07b1a; }
-.st-icon.rejected { background: #c0392b; border: 1.5px solid #c0392b; color: #fff; font-size: var(--fs-xs); }
+/* status and confidence in one icon: signal bars coloured by level, the
+   status sign (no round) in the top left corner */
+.sc-icon { position: relative; display: inline-flex; align-items: flex-end; gap: 1px; flex: none; vertical-align: -.2em; line-height: 1; font-style: normal; }
+.sc-icon.both { display: inline-block; width: 2.1em; height: 1.55em; vertical-align: -.35em; }
+.sc-icon.both .conf-bars { position: absolute; right: 0; bottom: 0; height: 1.15em; gap: 2.5px; }
+.sc-icon.both .conf-bars i { width: 4.5px; }
+.st-sign { display: inline-block; font-size: .68em; }
+.st-sign svg { display: block; width: 1.45em; height: 1.45em; }
+.sc-icon.both .st-sign { position: absolute; left: 0; top: 0; }
+.st-sign.retained { color: #2f7d4f; } .st-sign.proposed { color: #e07b1a; } .st-sign.rejected { color: #c0392b; }
 .conf-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: .85em; vertical-align: -.05em; flex: none; }
 .conf-bars i { width: 3px; border-radius: 1px; background: var(--faint); }
 .conf-bars i:nth-child(1) { height: 30%; } .conf-bars i:nth-child(2) { height: 55%; }
