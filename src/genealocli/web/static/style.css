@@ -559,7 +559,7 @@ table.fam-others tr.off { opacity: .55; }
 .fl-node.fl-q { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 .fl-node.retained { border-color: var(--ok); box-shadow: inset 3px 0 0 var(--ok); }
 /* only the retained conclusion stands out: proposed and rejected ones in light grey */
-.fl-node.proposed, .fl-node.rejected { opacity: .45; }
+.fl-node.proposed, .fl-node.rejected { opacity: .5; }
 .fl-node.fl-ext { border-style: dashed; }
 /* inline flow, not flex: a long label wraps after the code instead of pushing it alone on a line */
 .fl-l1 > * + * { margin-left: .4rem; }
@@ -574,7 +574,7 @@ table.fam-others tr.off { opacity: .55; }
 .fl-supports { stroke: var(--ok); stroke-width: 1.5; }
 .fl-refutes { stroke: var(--err); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .fl-supports.main, .fl-refutes.main { stroke-width: 3; }
-.fl-svg .off { opacity: .45; }
+.fl-svg .off { opacity: .5; }
 .fl-link { stroke: var(--t-meta); stroke-width: 1.6; }
 .fl-svg .fl-link-head { fill: var(--t-meta); }
 .fl-link-label { fill: var(--t-meta); font-size: var(--fs-xs); font-family: var(--font); text-anchor: end; }
@@ -628,7 +628,7 @@ table.pm tr.off td { opacity: .6; }
 table.pq tr:not(.pq-last) td:not(.pq-q) { border-bottom: 1px dotted var(--faint); }
 table.pq tr:not(.pq-first) td { padding-top: .3rem; }
 /* only the retained conclusion stands out: proposed and rejected ones in light grey */
-table.pq tr.off td:not(.pq-q) { opacity: .45; }
+table.pq tr.off td:not(.pq-q) { opacity: .5; }
 /* a rejected conclusion is struck through, text, codes and names included,
  *  in the Questions of show P and in show Q, the only places it is shown; !important wins over the
  *  underlines of the links in the serif style */
