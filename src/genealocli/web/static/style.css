@@ -285,6 +285,7 @@ tr:hover td { background: var(--bg-soft); }
 .ll-text.none { top: .2rem; }
 .ll-d { color: var(--fg); }
 .ll-pl, .ll-sep { color: var(--dim-soft); }
+.ll-unsure { color: var(--t-confidence); font-style: italic; }
 .ll-dot { position: absolute; top: var(--bt); width: .7rem; height: .7rem; margin: -.35rem 0 0 -.35rem; border-radius: 50%;
   background: var(--bg); border: 2px solid var(--accent); z-index: 2; }
 .ll-dot.proposed { border-style: dashed; border-color: var(--t-confidence); }

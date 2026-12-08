@@ -966,11 +966,16 @@ function lifeLines(d) {
     .map((t) => keyFact(d.questions, t, d.code)).filter((x) => x && x.k.start && dateParts(x.k.start))
     .map(({ k, q }) => ({ type: q.fact_type, date: period(k.start, k.end), at: dateParts(k.start), place: k.place && k.place.label, status: k.status }));
   const ownOf = (types) => types.map((t) => own.find((e) => e.type === t)).find(Boolean) || null;
-  const me = { code: d.code, name: d.name, birth: ownOf(["Birth", "Baptism"]), death: ownOf(["Death", "Burial"]) };
+  // the ends of a line: birth else baptism, death else burial, from the best
+  // dated source (retained, proposed conclusion, evidence: family.line)
+  const withAt = (x) => (x ? { ...x, at: dateParts(x.date) } : null);
+  const meLine = f.line || { birth: ownOf(["Birth", "Baptism"]), death: ownOf(["Death", "Burial"]) };
+  const me = { code: d.code, name: d.name, birth: withAt(meLine.birth), death: withAt(meLine.death) };
+  const lineOf = (p) => p.line || p;
   const marriages = f.unions.map((u) => u.marriage).filter((m) => m && m.date && dateParts(m.date));
 
   const everyone = [...f.parents, ...f.siblings, me, ...f.unions.flatMap((u) => [u.spouse, ...u.children])].filter(Boolean);
-  const years = [...everyone.flatMap((p) => [p.birth, p.death]), ...marriages, ...own]
+  const years = [...everyone.flatMap((p) => [lineOf(p).birth, lineOf(p).death]), ...marriages, ...own]
     .filter(Boolean).flatMap((x) => (x.date.match(/\d{4}/g) || []).map(Number));
   if (!years.length) return null;
   // the axis runs from a year before the first date to a year after the last
@@ -982,10 +987,13 @@ function lifeLines(d) {
     const n1 = parseInt(yearsBetween(b, s.a).replace(/^≈ /, ""), 10);
     return `${n1} à ${yearsBetween(b, s.b).replace(/^≈ /, "")}`;
   };
+  const UNSURE = { proposed: "proposée", evidence: "preuve seule" };
   const end = (x) => x
-    ? [`${LIFE_SIGN[x.type] || ""} `, el("span", { class: "ll-d" }, x.date), x.place ? el("span", { class: "ll-pl" }, `, ${x.place}`) : null]
+    ? [`${LIFE_SIGN[x.type] || ""} `, el("span", { class: "ll-d" }, x.date), x.place ? el("span", { class: "ll-pl" }, `, ${x.place}`) : null,
+       UNSURE[x.status] ? el("span", { class: "ll-unsure" }, ` (${UNSURE[x.status]})`) : null]
     : null;
-  const bar = (p, self) => {
+  const bar = (person, self) => {
+    const p = self ? person : lineOf(person);
     const bs = p.birth && dateSpan(p.birth.date), ds = p.death && dateSpan(p.death.date);
     if (!bs && !ds) return [el("span", { class: "ll-text none" }, "aucune date")];
     const s = bs ? yearNum(bs.a) : Math.max(y0, yearNum(ds.a) - 25);
