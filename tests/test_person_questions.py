@@ -80,26 +80,31 @@ def test_person_gets_the_default_questions(ex):
         ("Q1", "@jean_name", "Nom de Jean Muller"),
         ("Q2", "@jean_birth", "Naissance de Jean Muller"),
         ("Q3", "@jean_death", "Décès de Jean Muller"),
+        ("Q4", "@jean_father", "Père de Jean Muller"),
+        ("Q5", "@jean_mother", "Mère de Jean Muller"),
     ]
     rows = ex.conn.execute(
         "SELECT q.code, ft.label, qp.id_person FROM question q JOIN fact_type ft USING (id_fact_type)"
         " JOIN question_person qp ON qp.id_question = q.code"
         " ORDER BY q.code COLLATE code_order").fetchall()
     assert [tuple(r) for r in rows] == [("Q1", "Name", "P1"), ("Q2", "Birth", "P1"),
-                                        ("Q3", "Death", "P1")]
+                                        ("Q3", "Death", "P1"), ("Q4", "Relationship", "P1"),
+                                        ("Q5", "Relationship", "P1")]
     # the local names of the questions open their blocks at once
     out = list(ex.run("from @jean_name:\n    conclude proved @jean as Holder supported by E1"))
     assert out[0].kind == "conclusion"
     # without a mention nor a local name: label with the code, no names
     res = list(ex.run("person"))
-    assert created(res) == [("Q4", None, "Nom de P2"), ("Q5", None, "Naissance de P2"),
-                            ("Q6", None, "Décès de P2")]
+    assert created(res) == [("Q6", None, "Nom de P2"), ("Q7", None, "Naissance de P2"),
+                            ("Q8", None, "Décès de P2"), ("Q9", None, "Père de P2"),
+                            ("Q10", None, "Mère de P2")]
 
 
 def test_setting_changes_the_questions_of_the_next_persons(ex):
     res = list(ex.run("person from @m_anne proved"))
     assert created(res) == [("Q1", None, "Nom d'Anne Roth"), ("Q2", None, "Naissance d'Anne Roth"),
-                            ("Q3", None, "Décès d'Anne Roth")]
+                            ("Q3", None, "Décès d'Anne Roth"), ("Q4", None, "Père d'Anne Roth"),
+                            ("Q5", None, "Mère d'Anne Roth")]
     changed = list(ex.run("set default questions Burial, Name, Baptism"))[0]
     assert changed.message == "default questions: Name, Baptism, Burial"
     res = list(ex.run("person"))
@@ -120,7 +125,7 @@ def test_unknown_type_in_setting_writes_nothing(ex):
     assert "unknown fact type 'Bith'" in info.value.message
     assert [r[0] for r in ex.conn.execute(
         "SELECT label FROM fact_type WHERE default_question = 1 ORDER BY 1")] == \
-        ["Birth", "Death", "Name"]
+        ["Birth", "Death", "Name", "Relationship"]
 
 
 def test_created_question_gives_its_label():
@@ -162,7 +167,8 @@ def test_web_creates_the_questions_without_a_card():
     res = c.run("person from M1 proved", remember=False)["results"]
     assert "offer" not in res[0]
     assert [(r["code"], r["label"]) for r in res[1:]] == [
-        ("Q1", "Nom de Jean Muller"), ("Q2", "Naissance de Jean Muller"), ("Q3", "Décès de Jean Muller")]
+        ("Q1", "Nom de Jean Muller"), ("Q2", "Naissance de Jean Muller"), ("Q3", "Décès de Jean Muller"),
+        ("Q4", "Père de Jean Muller"), ("Q5", "Mère de Jean Muller")]
 
 
 def test_web_load_creates_the_questions_too(tmp_path):
@@ -170,4 +176,4 @@ def test_web_load_creates_the_questions_too(tmp_path):
     script.write_text("person\n", encoding="utf-8")
     c = Console(connect(":memory:", check_same_thread=False), ":memory:")
     res = c.run(f".load {script}", remember=False)
-    assert [r["code"] for r in res["results"]] == ["P1", "Q1", "Q2", "Q3"]
+    assert [r["code"] for r in res["results"]] == ["P1", "Q1", "Q2", "Q3", "Q4", "Q5"]

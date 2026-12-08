@@ -980,7 +980,9 @@ function personQuestions(questions) {
       const ks = q.conclusions.map((k, i) => [k, i])
         .sort((x, y) => (ORDER[x[0].status] ?? 3) - (ORDER[y[0].status] ?? 3) || x[1] - y[1]).map(([k]) => k);
       const qCell = el("td", { class: "pq-q", rowspan: Math.max(ks.length, 1) },
-        el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" }, fr(q.fact_type))));
+        el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" },
+          // a relationship says which one: « Père de Marie Specht »
+          q.fact_type === "Relationship" ? q.label : fr(q.fact_type))));
       if (!ks.length) return [el("tr", { class: "pq-first pq-last" }, qCell,
         el("td", { colspan: 2 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—"))];
       return ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 ? "pq-last" : null, k.status === "rejected" ? "off" : null].filter(Boolean).join(" ") || null },

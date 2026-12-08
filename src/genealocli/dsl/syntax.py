@@ -30,6 +30,8 @@ Command line: python dsl_syntax.py [file]   (reads stdin without argument)
 
 from __future__ import annotations
 
+import dataclasses
+
 import re
 import sys
 from dataclasses import dataclass
@@ -91,19 +93,27 @@ class DateSpec:
 
 @dataclass(frozen=True)
 class RoleRef:
-    """`CODE as ROLE`: a mention (in an evidence) or a person (in a conclusion)."""
+    """`CODE as ROLE`: a mention (in an evidence) or a person (in a conclusion).
+    In an evidence, a link word without `of` (`@pierre as Father`) is a link
+    towards the subject; `quality` and `kind` are those written right after
+    it (`@anne as Wife secondary`)."""
     code: str
     role: str
+    quality: Optional[str] = None
+    kind: Optional[str] = None
 
 
 @dataclass(frozen=True)
 class RelationRef:
     """`CODE as RELATION of CODE`: a link between two mentions, in an
     evidence (`@marie as Daughter of @pierre`), or between two persons, in a
-    conclusion (`P1 as Son of P2`)."""
+    conclusion (`P1 as Son of P2`). In an evidence, `quality` and `kind` are
+    those written right after it: each link is an evidence of its own."""
     code: str
     relation: str
     target: str
+    quality: Optional[str] = None
+    kind: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -1016,8 +1026,16 @@ class _Parser:
             if tok is None:
                 cur.fail_end("a verb")
             verb = tok.value.lower() if tok.kind == "WORD" else None
+            if (verb not in VERBS and verb not in KEYWORDS and verb is not None
+                    and cur.is_word(cur.peek(1), "of")):
+                # `father of @joseph primary direct`: an evidence of relationship
+                self.statement = "of"
+                cur.next()
+                items.append(self._relation_line(cur, tok, code, subject))
+                cur.expect_end()
+                continue
             if verb not in VERBS:
-                cur.unexpected("a verb: " + ", ".join(VERBS), tok)
+                cur.unexpected("a verb: " + ", ".join(VERBS) + ", or a link: father of @nom", tok)
             self.statement = verb
             cur.next()
             items.append(self._verb_line(cur, tok, code, subject))
@@ -1087,10 +1105,14 @@ class _Parser:
 
         def fallback(tok):
             # remembers the mention of the last `MENTION as ...` clause, for `age`
-            count = len(roles)
+            count, links = len(roles), len(got["relations"])
             if not role_clause(tok):
                 return False
             last[0] = tok.value
+            quality, kind = self._ref_quality(cur)
+            if quality or kind:
+                bucket = roles if len(roles) > count else got["relations"]
+                bucket[-1] = dataclasses.replace(bucket[-1], quality=quality, kind=kind)
             if len(roles) > count:
                 added = roles.pop()
                 main = mains.get(normalize_code(added.code))
@@ -1108,6 +1130,52 @@ class _Parser:
         got["relations"] = tuple(got["relations"])
         got["attributes"] = tuple(got["attributes"])
         return Evidence(kw.line, code, fact_type, verb=verb, subject=subject, **got)
+
+    def _relation_line(self, cur, kw, code, subject):
+        """`LINK of MENTION` in a mention block: the subject is LINK of the
+        mention (`father of @joseph`), an evidence of type Relationship."""
+        cur.expect("of")
+        target = cur.code(f"a mention code after '{kw.raw} of'")
+        if normalize_code(target) == subject:
+            self.err(f"the subject {subject} cannot be linked to itself", kw)
+        got: dict = {}
+
+        def quality(tok):
+            self._once(got, "quality", tok, "quality (primary/secondary)")
+            got["quality"] = tok.value.lower()
+
+        def kind(tok):
+            self._once(got, "kind", tok, "kind (direct/indirect)")
+            got["kind"] = tok.value.lower()
+
+        ages: dict = {}
+
+        def age(tok):
+            if subject in ages:
+                self.err(f"duplicate age for {subject}", tok)
+            ages[subject] = self._age(cur, subject)
+
+        handlers = {"primary": quality, "secondary": quality, "direct": kind, "indirect": kind,
+                    "age": age,
+                    "note": self._string_clause(cur, got, "note", "a string after 'note'")}
+        self._clauses(cur, handlers, "a clause: primary, secondary, direct, indirect, age, note")
+        return Evidence(kw.line, code, "Relationship", relations=(RelationRef(subject, kw.value, target),),
+                        ages=tuple(ages.values()), verb="of", subject=subject, **got)
+
+    def _ref_quality(self, cur: _Cursor):
+        """primary/secondary and direct/indirect written right after a
+        `MENTION as …` clause: (quality, kind), each None when not written."""
+        quality = kind = None
+        while cur.peek() is not None and cur.peek().kind == "WORD":
+            word = cur.peek().value.lower()
+            if word in ("primary", "secondary") and quality is None:
+                quality = word
+            elif word in ("direct", "indirect") and kind is None:
+                kind = word
+            else:
+                break
+            cur.next()
+        return quality, kind
 
     def _age(self, cur: _Cursor, code: str) -> MentionAge:
         tok = cur.peek()

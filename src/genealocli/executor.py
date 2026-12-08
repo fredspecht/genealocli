@@ -14,7 +14,7 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
-from . import conclusion_links, queries
+from . import conclusion_links, queries, relationships
 from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, jdn_gregorian, to_stored
 from .dsl.syntax import (
@@ -26,7 +26,7 @@ from .dsl.syntax import (
 from .age_birth import birth_interval, dmy
 from .fr import age_text, fr
 from .results import Changed, Created, DslError
-from .roles import FACT_TYPE_ROLES, OWN_ROLES
+from .roles import FACT_TYPE_ROLES, OWN_ROLES, RELATIONSHIP
 from .relations import RELATIONS
 
 ATTRIBUTE_LABELS = {
@@ -266,7 +266,9 @@ class Executor:
             exc.statement = node.items[0].verb if node.items else None
             raise
         for item in node.items:
-            yield self._statement(item, owner=("citation", citation, citation))
+            result = self._statement(item, owner=("citation", citation, citation))
+            # an evidence and the evidences of relationship written under it
+            yield from (result if isinstance(result, list) else [result])
 
     def _block_owner(self, node: FromBlock, parent: Optional[tuple]) -> tuple:
         code = self._code_of(node.owner, node.line)
@@ -415,31 +417,52 @@ class Executor:
         return {m: s for m, (s, _) in sexes.items()}
 
     def _evidence(self, n: Evidence, owner):
+        """An evidence of a fact, with its roles; each link written under it
+        (`@pierre as Father`, `@jean as Uncle of @joseph`) is an evidence of
+        relationship of its own, of the quality of the fact unless written
+        after the link. `father of @joseph` (fact type Relationship) is one."""
         citation_id, citation_code = owner[1], owner[2]
         fact = self._label_id("fact_type", n.fact_type, n.line)
-        involvements, relations, given = [], [], []
+        is_link = n.fact_type == RELATIONSHIP
+        involvements, links, given, converted = [], [], [], []
         for ref in n.involvements:
             mid = self._evidence_mention(ref.code, citation_code, n.line)
+            role = self._allowed_role(fact, ref.role)
+            if role is None and n.subject and self._is_link_word(ref.role):
+                # `@pierre as Father` under a verb: a link towards the subject
+                converted.append(RelationRef(ref.code, ref.role, n.subject, ref.quality, ref.kind))
+                continue
+            if role is None and not self._one("SELECT 1 FROM role WHERE label = ? COLLATE NOCASE",
+                                              (ref.role,)):
+                allowed = ", ".join(FACT_TYPE_ROLES.get(n.fact_type, ()))
+                self._error(f"unknown role or link '{ref.role}'; roles allowed for "
+                            f"{n.fact_type}: {allowed or 'none'}; links: see 'help relations'",
+                            n.line)
             role = self._role_id(fact, ref.role, n.line)
+            if ref.quality or ref.kind:
+                self._error(f"{ref.code} as {ref.role}: a quality is written after a link "
+                            f"(each link is an evidence of its own), not after a role", n.line)
             involvements.append((mid, role))
             label, sex = self._one("SELECT label, sex FROM role WHERE id_role = ?", (role,))
             if sex:
                 given.append((mid, sex, label))
-        for ref in n.relations:
+        for ref in converted + list(n.relations):
             mid = self._evidence_mention(ref.code, citation_code, n.line)
             target = self._evidence_mention(ref.target, citation_code, n.line)
             rid, label, sex = self._relation_type(ref.relation, n.line)
             if mid == target:
                 self._error(f"a mention cannot be linked to itself ({ref.code} as {label} "
                             f"of {ref.target})", n.line)
-            if (mid, rid, target) in relations:
+            if any((mid, rid, target) == x[:3] for x in links):
                 self._error(f"duplicate link: {mid} as {label} of {target}", n.line)
-            relations.append((mid, rid, target))
+            links.append((mid, rid, target, label, ref.quality, ref.kind))
             if sex:
                 given.append((mid, sex, f"{label} of {target}"))
         sexes = self._check_sexes(given, n.line)
         ages = [(self._evidence_mention(a.code, citation_code, n.line), a) for a in n.ages]
         code, gen = self._new_code("evidence", n.code, n.line)
+        rel_fact = relationships.fact_id(self.conn)
+        created = []
         with self._tx(n.line):
             self.conn.execute(
                 "INSERT INTO evidence (code, id_citation, id_fact_type, information_quality,"
@@ -451,11 +474,6 @@ class Executor:
                 self.conn.execute(
                     "INSERT INTO involvement (id_evidence, id_mention, id_role, id_citation)"
                     " VALUES (?,?,?,?)", (eid, mid, role, citation_id))
-            for mid, rid, target in relations:
-                self.conn.execute(
-                    "INSERT INTO mention_relation (id_evidence, id_mention, id_relation_type,"
-                    " id_mention_to, id_citation) VALUES (?,?,?,?,?)",
-                    (eid, mid, rid, target, citation_id))
             for mid, a in ages:
                 self.conn.execute(
                     "INSERT INTO mention_age (id_evidence, id_mention, id_citation, years, months,"
@@ -471,7 +489,42 @@ class Executor:
                 person = self._retained_identification(mid)
                 if person:
                     computed += self._births_from_ages(mid, person[0], eid)
-        return Created("evidence", code, n.line, gen, computed=computed or None)
+            for i, (mid, rid, target, label, quality, kind) in enumerate(links):
+                if is_link:
+                    lcode = eid
+                else:
+                    lcode = next_code(self.conn, "evidence")
+                    self.conn.execute(
+                        "INSERT INTO evidence (code, id_citation, id_fact_type, information_quality,"
+                        " evidence_kind) VALUES (?,?,?,?,?)",
+                        (lcode, citation_id, rel_fact, quality or n.quality or "undetermined",
+                         kind or n.kind or "undetermined"))
+                self.conn.execute(
+                    "INSERT INTO mention_relation (id_evidence, id_mention, id_relation_type,"
+                    " id_mention_to, id_citation) VALUES (?,?,?,?,?)",
+                    (lcode, mid, rid, target, citation_id))
+                done = relationships.conclude_evidence(self.conn, lcode)
+                words = f"{mid} {RELATIONS[label][2]} {target}"
+                if is_link:
+                    computed += done
+                    created_label = words
+                else:
+                    created.append(Created("evidence", lcode, n.line, True, label=words,
+                                           computed=done or None))
+        first = Created("evidence", code, n.line, gen, computed=computed or None,
+                        label=created_label if is_link else None)
+        return [first, *created] if created else first
+
+    def _allowed_role(self, fact_id: int, label: str):
+        """Id of the role `label` when the fact type allows it, else None."""
+        row = self._one("SELECT r.id_role FROM role r JOIN fact_type_role f USING (id_role)"
+                        " WHERE f.id_fact_type = ? AND r.label = ? COLLATE NOCASE",
+                        (fact_id, label))
+        return row[0] if row else None
+
+    def _is_link_word(self, label: str) -> bool:
+        return self._one("SELECT 1 FROM relation_type WHERE label = ? COLLATE NOCASE",
+                         (label,)) is not None
 
     # ------------------------------------------------------------------ conclusion layer
 
@@ -500,13 +553,18 @@ class Executor:
                     "INSERT INTO identification (id_mention, id_person, status, confidence,"
                     " justification) VALUES (?,?,'retained',?,?)",
                     (mention_id, pid, n.confidence, n.justification))
-                # The conclusions already made from that mention's evidence.
-                created[0].completions = self._complete_conclusions(mention_id, pid) or None
             # One question per fact type, about the new person, in the same
             # statement: the person never exists without them.
             who = queries.mention_name_of(self.conn, pid) or code
             prefix = n.code if n.code and n.code.startswith("@") else None
             for fact_id, fact in types:
+                if fact == RELATIONSHIP:
+                    # the father and the mother: one question each
+                    for link in ("Father", "Mother"):
+                        qcode, label = relationships.new_question(self.conn, (pid,), link)
+                        qname = f"{prefix}_{link.lower()}" if prefix else None
+                        created.append(Created("question", qcode, n.line, True, qname, label=label))
+                    continue
                 qcode = next_code(self.conn, "question")
                 label = queries.question_label(fact, who)
                 self.conn.execute(
@@ -517,6 +575,9 @@ class Executor:
                     if prefix else None
                 created.append(Created("question", qcode, n.line, True, qname, label=label))
             if mention_id is not None:
+                # The conclusions already made from that mention's evidence, and
+                # those of its relationship evidences (on the questions above).
+                created[0].completions = self._complete_conclusions(mention_id, pid) or None
                 # A birth computed from the ages of the mention (rule 4 quater),
                 # once the Birth question exists.
                 created[-1].computed = self._births_from_ages(mention_id, pid) or None
@@ -598,6 +659,8 @@ class Executor:
                 lines.append({"kind": "ok", "text": f"complété {title} : lien {self._who(a)} "
                                                    f"{RELATIONS[label][2]} {self._who(b)}, "
                                                    f"d'après {evidence}"})
+        # The relationship evidences of the mention conclude their link.
+        lines += relationships.conclude_mention(self.conn, mention)
         return lines
 
     def _births_from_ages(self, mention: str, person: str, evidence: Optional[str] = None) -> list:
@@ -785,6 +848,10 @@ class Executor:
         participants = [(self._ref(r.code, "person", n.line),
                          self._role_id(fact, r.role, n.line)) for r in n.participations]
         written_links = self._written_links(n)
+        if written_links and fact != relationships.fact_id(self.conn):
+            self._error("a link between persons is concluded on a question of type "
+                        "Relationship (question Relationship about P…), not in the "
+                        "conclusion of a fact", n.line)
         # What is not written is taken from the main evidence (rule 5 bis).
         inherit = self._inherit(supports[0], fact, n, participants, place)
         if inherit["participants"] is not None:
@@ -938,54 +1005,12 @@ class Executor:
             return role_id
         return next((i for i, (_, k) in allowed.items() if kinship and k == kinship), None)
 
-    # A link to a mention of the evidence holding a family role gives the
-    # kinship of the linked mention: (kind of link, kinship of the target)
-    # -> kinship, the sex choosing between father and mother.
-    _LINK_KINSHIP = {
-        ("parent", "principal"): ("father", "mother"),
-        ("parent", "husband"): ("husband_father", "husband_mother"),
-        ("parent", "wife"): ("wife_father", "wife_mother"),
-        ("spouse", "principal"): ("spouse", "spouse"),
-    }
-
     def _evidence_roles(self, evidence: str) -> list:
-        """[(mention, id_role, label, kinship)] of an evidence: its roles, then
-        the roles its links give (rule 5 bis): `M2 as Father of M1` (or
-        `M1 as Son of M2`) with M1 baptized makes M2 the father, as
-        `M2 as Father` would, when the fact type has that role and M2 has no
-        role of that kinship already. A link without sex (Parent) takes the
-        sex of the mention."""
-        rows = [tuple(r) for r in self.conn.execute(
+        """[(mention, id_role, label, kinship)] of an evidence: its roles."""
+        return [tuple(r) for r in self.conn.execute(
             "SELECT i.id_mention, r.id_role, r.label, r.kinship FROM involvement i"
             " JOIN role r USING (id_role) WHERE i.id_evidence = ?"
             " ORDER BY i.rowid", (evidence,))]
-        family = {m: k for m, _, _, k in rows if k in ("principal", "husband", "wife")}
-        roles = {r[2]: (r[0], r[1]) for r in self.conn.execute(
-            "SELECT r.id_role, r.label, r.kinship FROM evidence e"
-            " JOIN fact_type_role f USING (id_fact_type) JOIN role r USING (id_role)"
-            " WHERE e.code = ? AND r.kinship IS NOT NULL", (evidence,))}
-        links = self.conn.execute(
-            "SELECT l.id_mention, t.kind, t.sex, l.id_mention_to, m.sex, n.sex"
-            " FROM mention_relation l JOIN relation_type t USING (id_relation_type)"
-            " JOIN mention m ON m.code = l.id_mention JOIN mention n ON n.code = l.id_mention_to"
-            " WHERE l.id_evidence = ? ORDER BY l.rowid", (evidence,)).fetchall()
-        have = {(m, k) for m, _, _, k in rows}
-        for frm, kind, sex, to, frm_sex, to_sex in links:
-            if kind == "child" and frm in family:
-                # `M1 as Son of M2`: M2 is a parent of M1
-                frm, to, kind, sex, frm_sex = to, frm, "parent", None, to_sex
-            if kind not in ("parent", "spouse") or to not in family:
-                continue
-            pair = self._LINK_KINSHIP.get((kind, family[to]))
-            sex = sex or frm_sex
-            if pair is None or (pair[0] != pair[1] and sex not in ("M", "F")):
-                continue
-            kinship = pair[0] if sex != "F" else pair[1]
-            if kinship in roles and (frm, kinship) not in have:
-                have.add((frm, kinship))
-                role_id, label = roles[kinship]
-                rows.append((frm, role_id, label, kinship))
-        return rows
 
     def _inherit_participants(self, evidence: str, fact: int, same: bool, line: int,
                               out: dict) -> list:

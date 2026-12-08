@@ -46,7 +46,7 @@ def test_code_is_the_primary_key():
         info = {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")}
         assert f"id_{table}" not in info
         assert info["code"][5] == 1 and info["code"][2] == "TEXT" and info["code"][3] == 1
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
 
 
 def test_foreign_keys_hold_codes():
@@ -92,6 +92,14 @@ def _to_v2(v3: sqlite3.Connection, path: Path) -> dict:
         ids[table] = {c: 100 + 7 * i for i, c in enumerate(reversed(codes))}
     raw = sqlite3.connect(path)
     raw.executescript(SCHEMA_V2.read_text(encoding="utf-8"))
+    # the fact types and roles of the current version, with their ids
+    for table in ("fact_type", "role"):
+        cols = [r[1] for r in raw.execute(f"PRAGMA table_info({table})")]
+        raw.execute(f"DELETE FROM {table}")
+        for row in v3.execute(f"SELECT {', '.join(cols)} FROM {table}"):
+            raw.execute(f"INSERT INTO {table} ({', '.join(cols)}) VALUES "
+                        f"({', '.join('?' * len(cols))})", tuple(row))
+    raw.commit()
     raw.execute("PRAGMA foreign_keys = OFF")
     for table in _tables(v3):
         if table in REFERENCE_TABLES:
@@ -116,11 +124,13 @@ def _to_v2(v3: sqlite3.Connection, path: Path) -> dict:
 
 def test_version_2_base_is_migrated(tmp_path):
     v3 = _examples(Executor(connect(":memory:"))).conn
+    # a version 2 base has no column for the link of a question of relationship
+    v3.execute("UPDATE question SET id_relation_type = NULL")
     path = tmp_path / "base.db"
     _to_v2(v3, path)
 
     migrated = connect(str(path))
-    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 9
     assert migrated.execute("PRAGMA foreign_key_check").fetchall() == []
     assert _tables(migrated) == _tables(v3)
     for table in _tables(v3):

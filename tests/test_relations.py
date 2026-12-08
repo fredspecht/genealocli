@@ -1,4 +1,5 @@
-"""Links between mentions (`M1 as Daughter of M2`) and sex (grammar 0.16, schema 5)."""
+"""Links between mentions (`M1 as Daughter of M2`) and sex (grammar 0.16, schema 5).
+Since grammar 0.27 each link is an evidence of relationship of its own."""
 
 import sqlite3
 
@@ -40,7 +41,9 @@ identify @d_anne as @anne retained probable
 identify @d_marie as @marie retained probable
 identify @d_jean as @jean retained probable
 """
-# Codes: C1 M1-M3 E1; C2 M4-M7 E2; C3 M8 (Pierre) M9 (Anne) M10 (Marie) M11 (Jean) E3.
+# Codes: C1 M1-M3 E1 (baptism), E2 E3 (father, mother); C2 M4-M7 E4 (baptism), E5-E8
+# (father, mother, godfather, uncle); C3 M8 (Pierre) M9 (Anne) M10 (Marie) M11 (Jean)
+# E9 (death), E10-E12 (wife, daughter, brother).
 # Persons: P1 Pierre, P2 Anne, P3 Marie, P4 Joseph, P5 Jean.
 
 
@@ -100,8 +103,16 @@ def test_links_are_stored_as_written(ex):
     rows = [tuple(r) for r in ex.conn.execute(
         "SELECT x.id_evidence, x.id_mention, t.label, x.id_mention_to FROM mention_relation x"
         " JOIN relation_type t USING (id_relation_type) ORDER BY x.rowid")]
-    assert rows == [("E2", "M7", "Uncle", "M4"), ("E3", "M9", "Wife", "M8"),
-                    ("E3", "M10", "Daughter", "M8"), ("E3", "M11", "Brother", "M8")]
+    assert rows == [("E2", "M2", "Father", "M1"), ("E3", "M3", "Mother", "M1"),
+                    ("E5", "M5", "Father", "M4"), ("E6", "M6", "Mother", "M4"),
+                    ("E7", "M7", "Godfather", "M4"), ("E8", "M7", "Uncle", "M4"),
+                    ("E10", "M9", "Wife", "M8"), ("E11", "M10", "Daughter", "M8"),
+                    ("E12", "M11", "Brother", "M8")]
+    # each link is an evidence of relationship, of the quality of its fact
+    assert {tuple(r) for r in ex.conn.execute(
+        "SELECT f.label, e.information_quality, e.evidence_kind FROM mention_relation x"
+        " JOIN evidence e ON e.code = x.id_evidence JOIN fact_type f USING (id_fact_type)")} \
+        == {("Relationship", "primary", "direct")}
 
 
 def test_sex_of_the_mentions_from_roles_and_links(ex):
@@ -113,7 +124,7 @@ def test_sex_of_the_mentions_from_roles_and_links(ex):
 
 
 def test_contrary_sex_is_refused(ex):
-    with pytest.raises(DslError, match=r"M10 is already female \(E3: Daughter of M8\); "
+    with pytest.raises(DslError, match=r"M10 is already female \(E11: Daughter of M8\); "
                                        r"Son of M8 would make it male"):
         run(ex, "from C3:\n    M10:\n        named M10 as Son of M8")
     with pytest.raises(DslError, match="M1 is male"):
@@ -150,9 +161,8 @@ def test_version_4_base_is_upgraded(tmp_path):
     raw.commit()
     raw.close()
     conn = connect(str(path))
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
-    sexes = dict(conn.execute("SELECT code, sex FROM mention"))
-    assert sexes["M2"] == "M" and sexes["M3"] == "F" and sexes["M7"] == "M"
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
+    # (the sex of the mentions came from the links, dropped with the table)
     assert conn.execute("SELECT COUNT(*) FROM relation_type").fetchone()[0] == len(RELATIONS)
     run(Executor(conn), "from C3:\n    M10:\n        named M10 as Daughter of M8")
 
@@ -160,12 +170,13 @@ def test_version_4_base_is_upgraded(tmp_path):
 # ------------------------------------------------------------------ show
 
 def test_show_evidence_lists_the_links(ex):
-    (e,) = run(ex, "show E3")
-    assert e.relations == [
-        {"mention": "M9", "relation": "Wife", "label": "épouse de", "target": "M8"},
-        {"mention": "M10", "relation": "Daughter", "label": "fille de", "target": "M8"},
-        {"mention": "M11", "relation": "Brother", "label": "frère de", "target": "M8"}]
+    (e,) = run(ex, "show E9")
+    assert e.fact_type == "Death" and e.relations == []
+    (e,) = run(ex, "show E11")
+    assert e.fact_type == "Relationship" and e.relations == [
+        {"mention": "M10", "relation": "Daughter", "label": "fille de", "target": "M8"}]
     c3 = [c for c in e.chain["citations"] if c["code"] == "C3"][0]
+    assert [x["code"] for x in c3["evidences"]] == ["E9", "E10", "E11", "E12"]
     assert {m["code"]: m["sex"] for m in c3["mentions"]}["M10"] == "F"
 
 
@@ -177,7 +188,7 @@ def test_show_mention_gives_links_both_ways_and_sex(ex):
         ("père ou mère de", "M10", False, "M10 fille de M8"),
         ("frère ou sœur de", "M11", False, "M11 frère de M8")]
     (m,) = run(ex, "show M10")
-    assert m.sex == {"value": "F", "sources": [{"evidence": "E3", "label": "fille de",
+    assert m.sex == {"value": "F", "sources": [{"evidence": "E11", "label": "fille de",
                                                 "target": "M8"}]}
     assert [(r["label"], r["mention"], r["direct"]) for r in m.relations] == [
         ("fille de", "M8", True)]
@@ -187,7 +198,7 @@ def test_mention_with_a_link_only_lists_its_evidence(ex):
     run(ex, "from C3:\n    M9:\n        named M10 as Daughter of M9")
     (m,) = run(ex, "show M10")
     assert [(e["code"], e["roles"]) for e in m.evidences] == [
-        ("E3", ["Declarant"]), ("E4", [])]
+        ("E9", ["Declarant"]), ("E11", []), ("E14", [])]
 
 
 def test_person_sex(ex):
@@ -200,21 +211,24 @@ def test_person_sex(ex):
 
 def test_family_from_links(ex):
     jean = run(ex, "show P5")[0].family
-    assert [(s["code"], s["sex"], s["evidence"]) for s in jean["siblings"]] == [("P1", "M", ["E3"])]
+    # concluded automatically (proposed): the conclusion and its evidence
+    assert [(s["code"], s["sex"], s["evidence"], s["conclusions"], s["status"])
+            for s in jean["siblings"]] == [("P1", "M", ["E12"], ["K8"], "proposed")]
     assert [(o["label"], o["code"], o["evidence"]) for o in jean["others"]] == [
-        ("oncle de", "P4", ["E2"])]
+        ("parrain de", "P4", ["E7"]), ("oncle de", "P4", ["E8"])]
     pierre = run(ex, "show P1")[0].family
-    assert [(s["code"], s["evidence"]) for s in pierre["siblings"]] == [("P5", ["E3"])]
+    assert [(s["code"], s["evidence"]) for s in pierre["siblings"]] == [("P5", ["E12"])]
     assert pierre["unions"][0]["spouse"]["code"] == "P2"
     assert [c["code"] for c in pierre["unions"][0]["children"]] == ["P3", "P4"]
     joseph = run(ex, "show P4")[0].family
-    assert [(o["label"], o["code"]) for o in joseph["others"]] == [("neveu ou nièce de", "P5")]
+    assert [(o["label"], o["code"]) for o in joseph["others"]] == [
+        ("filleul ou filleule de", "P5"), ("neveu ou nièce de", "P5")]
 
 
 def test_siblings_from_common_parents(ex):
     marie = run(ex, "show P3")[0].family
     assert [(p["role"], p["code"]) for p in marie["parents"]] == [("Father", "P1"), ("Mother", "P2")]
-    assert [(s["code"], s["evidence"]) for s in marie["siblings"]] == [("P4", ["E2"])]
+    assert [(s["code"], s["evidence"]) for s in marie["siblings"]] == [("P4", ["E5", "E6"])]
 
 
 def test_parent_from_a_link_only(ex):
@@ -223,7 +237,7 @@ def test_parent_from_a_link_only(ex):
             "@px = person from @x proved\n@py = person from @y proved")
     child = run(ex, "show P7")[0].family
     assert [(p["role"], p["code"], p["evidence"]) for p in child["parents"]] == [
-        ("Parent", "P6", ["E4"])]
+        ("Parent", "P6", ["E14"])]
     parent = run(ex, "show P6")[0].family
     assert parent["unions"][0]["spouse"] is None
     assert [c["code"] for c in parent["unions"][0]["children"]] == ["P7"]
@@ -248,11 +262,10 @@ def test_help_links():
 def test_person_mentions_give_roles_and_links(ex):
     """show P, Mentions: what each mention is in its evidences."""
     ids = {i["mention"]: i["roles"] for i in run(ex, "show P5")[0].identifications}
-    assert ids["M7"] == [
-        {"evidence": "E2", "role": "Godfather"},
-        {"evidence": "E2", "link": "oncle de", "mention": "M4", "name": ids["M7"][1]["name"]}]
-    assert [(r["evidence"], r.get("link")) for r in ids["M11"]] == [("E3", "frère de")]
+    assert [(r["evidence"], r.get("link"), r["mention"]) for r in ids["M7"]] == [
+        ("E7", "parrain de", "M4"), ("E8", "oncle de", "M4")]
+    assert [(r["evidence"], r.get("link")) for r in ids["M11"]] == [("E12", "frère de")]
     pierre = {i["mention"]: i["roles"] for i in run(ex, "show P1")[0].identifications}
-    assert [r.get("role") for r in pierre["M2"]] == ["Father"]
+    assert [(r["evidence"], r.get("link")) for r in pierre["M2"]] == [("E2", "père de")]
     # Only the links written from the mention: none from Pierre's death mention.
-    assert pierre["M8"] == [{"evidence": "E3", "role": "Deceased"}]
+    assert pierre["M8"] == [{"evidence": "E9", "role": "Deceased"}]
