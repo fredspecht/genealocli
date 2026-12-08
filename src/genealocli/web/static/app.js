@@ -893,8 +893,6 @@ function lifeMilestones(d) {
  *  with its date and place above it. A tinted band marks the person's life,
  *  dashed lines their birth, marriages and death. */
 const LIFE_SIGN = { Birth: "°", Baptism: "b.", Death: "†", Burial: "inh." };
-const PARENT_FR = { Father: "père", Mother: "mère", Parent: "parent" };
-const SPOUSE_FR = { Wife: "épouse", Husband: "époux" };
 
 /** A displayed date as a span on the axis: {a, b, range}; "entre A et B"
  *  goes from A to the end of B. */
@@ -953,13 +951,13 @@ function lifeLines(d) {
   const dot = (at, cls, title) => el("span", { class: "ll-dot" + (cls ? ` ${cls}` : ""), style: `left:${x(at)}`, title });
   const row = (label, plot, cls = "") => el("div", { class: `ll-row ${cls}` },
     el("div", { class: "ll-who" }, label), el("div", { class: "ll-plot" }, plot));
-  const who = (p, rel) => [famLink(p.code, famName(p)), rel ? el("span", { class: "ll-rel" }, rel) : null];
+  const who = (p) => famLink(p.code, famName(p));
   const group = (title) => el("div", { class: "ll-row group" }, el("div", { class: "ll-who" }, title));
 
   const rows = [];
   if (f.parents.length) {
     rows.push(group("Parents"));
-    f.parents.forEach((p) => rows.push(row(who(p, PARENT_FR[p.role] || "parent"), bar(p))));
+    f.parents.forEach((p) => rows.push(row(who(p), bar(p))));
   }
   if (f.siblings.length) {
     rows.push(group("Frères et sœurs"));
@@ -971,7 +969,7 @@ function lifeLines(d) {
   if (f.unions.length) {
     rows.push(group("Unions et enfants"));
     f.unions.forEach((u) => {
-      const r = u.spouse ? row(who(u.spouse, SPOUSE_FR[u.spouse.role] || "conjoint"), bar(u.spouse))
+      const r = u.spouse ? row(who(u.spouse), bar(u.spouse))
         : row(el("span", { class: "dim" }, "autre parent inconnu"), null);
       r.classList.add("spouse");
       const m = u.marriage;
@@ -979,7 +977,7 @@ function lifeLines(d) {
         el("span", { class: "ll-marriage", style: `left:${x(dateParts(m.date))}` },
           "x ", el("span", { class: "ll-d" }, m.date), m.place ? el("span", { class: "ll-pl" }, `, ${m.place}`) : null));
       rows.push(r);
-      u.children.forEach((c) => rows.push(row(who(c, "enfant"), bar(c), "child")));
+      u.children.forEach((c) => rows.push(row(who(c), bar(c), "child")));
     });
   }
   const ticks = [];

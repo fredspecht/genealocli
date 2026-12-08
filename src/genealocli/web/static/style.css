@@ -269,7 +269,6 @@ tr:hover td { background: var(--bg-soft); }
 .ll-row.axis { height: 1.4rem; }
 .ll-who { width: var(--who); flex: none; padding: .2rem .6rem 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   display: flex; gap: .4rem; align-items: baseline; }
-.ll-rel { color: var(--dim); font-size: var(--fs-xs); }
 .ll-row.me .fam-link { border-color: var(--accent); background: var(--link-bg); }
 .ll-row.child .ll-who { padding-left: 1.6rem; position: relative; overflow: visible; }
 .ll-row.child .ll-who::before { content: ""; position: absolute; left: .55rem; top: -1.45rem; height: 2.5rem; width: .7rem;
