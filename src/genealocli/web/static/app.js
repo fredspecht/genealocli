@@ -967,7 +967,13 @@ function dateSpan(s) {
 const yearNum = (p) => p.y + (p.m - 1) / 12 + (p.d - 1) / 365;
 
 function lifeLines(d) {
-  const f = { parents: [], unions: [], siblings: [], ...(d.family || {}) };
+  const f = { parents: [], unions: [], siblings: [], others: [], ...(d.family || {}) };
+  // the other links (godfather, uncle…), one row per person with all its links
+  const others = [];
+  for (const o of f.others) {
+    const seen = others.find((x) => x.code === o.code);
+    if (seen) { seen.labels.push(o.label); seen.links.push(o); } else others.push({ ...o, labels: [o.label], links: [o] });
+  }
   // the person's own facts (the marriages come from the unions)
   const own = [...new Set(d.questions.map((q) => q.fact_type))]
     .filter((t) => !["Name", "Marriage"].includes(t))
@@ -982,7 +988,7 @@ function lifeLines(d) {
   const lineOf = (p) => p.line || p;
   const marriages = f.unions.map((u) => u.marriage).filter((m) => m && m.date && dateParts(m.date));
 
-  const everyone = [...f.parents, ...f.siblings, me, ...f.unions.flatMap((u) => [u.spouse, ...u.children])].filter(Boolean);
+  const everyone = [...f.parents, ...f.siblings, me, ...f.unions.flatMap((u) => [u.spouse, ...u.children]), ...others].filter(Boolean);
   const years = [...everyone.flatMap((p) => [lineOf(p).birth, lineOf(p).death]), ...marriages, ...own]
     .filter(Boolean).flatMap((x) => (x.date.match(/\d{4}/g) || []).map(Number));
   if (!years.length) return null;
@@ -1001,6 +1007,12 @@ function lifeLines(d) {
        UNSURE[x.status] ? el("span", { class: "ll-unsure" }, ` (${UNSURE[x.status]})`) : null]
     : null;
   const bar = (person, self) => {
+    // a relative read in an evidence that no person stands for yet: the
+    // button that creates the person, in place of its line
+    if (!self && person.mention) return [el("span", { class: "ll-text none" },
+      el("span", { class: "badge mention-only", title: "mention liée dans une preuve, sans personne" }, "sans personne"), " ",
+      el("button", { type: "button", class: "fam-create", title: `person from ${person.code} proved`,
+        onclick: (e) => { e.currentTarget.disabled = true; run(`person from ${person.code} proved`); } }, "Créer la personne"))];
     const p = self ? person : lineOf(person);
     const bs = p.birth && dateSpan(p.birth.date), ds = p.death && dateSpan(p.death.date);
     if (!bs && !ds) return [el("span", { class: "ll-text none" }, "aucune date")];
@@ -1019,7 +1031,12 @@ function lifeLines(d) {
   const dot = (at, cls, title) => el("span", { class: "ll-dot" + (cls ? ` ${cls}` : ""), style: `left:${x(at)}`, title });
   const row = (label, plot, cls = "") => el("div", { class: `ll-row ${cls}` },
     el("div", { class: "ll-who" }, label), el("div", { class: "ll-plot" }, plot));
-  const who = (p) => famLink(p.code, famName(p));
+  // the link to a relative, when it is not retained: read in evidence only,
+  // or only proposed (short badge)
+  const linkMark = (x) => !x || x.mention ? null : famOnlyEvidence(x)
+    ? el("span", { class: "badge evidence-only", title: `lien lu dans une preuve, sans conclusion (${(x.evidence || []).join(", ")})` }, "preuve seule")
+    : x.status && x.status !== "retained" ? badges(x.status, x.confidence) : null;
+  const who = (p) => [famLink(p.code, famName(p)), linkMark(p)];
   const group = (title) => el("div", { class: "ll-row group" }, el("div", { class: "ll-who" }, title));
 
   const rows = [];
@@ -1027,13 +1044,12 @@ function lifeLines(d) {
     rows.push(group("Parents"));
     f.parents.forEach((p) => rows.push(row(who(p), bar(p))));
   }
-  if (f.siblings.length) {
-    rows.push(group("Frères et sœurs"));
-    f.siblings.forEach((p) => rows.push(row(who(p), bar(p))));
-  }
+  // the person comes first among their brothers and sisters
+  if (f.siblings.length) rows.push(group("Frères et sœurs"));
   rows.push(row(famLink(d.code, d.name || "(aucun nom conclu)"), [...bar(me, true),
     ...own.map((e) => dot(e.at, e.status !== "retained" ? "proposed" : "", `${fr(e.type)} ${e.date}`)),
     ...marriages.map((m) => dot(dateParts(m.date), m.status && m.status !== "retained" ? "proposed" : "", `${fr("Marriage")} ${m.date}`))], "me"));
+  f.siblings.forEach((p) => rows.push(row(who(p), bar(p), p.mention ? "mention" : "")));
   if (f.unions.length) {
     rows.push(group("Unions et enfants"));
     f.unions.forEach((u) => {
@@ -1041,11 +1057,24 @@ function lifeLines(d) {
         : row(el("span", { class: "dim" }, "autre parent inconnu"), null);
       r.classList.add("spouse");
       const m = u.marriage;
-      if (m && m.date && dateParts(m.date)) r.lastChild.append(dot(dateParts(m.date), "", `${fr("Marriage")} ${m.date}`),
+      const mUnsure = !m ? null : m.from === "evidence" ? "preuve seule" : m.status && m.status !== "retained" ? fr(m.status) : null;
+      if (m && m.date && dateParts(m.date)) r.lastChild.append(dot(dateParts(m.date), mUnsure ? "proposed" : "", `${fr("Marriage")} ${m.date}`),
         el("span", { class: "ll-marriage", style: `left:${x(dateParts(m.date))}` },
-          "x ", el("span", { class: "ll-d" }, m.date), m.place ? el("span", { class: "ll-pl" }, `, ${m.place}`) : null));
+          "x ", el("span", { class: "ll-d" }, m.date), m.place ? el("span", { class: "ll-pl" }, `, ${m.place}`) : null,
+          mUnsure ? el("span", { class: "ll-unsure" }, ` (${mUnsure})`) : null));
+      else if (u.spouse) r.lastChild.append(el("span", { class: "ll-marriage left" }, "sans mariage connu"));
       rows.push(r);
-      u.children.forEach((c) => rows.push(row(who(c), bar(c), "child")));
+      u.children.forEach((c) => rows.push(row(who(c), bar(c), "child" + (c.mention ? " mention" : ""))));
+    });
+  }
+  // the other links (godfather, uncle…), as seen from the person: « filleul de »
+  if (others.length) {
+    rows.push(group("Autres liens"));
+    others.forEach((o) => {
+      // the mark of the best of its links
+      const best = o.links.find((l) => l.status === "retained") || o.links.find((l) => l.status) || o.links[0];
+      rows.push(row([el("span", { class: "ll-rel" }, o.labels.join(", ")), famLink(o.code, famName(o)), linkMark(best)],
+        bar(o), o.mention ? "mention" : ""));
     });
   }
   const ticks = [];
@@ -1061,8 +1090,11 @@ function lifeLines(d) {
   // the names column is as wide as its longest name, the axis takes the rest;
   // then a text that would leave the chart on the right ends on its right edge
   requestAnimationFrame(() => {
-    const names = [...chart.querySelectorAll(".ll-row:not(.group):not(.axis) .ll-who")].map((w) =>
-      parseFloat(getComputedStyle(w).paddingLeft) + [...w.children].reduce((n, c) => n + c.offsetWidth, 0));
+    // from the left of the column to the right of its last item (margins included)
+    const names = [...chart.querySelectorAll(".ll-row:not(.group):not(.axis) .ll-who")].map((w) => {
+      const last = w.lastElementChild;
+      return last ? last.getBoundingClientRect().right - w.getBoundingClientRect().left : 0;
+    });
     if (names.length) chart.style.setProperty("--who", `${Math.ceil(Math.max(...names)) + 18}px`);
     chart.querySelectorAll(".ll-text").forEach((t) => {
       if (t.offsetLeft + t.offsetWidth > t.parentElement.clientWidth) { t.style.left = "auto"; t.style.right = "0"; }
@@ -1092,7 +1124,7 @@ function personMentions(ids) {
     el("tbody", {}, ids.map((i) => {
       const rs = roles(i);
       return el("tr", { class: i.status === "rejected" ? "off" : null },
-        el("td", {}, mentionLink(i.mention, i.mention_name)),
+        el("td", {}, codeLink(i.mention)),
         el("td", { class: "pm-role" }, rs.map((r, n) => [sep(n), r.label]).flat(Infinity)),
         el("td", { class: "pm-ev" }, rs.map((r, n) => [sep(n), ...codeList(r.evidence)]).flat(Infinity)),
         el("td", { class: "pm-cit" }, codeLink(i.citation, i.locator || i.citation)),
@@ -1101,17 +1133,29 @@ function personMentions(ids) {
     })));
 }
 
+/** Birth (baptism when the birth is not known) and death (burial when the
+ *  death is not known) of a person, on the line of its name: the short sign,
+ *  the date and the place, from the retained conclusion, then a proposed one,
+ *  then an evidence (marked « proposée », « preuve seule »). */
+function lifeSpan(d) {
+  const line = (d.family && d.family.line) || {};
+  const UNSURE = { proposed: "proposée", evidence: "preuve seule" };
+  const one = (x) => x && x.date ? el("span", { class: "ls-end", title: fr(x.type) },
+    el("span", { class: "ls-sign" }, LIFE_SIGN[x.type]), " ", el("span", { class: "t-date" }, x.date),
+    x.place ? el("span", { class: "ls-pl" }, `, ${x.place}`) : null,
+    UNSURE[x.status] ? el("span", { class: "ll-unsure" }, ` (${UNSURE[x.status]})`) : null) : null;
+  const ends = [one(line.birth), one(line.death)].filter(Boolean);
+  return ends.length ? el("span", { class: "lifespan" }, ends) : null;
+}
+
 function renderPerson(d) {
   const card = el("div", { class: "person sectioned" },
     el("h3", {}, codeLink(d.code),
       d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)"),
-      personSex(d.sex)),
-    lifeMilestones(d));
+      personSex(d.sex), lifeSpan(d)));
 
   const lines = lifeLines(d);
   if (lines) card.append(el("h4", {}, "Chronologie"), lines);
-
-  card.append(...renderFamily(d));
 
   card.append(el("h4", {}, "Mentions"));
   card.append(d.identifications.length ? personMentions(d.identifications) : el("div", { class: "empty" }, NONE));
