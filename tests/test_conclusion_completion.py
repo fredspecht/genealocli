@@ -68,7 +68,8 @@ def test_rejected_conclusion_is_left_alone():
     list(ex.run("conclude Q1 rejected proved supported by E3"))
     (p2,) = list(ex.run("person from M2 proved"))
     assert participants(conn, "K1") == [("P1", "Baptized")]
-    assert p2.completions == [{"kind": "dim", "text": "K1 (écartée) laissée telle quelle"}]
+    # left untouched, and not named: rejected conclusions show only in Questions
+    assert not p2.completions
 
 
 def test_role_already_held_is_not_replaced():

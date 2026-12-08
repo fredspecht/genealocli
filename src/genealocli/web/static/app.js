@@ -848,11 +848,12 @@ const extButton = (url) => el("a", { class: "ext-button", href: url, target: "_b
 /** Key facts of a person, shown as four milestones under its name. */
 const KEY_FACTS = [["Birth", "naissance"], ["Baptism", "baptême"], ["Death", "décès"], ["Burial", "inhumation"]];
 const CONFIDENCE_ORDER = ["proved", "probable", "possible", "improbable"];
-const STATUS_ORDER = ["retained", "proposed", "rejected"];
+// a rejected conclusion is shown only in the Questions of show P (and in show Q)
+const STATUS_ORDER = ["retained", "proposed"];
 
 /** The conclusion a milestone shows, with its question ({k, q}): the retained one, else the most
- *  confident proposed one, else the most confident rejected one, among the
- *  questions of that type. A conclusion where the person has no role of their
+ *  confident proposed one, among the questions of that type (never a
+ *  rejected one). A conclusion where the person has no role of their
  *  own (`own`: only the father in the birth of a child, a witness...) is not
  *  a key fact of theirs. */
 function keyFact(questions, type, code) {
@@ -900,12 +901,12 @@ function timeBetween(a, b) {
  *  with the full label, then the date and the place (no codes). The
  *  pill's colour is the confidence (dark green proved, light green probable,
  *  ochre possible, red improbable), its shape the status (filled retained,
- *  outlined proposed, dashed and struck rejected, grey dashed none). Each
+ *  outlined proposed, grey dashed none). Each
  *  milestone starts its column, so the first one is on the left margin of the
  *  card; the time between two retained neighbours is written on the line. */
-const STATUS_FR = { retained: "retenue", proposed: "proposée", rejected: "écartée" };
+const STATUS_FR = { retained: "retenue", proposed: "proposée" };
 const MILESTONE_LEGEND = "Couleur = confiance : vert foncé prouvée, vert clair probable, ocre possible, rouge improbable.\n"
-  + "Forme = statut : pleine retenue, contour proposée, pointillé barré écartée, gris pointillé aucune conclusion.";
+  + "Forme = statut : pleine retenue, contour proposée, gris pointillé aucune conclusion.";
 
 function lifeMilestones(d) {
   const facts = KEY_FACTS.map(([type, label]) => {
@@ -1412,7 +1413,8 @@ function renderCitation(c) {
 /** Fiche of an evidence: same head as the source card (fact type in the
  *  title, grey fields), then the chain source -> citation -> evidences of the
  *  citation, the mentions of this one with their role and persons; then the
- *  transcription of the citation and the conclusions. */
+ *  transcription of the citation and the conclusions (not the rejected ones,
+ *  shown only in the Questions of show P and in show Q). */
 function renderEvidence(e) {
   const date = evidenceFacts({ ...e, place: null, attributes: [] });
   const fields = [["date", date.textContent ? date : null], ["lieu", e.place],
@@ -1461,8 +1463,9 @@ function renderEvidence(e) {
   if (e.citation.text) card.append(el("h4", {}, "Transcription"),
     el("div", { class: "transcription" }, e.citation.text));
   card.append(el("h4", {}, "Conclusions"));
-  card.append(e.conclusions.length ? el("table", { class: "evidence" }, el("tbody", {}, e.conclusions.map((k) =>
-    el("tr", { class: k.status === "rejected" ? "k-rejected" : null },
+  const kept = e.conclusions.filter((k) => k.status !== "rejected");
+  card.append(kept.length ? el("table", { class: "evidence" }, el("tbody", {}, kept.map((k) =>
+    el("tr", {},
       el("td", { class: `stance-${k.stance}` }, k.stance === "supports" ? "+ soutient" : "− réfute"),
       el("td", {}, codeLink(k.code)),
       el("td", {}, codeLink(k.question), " ", fr(k.fact_type)),

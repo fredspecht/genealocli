@@ -239,7 +239,7 @@ tr:hover td { background: var(--bg-soft); }
 .ms-head { display: flex; align-items: center; margin-bottom: .2rem; }
 .ms-seg { flex: 1; position: relative; border-top: 1px solid var(--faint); display: flex; justify-content: center; }
 .ms-seg.missing { border-top: 1px dashed var(--faint); }
-/* the milestone: a dot (full when retained, hollow when proposed, dashed when rejected or
+/* the milestone: a dot (full when retained, hollow when proposed, dashed when
    missing) then the label, both in the colour of the confidence */
 .ms-pill { position: relative; display: inline-flex; align-items: center;
   flex: none; padding: 0 .55rem 0 0; color: var(--c);
@@ -251,9 +251,6 @@ tr:hover td { background: var(--bg-soft); }
 .ms.c-possible .ms-pill { --c: #d39a2c; }
 .ms.c-improbable .ms-pill { --c: #c0392b; }
 .ms.s-proposed .ms-pill::before { background: var(--bg); }
-.ms.s-rejected .ms-pill { text-decoration: line-through; opacity: .75; }
-.ms.s-rejected .ms-pill::before { background: var(--bg); border-style: dashed; }
-.ms.s-rejected .t-date, .ms.s-rejected .ms-place { text-decoration: line-through; opacity: .6; }
 .ms.s-none .ms-pill { color: var(--dim-soft); }
 .ms.s-none .ms-pill::before { background: var(--bg); border: 1.5px dashed var(--faint); }
 .ms > div:not(.ms-head) { padding-right: .5rem; }
@@ -631,11 +628,10 @@ table.pq tr:not(.pq-last) td:not(.pq-q) { border-bottom: 1px dotted var(--faint)
 table.pq tr:not(.pq-first) td { padding-top: .3rem; }
 table.pq tr.off td:not(.pq-q) { opacity: .6; }
 /* a rejected conclusion is struck through, text, codes and names included,
- *  wherever it is shown (show P, show Q, show E); !important wins over the
+ *  in the Questions of show P and in show Q, the only places it is shown; !important wins over the
  *  underlines of the links in the serif style */
 .k-rejected:not(tr), .k-rejected * {
   text-decoration: line-through !important; text-decoration-color: currentColor !important; }
 /* …but not the question, written once over all its conclusions */
 table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decoration: none !important; }
-table.evidence tr.k-rejected td { opacity: .6; }
 .fl-q .fl-l2 { margin-top: .25rem; }
