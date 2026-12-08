@@ -1120,6 +1120,12 @@ const relationLine = (x) => [personLink(x.person, x.name), " ",
   el("i", { class: "rel-label" }, x.label), " ", personLink(x.to, x.to_name)];
 const relationLines = (k, cls) => (k.relations || []).map((x) =>
   el("div", { class: cls }, "lien : ", relationLine(x)));
+/** The answer of a kinship question (« Père », about one person): the
+ *  person its conclusion names, in one pill, without the link (« père de »)
+ *  nor the person asked about. */
+const kinAnswer = (k, about) => (k.relations || []).flatMap((x) =>
+  about.includes(x.to) ? [personLink(x.person, x.name)]
+  : about.includes(x.person) ? [personLink(x.to, x.to_name)] : relationLine(x));
 
 /** Questions of a person: every conclusion of a question on its own row,
  *  retained first, then proposed, then rejected (greyed), in creation order
@@ -1139,8 +1145,11 @@ function personQuestions(questions) {
     f.forEach((x, i) => { if (i) node.append(", "); node.append(x); });
     return node;
   };
-  const conclusionCell = (k) => {
+  const conclusionCell = (k, q) => {
     if (!k) return el("td", {}, el("span", { class: "pq-none" }, "aucune conclusion"));
+    if (q.asks) return el("td", {},
+      el("span", { class: "pq-k" }, codeLink(k.code), kinAnswer(k, q.about || [])),
+      k.because ? el("div", { class: "because pq-sub" }, k.because) : null);
     return el("td", {},
       el("span", { class: "pq-k" }, codeLink(k.code), facts(k)),
       relationLines(k, "pq-sub pq-rel"),
@@ -1165,13 +1174,13 @@ function personQuestions(questions) {
         .sort((x, y) => (ORDER[x[0].status] ?? 3) - (ORDER[y[0].status] ?? 3) || x[1] - y[1]).map(([k]) => k);
       const qCell = el("td", { class: "pq-q", rowspan: Math.max(ks.length, 1) },
         el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" },
-          // a relationship says which one: « Père de Marie Specht »
-          q.fact_type === "Relationship" ? q.label : fr(q.fact_type))));
+          // a kinship question gives the link it asks for: « Père »
+          q.asks || (q.fact_type === "Relationship" ? q.label : fr(q.fact_type)))));
       if (!ks.length) return [el("tr", { class: "pq-first pq-last" }, qCell,
         el("td", { colspan: 2 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—"))];
       return ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 ? "pq-last" : null, k.status === "rejected" ? "off k-rejected" : null].filter(Boolean).join(" ") || null },
         i ? null : qCell,
-        conclusionCell(k),
+        conclusionCell(k, q),
         el("td", { class: "pq-st" }, badges(k.status, k.confidence)),
         evidenceCell(k)));
     })));
@@ -1540,6 +1549,7 @@ function conclusionFacts(k) {
 
 function renderQuestion(q) {
   const retained = q.conclusions.find((k) => k.status === "retained");
+  const about = q.persons.map((p) => p.code);
   const sources = new Set(q.evidences.map((e) => e.source.code));
   const count = [plural(q.conclusions.length, "conclusion"), plural(q.evidences.length, "preuve"),
     plural(sources.size, "source")].join(" · ");
@@ -1549,7 +1559,9 @@ function renderQuestion(q) {
       cardField("type", fr(q.fact_type)),
       q.persons.length ? cardField(q.persons.length > 1 ? "personnes" : "personne",
         q.persons.flatMap((p, i) => [i ? ", " : "", personLink(p.code, p.name)])) : null,
-      cardField("réponse retenue", retained
+      cardField("réponse retenue", retained && q.asks
+        ? el("span", { class: "row" }, codeLink(retained.code), kinAnswer(retained, about), el("span", { class: "dim" }, `· ${fr(retained.confidence)}`))
+        : retained
         ? [el("span", { class: "row" }, codeLink(retained.code), conclusionFacts(retained), el("span", { class: "dim" }, `· ${fr(retained.confidence)}`)),
            ...relationLines(retained, "dim q-rel")]
         : "—"),
@@ -1566,12 +1578,14 @@ function renderQuestion(q) {
   const col = (title, ...nodes) => el("div", { class: "fl-col" }, el("div", { class: "fl-title" }, title), ...nodes);
 
   const qNode = node("Q", "fl-q",
-    el("div", { class: "fl-l1" }, codeLink(q.code), el("b", {}, fr(q.fact_type))),
+    el("div", { class: "fl-l1" }, codeLink(q.code), el("b", {}, q.asks || fr(q.fact_type))),
     q.persons.map((p) => el("div", { class: "fl-l2" }, personLink(p.code, p.name))));
 
   const kNode = (k) => node(k.code, `fl-k ${k.status}${k.status === "rejected" ? " k-rejected" : ""}`,
-    el("div", { class: "fl-l1" }, codeLink(k.code), conclusionFacts(k)),
-    (k.relations || []).map((x) => el("div", { class: "fl-l2" }, relationLine(x))),
+    ...(q.asks
+      ? [el("div", { class: "fl-l1" }, codeLink(k.code), kinAnswer(k, about))]
+      : [el("div", { class: "fl-l1" }, codeLink(k.code), conclusionFacts(k)),
+         ...(k.relations || []).map((x) => el("div", { class: "fl-l2" }, relationLine(x)))]),
     el("div", { class: "fl-l1" }, badges(k.status, k.confidence)),
     k.because ? el("div", { class: "fl-why" }, k.because) : null);
   const linkedNode = (k) => node(k.code, `fl-k fl-ext ${k.status === "rejected" ? "rejected k-rejected" : ""}`,
