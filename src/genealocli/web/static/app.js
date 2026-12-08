@@ -883,6 +883,123 @@ function lifeMilestones(d) {
   return row;
 }
 
+/** Life lines of a person and their family, on one time axis: a bar from
+ *  birth to death for each parent, brother or sister, the person, each
+ *  spouse with the children of their union under them. Under each bar, the
+ *  birth and the death with their place and the age reached; a date between
+ *  two years ("entre 1815 et 1820") is hatched over that interval, an
+ *  unknown end fades out. The person's bar has a dot for each fact of their
+ *  own (dashed when not retained), a spouse's bar a dot for the marriage,
+ *  with its date and place above it. A tinted band marks the person's life,
+ *  dashed lines their birth, marriages and death. */
+const LIFE_SIGN = { Birth: "°", Baptism: "b.", Death: "†", Burial: "inh." };
+const PARENT_FR = { Father: "père", Mother: "mère", Parent: "parent" };
+const SPOUSE_FR = { Wife: "épouse", Husband: "époux" };
+
+/** A displayed date as a span on the axis: {a, b, range}; "entre A et B"
+ *  goes from A to the end of B. */
+function dateSpan(s) {
+  const a = dateParts(s);
+  if (!a) return null;
+  if (/entre/.test(s)) {
+    const ys = s.match(/\d{4}/g);
+    return { a, b: { y: +ys[ys.length - 1], m: 12, d: 31, approx: true }, range: true };
+  }
+  return { a, b: a, range: false };
+}
+const yearNum = (p) => p.y + (p.m - 1) / 12 + (p.d - 1) / 365;
+
+function lifeLines(d) {
+  const f = { parents: [], unions: [], siblings: [], ...(d.family || {}) };
+  // the person's own facts (the marriages come from the unions)
+  const own = [...new Set(d.questions.map((q) => q.fact_type))]
+    .filter((t) => !["Name", "Marriage"].includes(t))
+    .map((t) => keyFact(d.questions, t, d.code)).filter((x) => x && x.k.start && dateParts(x.k.start))
+    .map(({ k, q }) => ({ type: q.fact_type, date: period(k.start, k.end), at: dateParts(k.start), place: k.place && k.place.label, status: k.status }));
+  const ownOf = (types) => types.map((t) => own.find((e) => e.type === t)).find(Boolean) || null;
+  const me = { code: d.code, name: d.name, birth: ownOf(["Birth", "Baptism"]), death: ownOf(["Death", "Burial"]) };
+  const marriages = f.unions.map((u) => u.marriage).filter((m) => m && m.date && dateParts(m.date));
+
+  const everyone = [...f.parents, ...f.siblings, me, ...f.unions.flatMap((u) => [u.spouse, ...u.children])].filter(Boolean);
+  const years = [...everyone.flatMap((p) => [p.birth, p.death]), ...marriages, ...own]
+    .filter(Boolean).flatMap((x) => (x.date.match(/\d{4}/g) || []).map(Number));
+  if (!years.length) return null;
+  const y0 = Math.floor((Math.min(...years) - 2) / 10) * 10, y1 = Math.ceil((Math.max(...years) + 2) / 10) * 10;
+  const x = (v) => `${((typeof v === "number" ? v : yearNum(v)) - y0) / (y1 - y0) * 100}%`;
+
+  const ageSpan = (b, s) => {
+    if (!s.range) return timeBetween(b, s.a);
+    const n1 = parseInt(yearsBetween(b, s.a).replace(/^≈ /, ""), 10);
+    return `${n1} à ${yearsBetween(b, s.b).replace(/^≈ /, "")}`;
+  };
+  const end = (x) => x
+    ? [`${LIFE_SIGN[x.type] || ""} `, el("span", { class: "ll-d" }, x.date), x.place ? el("span", { class: "ll-pl" }, `, ${x.place}`) : null]
+    : null;
+  const bar = (p, self) => {
+    const bs = p.birth && dateSpan(p.birth.date), ds = p.death && dateSpan(p.death.date);
+    if (!bs && !ds) return [el("span", { class: "ll-text none" }, "aucune date")];
+    const s = bs ? yearNum(bs.a) : Math.max(y0, yearNum(ds.a) - 25);
+    const e = ds ? yearNum(ds.a) : Math.min(y1, yearNum(bs.a) + 25);
+    const parts = [el("div", { class: "ll-bar" + (self ? " self" : "") + (!bs ? " fade-l" : "") + (!ds ? " fade-r" : ""),
+      style: `left:${x(s)};width:calc(${x(e)} - ${x(s)})` })];
+    if (ds && ds.range) parts.push(el("div", { class: "ll-bar range", title: p.death.date,
+      style: `left:${x(ds.a)};width:calc(${x(ds.b)} - ${x(ds.a)})` }));
+    const age = bs && ds ? ageSpan(bs.a, ds) : null;
+    parts.push(el("span", { class: "ll-text", style: `left:${x(s)}` },
+      bs ? end(p.birth) : "° ?", el("span", { class: "ll-sep" }, " – "), ds ? end(p.death) : "† ?",
+      age ? el("span", { class: "ll-age" }, ` (${age.replace(/^≈ /, "")})`) : null));
+    return parts;
+  };
+  const dot = (at, cls, title) => el("span", { class: "ll-dot" + (cls ? ` ${cls}` : ""), style: `left:${x(at)}`, title });
+  const row = (label, plot, cls = "") => el("div", { class: `ll-row ${cls}` },
+    el("div", { class: "ll-who" }, label), el("div", { class: "ll-plot" }, plot));
+  const who = (p, rel) => [famLink(p.code, famName(p)), rel ? el("span", { class: "ll-rel" }, rel) : null];
+  const group = (title) => el("div", { class: "ll-row group" }, el("div", { class: "ll-who" }, title));
+
+  const rows = [];
+  if (f.parents.length) {
+    rows.push(group("Parents"));
+    f.parents.forEach((p) => rows.push(row(who(p, PARENT_FR[p.role] || "parent"), bar(p))));
+  }
+  if (f.siblings.length) {
+    rows.push(group("Frères et sœurs"));
+    f.siblings.forEach((p) => rows.push(row(who(p), bar(p))));
+  }
+  rows.push(group(""));
+  rows.push(row(famLink(d.code, d.name || "(aucun nom conclu)"), [...bar(me, true),
+    ...own.map((e) => dot(e.at, e.status !== "retained" ? "proposed" : "", `${fr(e.type)} ${e.date}`)),
+    ...marriages.map((m) => dot(dateParts(m.date), m.status && m.status !== "retained" ? "proposed" : "", `${fr("Marriage")} ${m.date}`))], "me"));
+  if (f.unions.length) {
+    rows.push(group("Unions et enfants"));
+    f.unions.forEach((u) => {
+      const r = u.spouse ? row(who(u.spouse, SPOUSE_FR[u.spouse.role] || "conjoint"), bar(u.spouse))
+        : row(el("span", { class: "dim" }, "autre parent inconnu"), null);
+      r.classList.add("spouse");
+      const m = u.marriage;
+      if (m && m.date && dateParts(m.date)) r.lastChild.append(dot(dateParts(m.date), "", `${fr("Marriage")} ${m.date}`),
+        el("span", { class: "ll-marriage", style: `left:${x(dateParts(m.date))}` },
+          "x ", el("span", { class: "ll-d" }, m.date), m.place ? el("span", { class: "ll-pl" }, `, ${m.place}`) : null));
+      rows.push(r);
+      u.children.forEach((c) => rows.push(row(who(c, "enfant"), bar(c), "child")));
+    });
+  }
+  const ticks = [];
+  for (let y = y0; y <= y1; y += 10) ticks.push(el("span", { style: `left:${x(y)}` }, String(y)));
+  rows.push(el("div", { class: "ll-row axis" }, el("div", { class: "ll-who" }), el("div", { class: "ll-axis" }, ticks)));
+
+  const chart = el("div", { class: "lifelines" }, rows);
+  const over = el("div", { class: "ll-over" });
+  if (me.birth && me.death) over.append(el("div", { class: "ll-life", style: `left:${x(me.birth.at)};width:calc(${x(me.death.at)} - ${x(me.birth.at)})` }));
+  [me.birth, ...marriages.map((m) => ({ at: dateParts(m.date) })), me.death].filter(Boolean)
+    .forEach((e) => over.append(el("div", { class: "ll-guide", style: `left:${x(e.at)}` })));
+  chart.append(over);
+  // a text that would leave the chart on the right ends on its right edge
+  requestAnimationFrame(() => chart.querySelectorAll(".ll-text").forEach((t) => {
+    if (t.offsetLeft + t.offsetWidth > t.parentElement.clientWidth) { t.style.left = "auto"; t.style.right = "0"; }
+  }));
+  return chart;
+}
+
 /** Mentions of a person, one row each: the mention first, then what it is
  *  in its evidences (a role repeated in several evidences is listed once:
  *  « défunt E20, E21 »), the citation, the identification (status only when
@@ -919,6 +1036,9 @@ function renderPerson(d) {
       d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)"),
       personSex(d.sex)),
     lifeMilestones(d));
+
+  const lines = lifeLines(d);
+  if (lines) card.append(el("h4", {}, "Chronologie"), lines);
 
   card.append(...renderFamily(d));
 

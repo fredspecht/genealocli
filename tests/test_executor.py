@@ -461,7 +461,8 @@ def test_show_person_gives_the_family(ex):
         ("Father", "P2", ["K4", "K5"]), ("Mother", "P3", ["K4", "K5"])]
     first, second = f["unions"]
     assert first["spouse"]["code"] == "P4" and first["spouse"]["role"] == "Wife"
-    assert first["spouse"]["death"] == {"type": "Burial", "date": "14/02/1785", "conclusion": "K14"}
+    assert first["spouse"]["death"] == {"type": "Burial", "date": "14/02/1785",
+                                      "place": "Ittenheim", "conclusion": "K14"}
     assert first["marriage"]["code"] == "K7" and first["marriage"]["date"] == "17/11/1778"
     assert [c["code"] for c in first["children"]] == ["P5", "P6", "P7"]
     assert first["children"][0]["birth"]["date"] == "02/09/1779"

@@ -249,20 +249,22 @@ PARENT_SIDES = ("Father", "Mother", "Parent")
 
 def _life(conn, person_id: str) -> dict:
     """Birth (or else baptism) and death (or else burial) of a person: the
-    retained conclusion in which the person has the principal role."""
+    retained conclusion in which the person has the principal role, with its
+    date and its place (None when unknown)."""
     def first(types):
         for t in types:
             r = conn.execute(
-                "SELECT k.code FROM conclusion k JOIN question q ON q.code = k.id_question"
+                "SELECT k.code, pl.label FROM conclusion k JOIN question q ON q.code = k.id_question"
                 " JOIN fact_type ft USING (id_fact_type)"
                 " JOIN participation pa ON pa.id_conclusion = k.code JOIN role ro USING (id_role)"
+                " LEFT JOIN place pl ON pl.code = k.id_place"
                 " WHERE ft.label = ? AND k.status = 'retained' AND pa.id_person = ?"
                 " AND ro.kinship = 'principal'"
                 " ORDER BY k.code COLLATE code_order LIMIT 1", (t, person_id)).fetchone()
             if r:
                 d = _dates(conn, "id_conclusion", r[0], "fr").get("start")
                 if d:
-                    return {"type": t, "date": d["text"], "conclusion": r[0]}
+                    return {"type": t, "date": d["text"], "place": r[1], "conclusion": r[0]}
         return None
     return {"birth": first(("Birth", "Baptism")), "death": first(("Death", "Burial"))}
 
