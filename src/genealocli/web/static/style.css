@@ -630,4 +630,12 @@ table.pm tr.off td { opacity: .6; }
 table.pq tr:not(.pq-last) td:not(.pq-q) { border-bottom: 1px dotted var(--faint); }
 table.pq tr:not(.pq-first) td { padding-top: .3rem; }
 table.pq tr.off td:not(.pq-q) { opacity: .6; }
+/* a rejected conclusion is struck through, text, codes and names included,
+ *  wherever it is shown (show P, show Q, show E); !important wins over the
+ *  underlines of the links in the serif style */
+.k-rejected:not(tr), .k-rejected * {
+  text-decoration: line-through !important; text-decoration-color: currentColor !important; }
+/* …but not the question, written once over all its conclusions */
+table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decoration: none !important; }
+table.evidence tr.k-rejected td { opacity: .6; }
 .fl-q .fl-l2 { margin-top: .25rem; }
