@@ -215,7 +215,6 @@ th {
 }
 td { padding: .15rem 1.2rem .15rem 0; vertical-align: top; }
 td.wide { max-width: 46ch; }
-tr:hover td { background: var(--bg-soft); }
 .empty { color: var(--dim); }
 
 /* person dossier */
