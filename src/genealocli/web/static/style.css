@@ -312,24 +312,21 @@ table.pq td.pq-q .label { font-weight: 600; }
   font-size: var(--fs-sm); border-radius: 3px; padding: 0 .35rem;
   border: 1px solid currentColor;
 }
-/* status and confidence in one icon: signal bars coloured by level, the
+/* status and confidence in one icon, black and white: signal bars, the
    status sign (no round) in the top left corner */
 .sc-icon { position: relative; display: inline-flex; align-items: flex-end; gap: 1px; flex: none; vertical-align: -.2em; line-height: 1; font-style: normal; }
-.sc-icon.both { display: inline-block; width: 2.1em; height: 1.55em; vertical-align: -.35em; }
-.sc-icon.both .conf-bars { position: absolute; right: 0; bottom: 0; height: 1.15em; gap: 2.5px; }
-.sc-icon.both .conf-bars i { width: 4.5px; }
+.sc-icon.both { display: inline-block; width: 1.65em; height: 1.3em; vertical-align: -.3em; }
+.sc-icon.both .conf-bars { position: absolute; right: 0; bottom: 0; height: .88em; gap: 2px; }
+.sc-icon.both .conf-bars i { width: 3.5px; }
 .st-sign { display: inline-block; font-size: .68em; }
-.st-sign svg { display: block; width: 1.45em; height: 1.45em; }
+.st-sign svg { display: block; width: 1.1em; height: 1.1em; }
 .sc-icon.both .st-sign { position: absolute; left: 0; top: 0; }
-.st-sign.retained { color: #2f7d4f; } .st-sign.proposed { color: #e07b1a; } .st-sign.rejected { color: #c0392b; }
+.st-sign { color: var(--fg); }
 .conf-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: .85em; vertical-align: -.05em; flex: none; }
 .conf-bars i { width: 3px; border-radius: 1px; background: var(--faint); }
 .conf-bars i:nth-child(1) { height: 30%; } .conf-bars i:nth-child(2) { height: 55%; }
 .conf-bars i:nth-child(3) { height: 80%; } .conf-bars i:nth-child(4) { height: 100%; }
-.conf-bars.proved i.on { background: #2f7d4f; }
-.conf-bars.probable i.on { background: #7fae5a; }
-.conf-bars.possible i.on { background: #e07b1a; }
-.conf-bars.improbable i.on { background: #c0392b; }
+.conf-bars i.on { background: var(--fg); }
 .badge.evidence-only { color: var(--dim); font-style: italic; }
 .facts { color: var(--fg); }
 

@@ -761,9 +761,9 @@ const NONE = "(aucune)";
 const period = (start, end) => (start && end ? `${start} jusqu'à ${end}` : start || "");
 
 /** Status and confidence as one icon, the words in the tooltip: the
- *  confidence signal bars (4 green proved, 3 light green probable, 2 orange
- *  possible, 1 red improbable) with the status sign in the top left corner,
- *  without a round (retained: green ✓; proposed: orange …; rejected: red ✕).
+ *  confidence signal bars (4 lit proved, 3 probable, 2 possible, 1
+ *  improbable) with the status sign in the top left corner, without a round
+ *  (retained ✓, proposed …, rejected ✕), in black and white.
  *  Given only one of the two, the sign or the bars alone. */
 const STATUS_SVG = {
   retained: '<path d="M2 6.4l2.6 2.6L10 3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
