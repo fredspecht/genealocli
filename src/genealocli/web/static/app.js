@@ -78,7 +78,7 @@ function codeLink(code, text) {
 }
 
 function clickCommand(code, kind) {
-  if (["person", "source", "citation", "mention", "evidence", "question"].includes(kind)) return `show ${code}`;
+  if (["person", "source", "citation", "mention", "evidence", "question", "hypothesis"].includes(kind)) return `show ${code}`;
   return null;
 }
 
@@ -1203,18 +1203,74 @@ function personQuestions(questions) {
     el("tbody", {}, questions.flatMap((q) => {
       const ks = q.conclusions.map((k, i) => [k, i])
         .sort((x, y) => (ORDER[x[0].status] ?? 3) - (ORDER[y[0].status] ?? 3) || x[1] - y[1]).map(([k]) => k);
-      const qCell = el("td", { class: "pq-q", rowspan: Math.max(ks.length, 1) },
+      const qCell = el("td", { class: "pq-q" },
         el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" },
           // a kinship question gives the link it asks for: « Père »
           q.asks || (q.fact_type === "Relationship" ? q.label : fr(q.fact_type)))));
-      if (!ks.length) return [el("tr", { class: "pq-first pq-last" }, qCell,
-        el("td", { colspan: 2 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—"))];
-      return ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 ? "pq-last" : null, k.status === "rejected" ? "off k-rejected" : k.status === "proposed" ? "off" : null].filter(Boolean).join(" ") || null },
+      const hs = q.hypotheses || [];
+      qCell.rowSpan = Math.max(ks.length, 1) + hs.length;
+      const hRows = hs.map((h, i) => hypothesisRow(h, q, [i ? null : "h-first",
+        i === hs.length - 1 ? "pq-last" : null]));
+      if (!ks.length) return [el("tr", { class: hs.length ? "pq-first" : "pq-first pq-last" }, qCell,
+        el("td", { colspan: 2 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—")),
+        ...hRows];
+      return [...ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 && !hs.length ? "pq-last" : null, k.status === "rejected" ? "off k-rejected" : k.status === "proposed" ? "off" : null].filter(Boolean).join(" ") || null },
         i ? null : qCell,
         conclusionCell(k, q),
         el("td", { class: "pq-st" }, badges(k.status, k.confidence)),
-        evidenceCell(k)));
+        evidenceCell(k))), ...hRows];
     })));
+}
+
+// ------------------------------------------------------------------ hypotheses
+
+/** Research hypotheses (grammar 0.30): answers that no evidence supports.
+ *  Drawn apart from the conclusions everywhere: dashed code, hatched
+ *  background, italics, their own colour, the word « hypothèse » instead of
+ *  the status and confidence icon. Open, confirmed (« devenue K7 ») or
+ *  abandoned (struck through, with the evidences that refute it). */
+const H_STATE = { open: "ouverte", confirmed: "confirmée", abandoned: "abandonnée" };
+const hCode = (code) => el("span", { class: "h-code", title: "hypothèse · sans preuve" }, codeLink(code));
+const hTag = (text) => el("span", { class: "h-tag" }, text);
+
+function hypothesisFacts(h, q) {
+  if (q && q.asks) return el("span", { class: "h-facts" }, kinAnswer(h, q.about || []));
+  const facts = [];
+  if (h.start) facts.push(period(h.start, h.end));
+  if (h.place) facts.push(h.place.label);
+  if (h.attributes && h.attributes.length) facts.push(h.attributes.map((a) => a.value).join(" "));
+  const node = el("span", { class: "h-facts" }, facts.join(", "));
+  if (!facts.length && !(h.relations || []).length) node.append(el("span", { class: "dim" }, "(sans date ni lieu)"));
+  return node;
+}
+
+function hypothesisLines(h, q, cls) {
+  return [
+    q && q.asks ? null : relationLines(h, `${cls} pq-rel`),
+    el("div", { class: `h-why ${cls}` }, `« ${h.because} »`),
+    h.abandon_reason ? el("div", { class: `h-why ${cls}` }, `abandonnée : « ${h.abandon_reason} »`) : null,
+  ];
+}
+
+/** What stands in the « preuves » column of an hypothesis. */
+function hypothesisEvidence(h) {
+  if (h.status === "confirmed") return [el("div", { class: "pq-evl" }, el("span", { class: "pq-stance" }, "devenue"),
+    h.conclusion ? codeLink(h.conclusion) : el("span", { class: "dim" }, "(conclusion supprimée)"))];
+  const out = [];
+  if (h.refuted_by.length) out.push(el("div", { class: "pq-evl refutes" }, el("span", { class: "pq-stance" }, "réfutée par"),
+    h.refuted_by.flatMap((e, i) => [i ? el("span", { class: "pm-sep" }, "·") : null,
+      el("span", { class: "pq-ev" }, codeLink(e.code), e.date ? el("span", { class: "t-date" }, e.date) : null)])));
+  else out.push(el("div", { class: "h-none" }, "aucune preuve"));
+  if (h.check && h.status === "open") out.push(el("div", { class: "h-check" }, el("b", {}, "à chercher : "), h.check));
+  return out;
+}
+
+function hypothesisRow(h, q, extra) {
+  const cls = ["h-row", h.status !== "open" ? "h-closed" : null, h.status === "abandoned" ? "h-abandoned" : null, ...extra];
+  return el("tr", { class: cls.filter(Boolean).join(" ") },
+    el("td", {}, el("span", { class: "pq-k" }, hCode(h.code), hypothesisFacts(h, q)), hypothesisLines(h, q, "pq-sub")),
+    el("td", { class: "pq-st" }, hTag("hypothèse"), el("span", { class: "h-state" }, H_STATE[h.status])),
+    el("td", {}, hypothesisEvidence(h)));
 }
 
 const SEX = { M: "masculin", F: "féminin" };
@@ -1504,8 +1560,10 @@ function renderQuestion(q) {
   const retained = q.conclusions.find((k) => k.status === "retained");
   const about = q.persons.map((p) => p.code);
   const sources = new Set(q.evidences.map((e) => e.source.code));
-  const count = [plural(q.conclusions.length, "conclusion"), plural(q.evidences.length, "preuve"),
-    plural(sources.size, "source")].join(" · ");
+  const hyps = q.hypotheses || [];
+  const count = [plural(q.conclusions.length, "conclusion"),
+    hyps.length ? plural(hyps.length, "hypothèse") : null, plural(q.evidences.length, "preuve"),
+    plural(sources.size, "source")].filter(Boolean).join(" · ");
   const card = el("div", { class: "person sectioned question-sheet" },
     el("h3", {}, codeLink(q.code), el("span", { class: "name" }, q.label)),
     el("div", { class: "fields" },
@@ -1521,7 +1579,7 @@ function renderQuestion(q) {
       cardField("état", count)));
 
   card.append(el("h4", {}, "Cheminement"));
-  if (!q.conclusions.length) {
+  if (!q.conclusions.length && !hyps.length) {
     card.append(el("div", { class: "empty" }, "Aucune conclusion pour cette question."));
     return card;
   }
@@ -1545,6 +1603,13 @@ function renderQuestion(q) {
     el("div", { class: "fl-l1" }, codeLink(k.code), el("span", { class: "dim" }, "question"), codeLink(k.question), el("span", {}, fr(k.fact_type))),
     el("div", { class: "fl-l1" }, conclusionFacts(k)),
     el("div", { class: "fl-l1" }, badges(k.status, k.confidence)));
+
+  const hNode = (h) => node(h.code, `fl-h${h.status !== "open" ? " h-closed" : ""}${h.status === "abandoned" ? " h-abandoned" : ""}`,
+    el("div", { class: "fl-l1" }, hCode(h.code), hypothesisFacts(h, q)),
+    el("div", { class: "fl-l1" }, hTag(H_STATE[h.status]),
+      h.status === "confirmed" && h.conclusion ? el("span", { class: "dim h-small" }, "devenue ", codeLink(h.conclusion)) : null),
+    hypothesisLines(h, q, "fl-why"),
+    h.check && h.status === "open" ? el("div", { class: "h-check" }, el("b", {}, "à chercher : "), h.check) : null);
 
   const eNode = (e) => node(e.code, "fl-e",
     el("div", { class: "fl-l1" }, codeLink(e.code), el("b", {}, fr(e.fact_type))),
@@ -1577,7 +1642,8 @@ function renderQuestion(q) {
 
   const flow = el("div", { class: "flow" },
     col("Question", qNode),
-    col("Conclusions", q.conclusions.map(kNode), q.linked.map(linkedNode)),
+    col("Conclusions", q.conclusions.map(kNode), q.linked.map(linkedNode),
+      hyps.length ? el("div", { class: "fl-sep" }, "Hypothèses · sans preuve") : null, hyps.map(hNode)),
     col("Preuves", q.evidences.map(eNode)),
     col("Citations · sources", [...citations.values()].map(cNode)),
     col("Mentions → personnes", [...citations.values()].map(mNode)));
@@ -1619,6 +1685,24 @@ function renderQuestion(q) {
       for (const e of k.evidence)
         curve(box(k.code), box(e.code), `fl-${e.stance}${e.main ? " main" : ""}${off}`);
     }
+    for (const h of hyps) {
+      const off = h.status !== "open" ? " off" : "";
+      curve(box("Q"), box(h.code), `fl-hyp${off}`);
+      for (const e of h.refuted_by) if (ids.has(e.code)) curve(box(h.code), box(e.code), `fl-refutes${off}`);
+      if (h.status === "confirmed" && ids.has(h.conclusion)) {
+        // dotted arc on the left of the column, to the conclusion it became
+        const a = box(h.code), b = box(h.conclusion), x = Math.min(a.l, b.l);
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", `M${x},${a.m} C${x - 30},${a.m} ${x - 30},${b.m} ${x},${b.m}`);
+        p.setAttribute("class", "fl-hyp fl-hyp-arc");
+        const t = document.createElementNS(NS, "text");
+        t.textContent = "devenue";
+        t.setAttribute("x", x - 27);
+        t.setAttribute("y", (a.m + b.m) / 2 + 4);
+        t.setAttribute("class", "fl-hyp-label");
+        svg.append(p, t);
+      }
+    }
     for (const e of q.evidences) curve(box(e.code), box(e.citation.code), "fl-line");
     for (const c of citations.values()) curve(box(c.code), box(`m-${c.code}`), "fl-line");
     // links between conclusions: arcs on the left of the conclusions column
@@ -1646,7 +1730,9 @@ function renderQuestion(q) {
       el("span", {}, el("i", { class: "fl-key link" }), "lien entre conclusions"),
       el("span", {}, "trait épais : preuve principale"),
       el("span", {}, "gris clair : conclusion proposée"),
-      el("span", {}, el("s", {}, "barré"), " : conclusion écartée")));
+      el("span", {}, el("s", {}, "barré"), " : conclusion écartée"),
+      hyps.length ? el("span", {}, el("i", { class: "fl-key hbox" }), "hypothèse : aucune preuve ne la soutient") : null,
+      hyps.length ? el("span", {}, el("i", { class: "fl-key hyp" }), "hypothèse posée sur la question") : null));
   return card;
 }
 

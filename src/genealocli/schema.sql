@@ -4,13 +4,14 @@
 --   source layer     : source, citation
 --   evidence layer   : evidence, mention, involvement, evidence_attribute
 --   conclusion layer : question, conclusion, person, identification, ...
+--   hypotheses       : hypothesis (answers that no evidence supports), ...
 -- DBMS: SQLite 3 (deferrable foreign keys: SQLite >= 3.6)
 --
 -- IMPORTANT: run  PRAGMA foreign_keys = ON;  on every connection
 -- (SQLite ignores foreign keys by default).
 --
 -- Every object the DSL can name is identified by its `code` (S1, C1, M1, E1,
--- P1, Q1, K1, L1), which is its primary key; the foreign keys (id_source,
+-- P1, Q1, K1, L1, H1), which is its primary key; the foreign keys (id_source,
 -- id_citation...) hold codes. Codes are never changed once assigned.
 -- Uniqueness is enforced per table here; uniqueness ACROSS tables is checked
 -- by the DSL (see genealogy_dsl_grammar.md). Generated codes sort in creation
@@ -25,7 +26,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 10;
+PRAGMA user_version = 11;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -309,6 +310,63 @@ CREATE TABLE conclusion_relation (
     CHECK (id_person <> id_person_to)
 );
 
+-- ============================================================
+-- HYPOTHESES (grammar 0.30, schema 11)
+-- A research hypothesis: an answer to a question that NO evidence supports.
+-- It is not a conclusion: no confidence, no retained / proposed / rejected
+-- status, no supporting evidence; its justification (the reasoning) is
+-- mandatory. Nothing that reads the conclusions (title, timeline, family,
+-- automatic conclusions) reads it. Its life: open, then confirmed (by a
+-- conclusion that an evidence supports, id_conclusion) or abandoned (with the
+-- evidences that refute it, if any).
+-- ============================================================
+
+CREATE TABLE hypothesis (
+    code TEXT NOT NULL PRIMARY KEY
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    id_question   TEXT NOT NULL REFERENCES question (code),
+    status        TEXT NOT NULL DEFAULT 'open'
+                  CHECK (status IN ('open', 'confirmed', 'abandoned')),
+    justification TEXT NOT NULL,           -- because "…": the reasoning
+    next_step     TEXT,                    -- check "…": where to look
+    description   TEXT,                    -- note "…"
+    id_place      TEXT REFERENCES place (code),
+    id_conclusion TEXT REFERENCES conclusion (code) ON DELETE SET NULL,
+    abandon_reason TEXT                    -- abandon H… because "…"
+);
+
+CREATE TABLE hypothesis_participant (
+    id_hypothesis TEXT    NOT NULL REFERENCES hypothesis (code) ON DELETE CASCADE,
+    id_person     TEXT    NOT NULL REFERENCES person (code),
+    id_role       INTEGER NOT NULL REFERENCES role (id_role),
+    PRIMARY KEY (id_hypothesis, id_person, id_role)
+);
+
+CREATE TABLE hypothesis_relation (
+    id_hypothesis    TEXT    NOT NULL REFERENCES hypothesis (code) ON DELETE CASCADE,
+    id_person        TEXT    NOT NULL REFERENCES person (code),
+    id_relation_type INTEGER NOT NULL REFERENCES relation_type (id_relation_type),
+    id_person_to     TEXT    NOT NULL REFERENCES person (code),
+    PRIMARY KEY (id_hypothesis, id_person, id_relation_type, id_person_to),
+    CHECK (id_person <> id_person_to)
+);
+
+CREATE TABLE hypothesis_attribute (
+    id_hypothesis     TEXT    NOT NULL REFERENCES hypothesis (code) ON DELETE CASCADE,
+    rank              INTEGER NOT NULL DEFAULT 1 CHECK (rank >= 1),
+    id_attribute_type INTEGER NOT NULL REFERENCES attribute_type (id_attribute_type),
+    value             TEXT NOT NULL,
+    PRIMARY KEY (id_hypothesis, rank)
+);
+
+-- The evidences that refute an hypothesis (never one that supports it: an
+-- hypothesis with a supporting evidence is a conclusion, `confirm`).
+CREATE TABLE hypothesis_evidence (
+    id_hypothesis TEXT NOT NULL REFERENCES hypothesis (code) ON DELETE CASCADE,
+    id_evidence   TEXT NOT NULL REFERENCES evidence (code) ON DELETE CASCADE,
+    PRIMARY KEY (id_hypothesis, id_evidence)
+);
+
 -- Directed association "relates to" between two conclusions.
 --   replaces     : the 'from' conclusion replaces the 'to' conclusion
 --   derives_from : the 'from' conclusion is deduced from the 'to' conclusion
@@ -344,7 +402,8 @@ CREATE UNIQUE INDEX uq_identification_retained
 -- "before 1900": julian_day_min is NULL; "after 1900": julian_day_max is NULL.
 -- The French Republican calendar has 13 months (the 13th = complementary days).
 --
--- A date row belongs to exactly ONE object, an evidence or a conclusion,
+-- A date row belongs to exactly ONE object, an evidence, a conclusion or an
+-- hypothesis (schema 11),
 -- and is never shared. Each object has at most one 'start' and one 'end' date.
 -- ============================================================
 
@@ -353,6 +412,7 @@ CREATE TABLE genealogical_date (
     id_calendar     INTEGER NOT NULL REFERENCES calendar (id_calendar),
     id_evidence     TEXT    REFERENCES evidence (code) ON DELETE CASCADE,
     id_conclusion   TEXT    REFERENCES conclusion (code) ON DELETE CASCADE,
+    id_hypothesis   TEXT    REFERENCES hypothesis (code) ON DELETE CASCADE,
     bound           TEXT NOT NULL DEFAULT 'start' CHECK (bound IN ('start', 'end')),
     year            INTEGER,
     month           INTEGER CHECK (month BETWEEN 1 AND 13),
@@ -362,13 +422,15 @@ CREATE TABLE genealogical_date (
     julian_day_min  INTEGER,
     julian_day_max  INTEGER,
     original_text   TEXT,
-    CHECK ((id_evidence IS NULL) <> (id_conclusion IS NULL)),
+    CHECK ((id_evidence IS NOT NULL) + (id_conclusion IS NOT NULL)
+           + (id_hypothesis IS NOT NULL) = 1),
     CHECK (julian_day_min IS NULL OR julian_day_max IS NULL
            OR julian_day_min <= julian_day_max),
     CHECK (day IS NULL OR month IS NOT NULL),
     CHECK (year IS NOT NULL OR original_text IS NOT NULL),
     UNIQUE (id_evidence, bound),
-    UNIQUE (id_conclusion, bound)
+    UNIQUE (id_conclusion, bound),
+    UNIQUE (id_hypothesis, bound)
 );
 
 -- ============================================================
@@ -418,6 +480,8 @@ CREATE INDEX idx_participation_person ON participation (id_person);
 CREATE INDEX idx_crelation_person     ON conclusion_relation (id_person);
 CREATE INDEX idx_crelation_person_to  ON conclusion_relation (id_person_to);
 CREATE INDEX idx_link_to              ON conclusion_link (id_conclusion_to);
+CREATE INDEX idx_hypothesis_question  ON hypothesis (id_question);
+CREATE INDEX idx_hparticipant_person  ON hypothesis_participant (id_person);
 CREATE INDEX idx_identification_pers  ON identification (id_person);
 CREATE INDEX idx_date_julian_range    ON genealogical_date (julian_day_min, julian_day_max);
 

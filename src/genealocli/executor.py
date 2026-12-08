@@ -18,7 +18,7 @@ from . import conclusion_links, journal, queries, relationships
 from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, jdn_gregorian, to_stored
 from .dsl.syntax import (
-    Citation, Conclude, DslSyntaxError, Evidence, FromBlock, MentionBlock, Identify, Link,
+    Citation, Conclude, Confirm, DslSyntaxError, Hypothesize, HypothesisChange, Evidence, FromBlock, MentionBlock, Identify, Link,
     ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, Show,
     Redo, Source, StatusChange, Undo,
     parse,
@@ -45,7 +45,7 @@ ATTRIBUTE_FR = {"Given name": "prénom", "Family name": "nom", "Nickname": "surn
 _REF_FIELDS = frozenset({
     "source", "parent", "mention", "person", "about", "question", "place",
     "supported_by", "refuted_by", "target", "of", "involvements", "participations", "relations",
-    "ages", "subject",
+    "ages", "subject", "hypothesis",
 })
 
 
@@ -113,6 +113,11 @@ class Executor:
 
     @contextmanager
     def _tx(self, line: int):
+        if self.conn.in_transaction:
+            # inside the transaction of an enclosing statement (confirm):
+            # it commits or rolls back the whole
+            yield
+            return
         self.conn.execute("BEGIN")
         try:
             yield
@@ -208,7 +213,8 @@ class Executor:
                         f"{allowed or 'none'}", line)
         return role
 
-    def _insert_date(self, spec, bound: str, line: int, *, evidence=None, conclusion=None):
+    def _insert_date(self, spec, bound: str, line: int, *, evidence=None, conclusion=None,
+                     hypothesis=None):
         if spec is None:
             return
         try:
@@ -217,10 +223,10 @@ class Executor:
             self._error(f"invalid date: {exc}", line)
         cal = self._label_id("calendar", d.calendar_label, line)
         self.conn.execute(
-            "INSERT INTO genealogical_date (id_calendar, id_evidence, id_conclusion, bound,"
-            " year, month, day, qualifier, julian_day_min, julian_day_max, original_text)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (cal, evidence, conclusion, bound, d.year, d.month, d.day, d.qualifier,
+            "INSERT INTO genealogical_date (id_calendar, id_evidence, id_conclusion,"
+            " id_hypothesis, bound, year, month, day, qualifier, julian_day_min,"
+            " julian_day_max, original_text) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (cal, evidence, conclusion, hypothesis, bound, d.year, d.month, d.day, d.qualifier,
              d.jd_min, d.jd_max, d.original_text))
 
     def _insert_attributes(self, table: str, owner_id: int, attributes, line: int):
@@ -326,7 +332,7 @@ class Executor:
     _ALLOWED_IN = {
         "source": (Citation,),
         "citation": (Mention, Evidence),
-        "question": (Conclude,),
+        "question": (Conclude, Hypothesize),
     }
 
     def _statement(self, node, owner: Optional[tuple]):
@@ -349,7 +355,7 @@ class Executor:
         if owner is not None and not isinstance(node, self._ALLOWED_IN[owner[0]]):
             allowed = {"source": "citations and nested 'from' blocks",
                        "citation": "mentions and mention blocks",
-                       "question": "conclusions"}[owner[0]]
+                       "question": "conclusions and hypotheses"}[owner[0]]
             kind = type(node).__name__.lower()
             self._error(f"'{kind}' is not allowed in 'from {owner[2]}:' "
                         f"(a {owner[0]} block takes {allowed})", node.line)
@@ -1203,6 +1209,122 @@ class Executor:
             out["taken"].insert(0, ", ".join(shown))
         return participants
 
+    # ------------------------------------------------------------------ hypotheses
+
+    def _default_participants(self, qid: str, fact: int) -> list:
+        """[(person, id_role)] of an hypothesis that writes none: the persons
+        of the question take the principal role of its fact type (the child
+        of a birth, the deceased, the holder); for a marriage, the husband
+        or the wife after their known sex. None for a judgment, a link."""
+        label = self._one("SELECT label FROM fact_type WHERE id_fact_type = ?", (fact,))[0]
+        persons = [r[0] for r in self.conn.execute(
+            "SELECT id_person FROM question_person WHERE id_question = ?"
+            " ORDER BY id_person COLLATE code_order", (qid,))]
+        allowed = FACT_TYPE_ROLES.get(label, ())
+        out = []
+        if label == "Marriage":
+            for pid in persons:
+                sex = queries.person_sex(self.conn, pid)["value"]
+                role = {"M": "Husband", "F": "Wife"}.get(sex)
+                if role:
+                    out.append((pid, self._label_id("role", role, 0)))
+        elif allowed and allowed[0] in OWN_ROLES and len(persons) == 1:
+            out.append((persons[0], self._label_id("role", allowed[0], 0)))
+        return out
+
+    def _hypothesize(self, n: Hypothesize, owner):
+        if owner is not None:
+            qid, qcode = owner[1], owner[2]
+        else:
+            qid, qcode = self._ref(n.question, "question", n.line), n.question
+        fact = self._one("SELECT id_fact_type FROM question WHERE code = ?", (qid,))[0]
+        place = self._ref(n.place, "place", n.line) if n.place else None
+        participants = [(self._ref(r.code, "person", n.line),
+                         self._role_id(fact, r.role, n.line)) for r in n.participations]
+        links = self._written_links(n)
+        if links and fact != relationships.fact_id(self.conn):
+            self._error("a link between persons is an hypothesis on a question of type "
+                        "Relationship, not on the question of a fact", n.line)
+        if not n.participations:
+            participants = self._default_participants(qid, fact)
+        code, gen = self._new_code("hypothesis", n.code, n.line)
+        with self._tx(n.line):
+            self.conn.execute(
+                "INSERT INTO hypothesis (code, id_question, justification, next_step,"
+                " description, id_place) VALUES (?,?,?,?,?,?)",
+                (code, qid, n.because, n.check, n.note, place))
+            for pid, role in dict.fromkeys(participants):
+                self.conn.execute("INSERT INTO hypothesis_participant VALUES (?,?,?)",
+                                  (code, pid, role))
+            for a, rid, _, b in links:
+                self.conn.execute("INSERT INTO hypothesis_relation (id_hypothesis, id_person,"
+                                  " id_relation_type, id_person_to) VALUES (?,?,?,?)",
+                                  (code, a, rid, b))
+            self._insert_attributes("hypothesis", code, n.attributes, n.line)
+            self._insert_date(n.start, "start", n.line, hypothesis=code)
+            self._insert_date(n.end, "end", n.line, hypothesis=code)
+        label = self._one("SELECT label FROM question WHERE code = ?", (qid,))[0]
+        facts = queries.hypothesis_text(self.conn, code)
+        return Created("hypothesis", code, n.line, gen,
+                       inherited=f"hypothèse · {qcode} {label}"
+                                 f"{' : ' + facts if facts else ''} — sans preuve")
+
+    def _hypothesis(self, ref: str, line: int) -> tuple:
+        """(code, status, question) of an hypothesis."""
+        hid = self._ref(ref, "hypothesis", line)
+        return tuple(self._one("SELECT code, status, id_question FROM hypothesis WHERE code = ?",
+                               (hid,)))
+
+    def _confirm(self, n: Confirm, owner):
+        hid, status, qid = self._hypothesis(n.hypothesis, n.line)
+        if status == "confirmed":
+            k = self._one("SELECT id_conclusion FROM hypothesis WHERE code = ?", (hid,))[0]
+            self._error(f"hypothesis {hid} is already confirmed"
+                        f"{f' by {k}' if k else ''}", n.line)
+        if status == "abandoned":
+            self._error(f"hypothesis {hid} is abandoned; first write: reopen {hid}", n.line)
+        with self._tx(n.line):
+            created = self._conclude(n, ("question", qid, qid))
+            self.conn.execute("UPDATE hypothesis SET status = 'confirmed', id_conclusion = ?"
+                              " WHERE code = ?", (created.code, hid))
+        before = queries.hypothesis_text(self.conn, hid)
+        after = queries.conclusion_text(self.conn, created.code)
+        lines = [f"confirme l'hypothèse {hid}"]
+        if before != after and not after:
+            lines.append(f"écart avec {hid} : l'hypothèse disait « {before} », la conclusion "
+                         "ne dit rien de plus que ses participants (écrire on …, at … dans "
+                         "confirm)")
+        elif before != after:
+            lines.append(f"écart avec {hid} : l'hypothèse disait « {before or 'rien'} », "
+                         f"la conclusion dit « {after} »")
+        created.links = lines + (created.links or [])
+        return created
+
+    def _hypothesischange(self, n: HypothesisChange, owner):
+        hid, status, _ = self._hypothesis(n.target, n.line)
+        if n.verb == "reopen":
+            if status == "confirmed":
+                self._error(f"hypothesis {hid} is confirmed: act on its conclusion instead "
+                            "(reject K…)", n.line)
+            if status == "open":
+                self._error(f"hypothesis {hid} is already open", n.line)
+            with self._tx(n.line):
+                self.conn.execute("UPDATE hypothesis SET status = 'open', abandon_reason = NULL"
+                                  " WHERE code = ?", (hid,))
+                self.conn.execute("DELETE FROM hypothesis_evidence WHERE id_hypothesis = ?",
+                                  (hid,))
+            return Changed(f"hypothesis {hid} is open again", n.line)
+        if status != "open":
+            self._error(f"hypothesis {hid} is already {status}", n.line)
+        refutes = [self._ref(c, "evidence", n.line) for c in n.refuted_by]
+        with self._tx(n.line):
+            self.conn.execute("UPDATE hypothesis SET status = 'abandoned', abandon_reason = ?"
+                              " WHERE code = ?", (n.because, hid))
+            for eid in dict.fromkeys(refutes):
+                self.conn.execute("INSERT INTO hypothesis_evidence VALUES (?,?)", (hid, eid))
+        by = f", refuted by {', '.join(dict.fromkeys(refutes))}" if refutes else ""
+        return Changed(f"hypothesis {hid} is now abandoned{by}", n.line)
+
     # ------------------------------------------------------------------ revision
 
     def _statuschange(self, n: StatusChange, owner):
@@ -1271,6 +1393,9 @@ class Executor:
     # ------------------------------------------------------------------ queries
 
     def _listquery(self, n: ListQuery, owner):
+        if n.what == "hypotheses":
+            of_id = self._ref(n.of, "person", n.line) if n.of else None
+            return queries.list_hypotheses(self.conn, of_id, n.of, n.line)
         if n.what == "evidences":
             if n.of is None:
                 return queries.list_evidences(self.conn, None, None, None, n.line)
@@ -1298,9 +1423,14 @@ class Executor:
             return queries.evidence_sheet(self.conn, found[1], n.code, n.line)
         if found[0] == "question":
             return queries.question_sheet(self.conn, found[1], n.code, n.line)
+        if found[0] == "hypothesis":
+            # the path of its question, where it stands among the conclusions
+            qid = self._one("SELECT id_question FROM hypothesis WHERE code = ?", (found[1],))[0]
+            return queries.question_sheet(self.conn, qid, qid, n.line)
         if found[0] != "person":
             self._error(f"show is not yet supported for a {CODED_TABLES[found[0]][1]} "
-                        "(only persons, sources, citations, mentions, evidences and questions for now)", n.line)
+                        "(only persons, sources, citations, mentions, evidences, questions and "
+                        "hypotheses for now)", n.line)
         return queries.person_dossier(self.conn, found[1], n.code, n.line)
 
 
@@ -1309,7 +1439,7 @@ __all__ = ["Executor", "DslError", "DslSyntaxError"]
 
 def statement_keyword(node) -> str:
     """The DSL keyword of a statement node (for help and error hints)."""
-    if isinstance(node, StatusChange):
+    if isinstance(node, (StatusChange, HypothesisChange)):
         return node.verb
     if isinstance(node, ListQuery):
         return "list"

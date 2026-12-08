@@ -620,3 +620,33 @@ table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decorati
 .ll-chev { display: inline-block; width: 1.1em; font-size: var(--fs-xs); }
 .ll-count { text-transform: none; letter-spacing: 0; }
 .ll-row.ll-hidden { display: none; }
+
+/* Research hypotheses (grammar 0.30): no evidence supports them. Drawn apart
+   from the conclusions: dashed code, hatched background, italics, ochre. */
+:root {
+  --hyp: #8a5a00;
+  --hyp-bg: repeating-linear-gradient(135deg, rgba(138, 90, 0, .045) 0 6px, transparent 6px 12px);
+}
+.h-code .code-link, .h-code .t-code { color: var(--hyp); border: 1px dashed var(--hyp); background: transparent; }
+.h-facts { font-style: italic; color: var(--hyp); }
+.h-tag { display: inline-block; font-size: var(--fs-xs); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--hyp); border: 1px dashed var(--hyp); border-radius: 3px; padding: 0 .4em; line-height: 1.6; }
+.h-state { display: block; font-size: var(--fs-xs); color: var(--dim); margin-top: .15rem; }
+.h-small { font-size: var(--fs-xs); }
+.h-none { color: var(--hyp); font-style: italic; }
+.h-check { color: var(--dim); font-size: var(--fs-sm); margin-top: .15rem; }
+.h-check b { font-weight: 600; color: var(--hyp); }
+.h-why { color: var(--dim); font-style: italic; margin-top: .15rem; }
+table.pq tr.h-row td:not(.pq-q) { background: var(--hyp-bg); }
+table.pq tr.h-row.h-first td:not(.pq-q) { border-top: 1px dashed var(--hyp); }
+table.pq tr.h-row.h-closed td:not(.pq-q) { opacity: .5; }
+table.pq tr.h-row.h-abandoned .h-facts { text-decoration: line-through; }
+.fl-node.fl-h { border: 1.5px dashed var(--hyp); background: var(--hyp-bg), var(--bg); box-shadow: none; }
+.fl-node.fl-h.h-closed { opacity: .5; }
+.fl-node.fl-h.h-abandoned .h-facts { text-decoration: line-through; }
+.fl-sep { font-size: var(--fs-xs); font-weight: 600; color: var(--hyp); text-transform: uppercase; letter-spacing: .06em;
+  margin: .9rem 0 .5rem; border-top: 1px dashed var(--hyp); padding-top: .35rem; }
+.fl-hyp { stroke: var(--hyp); stroke-width: 1.5; stroke-dasharray: 2 4; stroke-linecap: round; }
+.fl-hyp-label { fill: var(--hyp); font-size: var(--fs-xs); font-family: var(--font); font-style: italic; text-anchor: end; }
+.fl-key.hyp { border-color: var(--hyp); border-top-style: dotted; }
+.fl-key.hbox { width: 18px; height: 12px; border: 1.5px dashed var(--hyp); border-radius: 3px; background: var(--hyp-bg); }

@@ -40,7 +40,7 @@ from typing import Optional
 __all__ = [
     "parse", "DslSyntaxError", "KEYWORDS", "CONSOLE_COMMANDS", "console_command",
     "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence", "MentionBlock", "VERBS",
-    "Person", "SetDefaultQuestions", "Undo", "Redo", "Identify", "Question", "Conclude", "StatusChange", "Link",
+    "Person", "SetDefaultQuestions", "Undo", "Redo", "Identify", "Question", "Conclude", "Confirm", "Hypothesize", "HypothesisChange", "StatusChange", "Link",
     "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate", "MentionAge",
 ]
 
@@ -281,6 +281,44 @@ class Conclude:
 
 
 @dataclass(frozen=True)
+class Confirm(Conclude):
+    """`confirm H1 [status] confidence … supported by E…`: a conclusion on the
+    question of the hypothesis, which becomes confirmed (`question` is None,
+    `hypothesis` holds the code)."""
+    hypothesis: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Hypothesize:
+    """`hypothesize [QUESTION] … because "…"`: an answer that no evidence
+    supports (grammar 0.30). Same clauses as `conclude`, without status,
+    confidence, `supported by` nor `refuted by`; `because` is mandatory,
+    `check "…"` gives where to look."""
+    line: int
+    code: Optional[str]
+    question: Optional[str]             # None inside a "from <question>:" block
+    participations: tuple = ()
+    relations: tuple = ()
+    start: Optional[DateSpec] = None
+    end: Optional[DateSpec] = None
+    place: Optional[str] = None
+    attributes: tuple = ()
+    note: Optional[str] = None
+    because: Optional[str] = None
+    check: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class HypothesisChange:
+    """`abandon H1 [refuted by E…] [because "…"]`, `reopen H1`."""
+    line: int
+    verb: str                           # abandon | reopen
+    target: str                         # hypothesis code
+    refuted_by: tuple = ()
+    because: Optional[str] = None
+
+
+@dataclass(frozen=True)
 class StatusChange:
     line: int
     verb: str                           # retain | reject | propose
@@ -301,6 +339,7 @@ class Link:
 class ListQuery:
     line: int
     what: str                           # sources | places | citations | questions | evidences
+                                        # | hypotheses
     of: Optional[str] = None            # source (citations), person (questions),
                                         # citation, source or person (evidences)
 
@@ -355,6 +394,7 @@ KEYWORDS = frozenset("""
     set default none
     undo redo
     born baptized married died buried named worked lived testified sued judged
+    hypothesize confirm abandon reopen check hypotheses
 """.split())
 
 # Verbs of the evidence lines of a mention block: verb -> (fact type, role of
@@ -403,13 +443,16 @@ _TOP = {
     "link": "_link", "list": "_list", "show": "_show",
     "set": "_set",
     "undo": "_undo", "redo": "_undo",
+    "hypothesize": "_hypothesize", "confirm": "_confirm",
+    "abandon": "_hypothesis_change", "reopen": "_hypothesis_change",
 }
 _BLOCK = {
     "citation": "_citation", "mentions": "_mentions",
-    "conclude": "_conclude",
+    "conclude": "_conclude", "hypothesize": "_hypothesize",
 }
 _ASSIGNABLE = frozenset(
-    {"source", "citation", "place", "person", "question", "conclude"})
+    {"source", "citation", "place", "person", "question", "conclude", "hypothesize",
+     "confirm"})
 
 # Statements that may end with ':' to open the block of the object they create.
 _BLOCK_OWNERS = (Source, Citation, Question)
@@ -417,6 +460,8 @@ _BLOCK_OWNERS = (Source, Citation, Question)
 _EVIDENCE_EXPECTED = ("a clause: 'MENTION as ROLE', 'MENTION as LINK of MENTION', primary, secondary, direct, "
                       "indirect, on, until, at, age, given, family, nickname, "
                       "occupation, attribute, note")
+_HYPOTHESIZE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, "
+                         "family, nickname, occupation, attribute, note, because, check")
 _CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, family, "
                       "nickname, occupation, attribute, note, supported by, "
                       "refuted by, because")
@@ -786,7 +831,7 @@ class _Parser:
             if in_block and kw in _TOP:
                 self.err(f"'{tok.raw}' is not allowed inside a 'from' block; "
                          "allowed there: citation, mentions, a mention block (@nom:), "
-                         "conclude, from", tok)
+                         "conclude, hypothesize, from", tok)
             if not in_block and kw in _BLOCK:
                 self.err(f"'{tok.raw}' is only allowed inside a 'from' block", tok)
             allowed = ", ".join(sorted(set(_BLOCK) | {"from"} if in_block
@@ -1322,11 +1367,81 @@ class _Parser:
         self._clauses(cur, handlers, _CONCLUDE_EXPECTED,
                       fallback=self._role_clause(cur, participations, relations))
         if "supported_by" not in got:
-            self.err("conclude needs a 'supported by' clause", kw)
+            self.err(f"{kw.value.lower()} needs a 'supported by' clause", kw)
         got["attributes"] = tuple(got["attributes"])
         return Conclude(kw.line, code, question, confidence, status,
                         participations=tuple(participations), relations=tuple(relations),
                         **got)
+
+    def _hypothesize(self, cur, kw, code, in_block):
+        tok = cur.peek()
+        question = None
+        if not in_block:
+            if tok is None or tok.kind != "WORD" or tok.value.lower() in KEYWORDS \
+                    or cur.is_word(cur.peek(1), "as"):
+                self.err("outside a 'from' block, hypothesize needs a question code: "
+                         "write 'hypothesize QUESTION … because \"…\"'", tok or kw)
+            question = cur.code("a question code")
+        elif cur.is_word(tok, *STATUSES) or cur.is_word(tok, *CONFIDENCES):
+            self.err("an hypothesis has no status nor confidence: they measure "
+                     "evidences; write 'hypothesize … because \"…\"'", tok)
+        got: dict = {"attributes": []}
+        participations: list = []
+        relations: list = []
+        handlers = self._common_handlers(cur, got, allow_written=False)
+
+        def at(tok_):
+            self._once(got, "place", tok_)
+            got["place"] = cur.code("a place code")
+
+        def evidence_clause(tok_):
+            self.err(f"an hypothesis has no evidence ('{tok_.raw} by'): when an evidence "
+                     "supports it, write 'confirm H… [status] confidence supported by E…'; "
+                     "when one refutes it, 'abandon H… refuted by E…'", tok_)
+
+        def level(tok_):
+            self.err("an hypothesis has no status nor confidence: they measure "
+                     "evidences", tok_)
+
+        handlers.update({
+            "at": at, "supported": evidence_clause, "refuted": evidence_clause,
+            "because": self._string_clause(cur, got, "because", "a string after 'because'"),
+            "check": self._string_clause(cur, got, "check", "a string after 'check'"),
+            **{w: level for w in STATUSES + CONFIDENCES},
+        })
+        self._clauses(cur, handlers, _HYPOTHESIZE_EXPECTED,
+                      fallback=self._role_clause(cur, participations, relations))
+        if "because" not in got:
+            self.err("hypothesize needs a 'because' clause: the reasoning stands in for "
+                     "the evidence", kw)
+        got["attributes"] = tuple(got["attributes"])
+        return Hypothesize(kw.line, code, question, participations=tuple(participations),
+                           relations=tuple(relations), **got)
+
+    def _confirm(self, cur, kw, code, in_block):
+        hypothesis = cur.code("an hypothesis code")
+        tok = cur.peek()
+        if tok is not None and not (cur.is_word(tok, *STATUSES) or cur.is_word(tok, *CONFIDENCES)):
+            cur.unexpected("a status or a confidence level (proved, probable, possible, "
+                           "improbable)", tok)
+        node = self._conclude(cur, kw, code, True)
+        return Confirm(**{f.name: getattr(node, f.name) for f in dataclasses.fields(Conclude)},
+                       hypothesis=hypothesis)
+
+    def _hypothesis_change(self, cur, kw, code, in_block):
+        target = cur.code("an hypothesis code")
+        verb = kw.value.lower()
+        got: dict = {}
+        if verb == "abandon":
+            def refuted(tok_):
+                self._once(got, "refuted_by", tok_, "'refuted by'")
+                cur.expect("by")
+                got["refuted_by"] = self._code_list(cur, "an evidence code")
+            self._clauses(cur, {"refuted": refuted,
+                                "because": self._string_clause(cur, got, "because",
+                                                               "a string after 'because'")},
+                          "refuted by, because")
+        return HypothesisChange(kw.line, verb, target, **got)
 
     # ---- revision -------------------------------------------------------------------
 
@@ -1350,19 +1465,22 @@ class _Parser:
     # ---- queries ---------------------------------------------------------------------
 
     def _list(self, cur, kw, code, in_block):
-        what = cur.one_of(("sources", "places", "citations", "questions", "evidences"),
-                          "'sources', 'places', 'citations', 'questions' or 'evidences'")
+        what = cur.one_of(("sources", "places", "citations", "questions", "evidences",
+                           "hypotheses"),
+                          "'sources', 'places', 'citations', 'questions', 'evidences' "
+                          "or 'hypotheses'")
         of = None
         if what == "citations" and cur.accept("of"):
             of = cur.code("a source code")
-        elif what == "questions" and cur.accept("of"):
+        elif what in ("questions", "hypotheses") and cur.accept("of"):
             of = cur.code("a person code")
         elif what == "evidences" and cur.accept("of"):
             of = cur.code("a citation, source or person code")
         return ListQuery(kw.line, what, of)
 
     def _show(self, cur, kw, code, in_block):
-        return Show(kw.line, cur.code("a person, source, citation, mention, evidence or question code"))
+        return Show(kw.line, cur.code("a person, source, citation, mention, evidence, "
+                                      "question or hypothesis code"))
 
 
 # --------------------------------------------------------------------------
