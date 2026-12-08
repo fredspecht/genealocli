@@ -139,15 +139,16 @@ def test_relationship_is_concluded_when_both_mentions_have_their_person():
     conn, ex = run_links("@nico as Father, @anne as Mother of @jean")
     (p2,) = [r for r in ex.run("person from M3 proved") if r.kind == "person"]
     assert p2.completions == [{"kind": "ok", "text":
-        "conclu K1 · Mère de P1 (question créée) : P2 (P2) mère de P1 (P1), proposée, "
+        "conclu K2 · Mère de P1 (question créée) : P2 (P2) mère de P1 (P1), proposée, "
         "probable, d'après E3"}]
     list(ex.run("person from M2 proved"))
     assert relation_conclusions(conn) == [
-        ("K1", "Mère de P1", "proposed", "probable", "P2", "Mother", "P1", "E3"),
-        ("K2", "Père de P1", "proposed", "probable", "P3", "Father", "P1", "E2")]
-    # the baptism concluded later takes no parent: they are relationships
+        ("K2", "Mère de P1", "proposed", "probable", "P2", "Mother", "P1", "E3"),
+        ("K3", "Père de P1", "proposed", "probable", "P3", "Father", "P1", "E2")]
+    # the baptism concluded later takes no parent: they are relationships ;
+    # it replaces the automatic conclusion K1 of the same evidence
     list(ex.run("conclude Q1 retained proved supported by E1"))
-    assert participants(conn, "K3") == [("P1", "Baptized")]
+    assert participants(conn, "K1") == [("P1", "Baptized")]
 
 
 def test_inverse_link_without_the_sex_of_the_parent():
@@ -156,4 +157,4 @@ def test_inverse_link_without_the_sex_of_the_parent():
     conn, ex = run_links("@jean as Son of @nico")
     list(ex.run("person from M2 proved"))
     assert relation_conclusions(conn) == [
-        ("K1", "P1, fils de P2", "proposed", "probable", "P1", "Son", "P2", "E2")]
+        ("K2", "P1, fils de P2", "proposed", "probable", "P1", "Son", "P2", "E2")]

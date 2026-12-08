@@ -214,7 +214,7 @@ def test_family_from_links(ex):
     jean = run(ex, "show P5")[0].family
     # concluded automatically (proposed): the conclusion and its evidence
     assert [(s["code"], s["sex"], s["evidence"], s["conclusions"], s["status"])
-            for s in jean["siblings"]] == [("P1", "M", ["E12"], ["K8"], "proposed")]
+            for s in jean["siblings"]] == [("P1", "M", ["E12"], ["K9"], "proposed")]
     assert [(o["label"], o["code"], o["evidence"]) for o in jean["others"]] == [
         ("parrain de", "P4", ["E7"]), ("oncle de", "P4", ["E8"])]
     pierre = run(ex, "show P1")[0].family

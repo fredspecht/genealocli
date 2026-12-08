@@ -391,7 +391,10 @@ def test_block_of_a_new_question(ex):
             '@p = person from @m proved\n'
             'question Birth "Naissance" about @p:\n'
             '    conclude retained proved @p as Child supported by @e')
-    assert tuple(ex.conn.execute("SELECT code, status FROM conclusion").fetchone()) == ("K1", "retained")
+    # K1: the automatic conclusion of the default Birth question (rule 5 sexies)
+    assert [tuple(r) for r in ex.conn.execute("SELECT code, status FROM conclusion"
+                                              " ORDER BY code")] == [("K1", "proposed"),
+                                                                     ("K2", "retained")]
 
 
 @pytest.mark.parametrize("text, fragment", [
@@ -466,8 +469,8 @@ def test_show_person_gives_the_family(ex):
     # the parents: relationship evidences of the baptism, concluded
     # automatically (proposed, probable) once the mentions have their persons
     assert [(p["role"], p["code"], p["conclusions"], p["evidence"], p["status"])
-            for p in f["parents"]] == [("Father", "P2", ["K1"], ["E2"], "proposed"),
-                                       ("Mother", "P3", ["K2"], ["E3"], "proposed")]
+            for p in f["parents"]] == [("Father", "P2", ["K2"], ["E2"], "proposed"),
+                                       ("Mother", "P3", ["K4"], ["E3"], "proposed")]
     first, second = f["unions"]
     assert first["spouse"]["code"] == "P4" and first["spouse"]["role"] == "Wife"
     assert first["spouse"]["death"] == {"type": "Burial", "date": "14/02/1785",
@@ -480,7 +483,7 @@ def test_show_person_gives_the_family(ex):
     assert proposed["code"] == "P10" and proposed["status"] == "proposed"
     assert proposed["confidence"] == "probable"
     assert d.to_data()["family"] == f
-    run(ex, "retain K29")
+    run(ex, "retain K30")
     (d,) = run(ex, "show P1")
     assert d.family["unions"][1]["children"][1]["status"] == "retained"
 
@@ -511,7 +514,7 @@ def test_family_links_read_in_evidence_without_conclusion(ex):
     run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
     # the automatic conclusions of Thérèse's parents are rejected: the links
     # rest on the evidences of relationship only
-    run(ex, "reject K33\nreject K34")
+    run(ex, "reject K34\nreject K35")
     (therese,) = run(ex, "show P11")
     assert [(p["role"], p["code"], p["conclusions"], p["evidence"], p["status"])
             for p in therese.family["parents"]] == [
@@ -521,7 +524,7 @@ def test_family_links_read_in_evidence_without_conclusion(ex):
     assert (last["code"], last["conclusions"], last["evidence"]) == ("P11", [], ["E33"])
     # a link also concluded lists its evidence, its status comes from the conclusions
     first = jean.family["unions"][0]["children"][0]
-    assert first["conclusions"] == ["K10"] and first["evidence"] == ["E10"]
+    assert first["conclusions"] == ["K11"] and first["evidence"] == ["E10"]
     assert first["status"] == "proposed"
     # a rejected identification links no person: the mention, with no person
     # left, stands for itself
