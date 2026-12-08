@@ -1025,8 +1025,6 @@ function lifeLines(d) {
     rows.push(group("Parents"));
     f.parents.forEach((p) => rows.push(row(who(p), bar(p))));
   }
-  if (f.siblings.length) rows.push(group("Fratrie"));
-  f.siblings.forEach((p) => rows.push(row(who(p), bar(p), p.mention ? "mention" : "")));
   if (f.unions.length) {
     rows.push(group("Unions et enfants"));
     f.unions.forEach((u) => {
@@ -1043,6 +1041,10 @@ function lifeLines(d) {
       rows.push(r);
       u.children.forEach((c) => rows.push(row(who(c), bar(c), "child" + (c.mention ? " mention" : ""))));
     });
+  }
+  if (f.siblings.length) {
+    rows.push(group("Fratrie"));
+    f.siblings.forEach((p) => rows.push(row(who(p), bar(p), p.mention ? "mention" : "")));
   }
   // the other links (godfather, uncle…), as seen from the person: « filleul de »
   if (others.length) {
