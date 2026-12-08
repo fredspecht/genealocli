@@ -965,7 +965,6 @@ function lifeLines(d) {
     rows.push(group("Frères et sœurs"));
     f.siblings.forEach((p) => rows.push(row(who(p), bar(p))));
   }
-  rows.push(group(""));
   rows.push(row(famLink(d.code, d.name || "(aucun nom conclu)"), [...bar(me, true),
     ...own.map((e) => dot(e.at, e.status !== "retained" ? "proposed" : "", `${fr(e.type)} ${e.date}`)),
     ...marriages.map((m) => dot(dateParts(m.date), m.status && m.status !== "retained" ? "proposed" : "", `${fr("Marriage")} ${m.date}`))], "me"));
