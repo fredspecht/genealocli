@@ -1196,11 +1196,11 @@ const famName = (x) => x.name || (x.mention ? "(sans nom)" : "(aucun nom conclu)
 /** A person (or a mention with no person yet) of the family tree, or the
  *  item of a sheet in a chain tree: code and name in one pill, clickable as a
  *  whole (show). */
-function famLink(code, name, chain = false) {
+function famLink(code, name) {
   const kind = state.codes[code];
   if (!kind) return [el("span", { class: "t-code" }, code), el("span", {}, name)];
   return el("span", {
-    class: "fam-link" + (kind === "mention" && !chain ? " mention" : ""), tabindex: "0", role: "button", "data-code": code,
+    class: "fam-link", tabindex: "0", role: "button", "data-code": code,
     title: `${code} · ${kind} · click: show ${code}`,
     onclick: () => onCode(code),
     onkeydown: (e) => { if (e.key === "Enter") onCode(code); },
@@ -1210,7 +1210,7 @@ function famLink(code, name, chain = false) {
 /** Link to a person, everywhere it is named: code and name in one pill, as
  *  in the family tree. */
 const personLink = (code, name) => famLink(code, name || "(aucun nom conclu)");
-/** Link to a mention, the same pill with a dashed border. */
+/** Link to a mention, the same pill (the code tells it from a person). */
 const mentionLink = (code, name) => famLink(code, name || "(sans nom)");
 
 /** Family of a person, as a tree: parents, the person (highlighted), each
@@ -1304,7 +1304,7 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
  *  folded (greyed, with their number of mentions). */
 function chainNode(code, label, extra, cls = "") {
   // the item of the sheet: code and label in one pill, like the person in the family tree
-  if (cls === "current") return el("div", { class: "tn current" }, famLink(code, label || "", true), extra || null);
+  if (cls === "current") return el("div", { class: "tn current" }, famLink(code, label || ""), extra || null);
   if (state.codes[code] === "mention") return el("div", { class: `tn ${cls}` }, mentionLink(code, label), extra || null);
   return el("div", { class: `tn ${cls}` },
     codeLink(code), label ? el("span", { class: "tn-label" }, label) : null, extra || null);
@@ -1440,7 +1440,7 @@ function renderEvidence(e) {
     if (on) li.append(el("ul", {}, (c.evidences || []).map((x) => {
       const cur = x.code === e.code;
       return el("li", {}, el("div", { class: `tn ${cur ? "current" : "off"}` },
-        cur ? famLink(x.code, fr(x.fact_type), true) : [codeLink(x.code), el("span", { class: "label" }, fr(x.fact_type))],
+        cur ? famLink(x.code, fr(x.fact_type)) : [codeLink(x.code), el("span", { class: "label" }, fr(x.fact_type))],
         evidenceFacts(x)),
         cur && roles.length ? el("ul", {}, roles) : null);
     })));

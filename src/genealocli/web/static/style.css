@@ -622,7 +622,6 @@ table.pm tr.off td { opacity: .6; }
 .fam-link .fam-code { color: var(--t-code); font-weight: 600; font-size: var(--fs-sm); }
 .fam-link:hover { background: var(--link-bg); border-color: var(--accent); }
 .fam-link:focus-visible { outline: 1px solid var(--accent); }
-.fam-link.mention { border-style: dashed; }
 .tn.current > .fam-link { border-color: var(--accent); background: var(--link-bg); }
 
 /* Links between persons of a conclusion (`P1 as Son of P2`) */

@@ -202,7 +202,7 @@ def test_person_sheet_v2_client(server):
     conclusion (retained, else the first proposed) and evidences by stance."""
     with urllib.request.urlopen(server + "/app.js") as r:
         js = r.read().decode("utf-8")
-    assert "function famLink(code, name, chain = false)" in js
+    assert "function famLink(code, name)" in js and "const mentionLink" in js
     assert '["mention", "rôle", "preuve", "citation", "évaluation", "justification"]' in js
     assert "function statusSign(status)" in js and "st-icon" not in js
     assert 'const ORDER = { retained: 0, proposed: 1, rejected: 2 };' in js
