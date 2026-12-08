@@ -453,9 +453,64 @@ TOPICS = (
            'question Relationship "Père de Joseph Specht" about P3:\n'
            '    conclude retained proved P1 as Father of P3 supported by E4, E9',
        ),
-       see=("question", "retain", "link", "dates", "attributes", "values"),
+       see=("question", "hypothesize", "retain", "link", "dates", "attributes", "values"),
        aliases=("conclusion", "conclusions", "conclure", "supported", "refuted",
                 "because", "reprise")),
+
+    _T("hypothesize", "hypothesize : poser une hypothèse de recherche", "Couche conclusion",
+       "une réponse envisagée à une question, sans aucune preuve : elle oriente la recherche",
+       signature='[@nom =] hypothesize [QUESTION] [clauses…] because "raisonnement" '
+                 '[check "où chercher"]',
+       syntax='[@nom =] hypothesize QUESTION [clauses…] because "…" [check "…"]\n'
+              'dans le bloc d\'une question (sans code de question) :\n'
+              '    [@nom =] hypothesize [clauses…] because "…" [check "…"]\n'
+              '\n'
+              'clauses facultatives :\n'
+              '           PERSONNE as ROLE   PERSONNE as LIEN of PERSONNE\n'
+              '           on DATE   until DATE   at LIEU\n'
+              '           given/family/nickname/occupation "…"   attribute TYPE "…"   note "…"\n'
+              '\n'
+              'confirm H… [STATUT] CONFIANCE [clauses…] supported by PREUVE… [because "…"]\n'
+              'abandon H… [refuted by PREUVE {, PREUVE}] [because "…"]\n'
+              'reopen H…',
+       text="Une hypothèse (code H…) n'est pas une conclusion : aucune preuve ne la "
+            "soutient. Une conclusion exige une preuve, une hypothèse exige un "
+            "raisonnement : because est obligatoire. Elle n'a ni confiance ni statut "
+            "retenue, proposée, écartée (ils mesurent des preuves) : elle est ouverte, "
+            "confirmée ou abandonnée. supported by, refuted by, un statut ou une "
+            "confiance y sont des erreurs. check \"…\" note où chercher. Sans "
+            "PERSONNE as ROLE, les personnes de la question prennent son rôle principal "
+            "(enfant, défunt, titulaire ; époux ou épouse selon le sexe connu). "
+            "Un lien (P7 as Father of P1) n'est permis que sur une question de type "
+            "Relationship. "
+            "confirm crée une conclusion sur la question de l'hypothèse, exactement "
+            "comme conclude : ce qui n'est pas écrit est repris de la preuve principale, "
+            "pas de l'hypothèse, car c'est la preuve qui fait foi ; l'hypothèse passe "
+            "confirmée et renvoie à la conclusion (« devenue K7 ») ; le message signale "
+            "l'écart entre l'hypothèse et la conclusion. abandon la clôt, avec les "
+            "preuves qui la réfutent ; reopen rouvre une hypothèse abandonnée (une "
+            "hypothèse confirmée ne se rouvre pas : on agit sur sa conclusion). "
+            "Rien n'est automatique : une preuve nouvelle ne confirme ni ne réfute une "
+            "hypothèse d'elle-même. "
+            "Les hypothèses n'apparaissent que dans la section Questions de show P "
+            "(lignes hachurées sous les conclusions de leur question), dans show Q "
+            "(sous les conclusions) et dans list hypotheses ; jamais dans le titre, la "
+            "frise, la chronologie, la famille ni show E. show H1 montre le cheminement "
+            "de sa question. undo défait une saisie d'hypothèse comme les autres.",
+       examples=(
+           'from Q3:\n'
+           '    hypothesize on between 1796 and 1811 at L1\n'
+           '        because "Dernier acte connu à Ittenheim en 1796."\n'
+           '        check "Sépultures d\'Ittenheim 1796-1811"',
+           'hypothesize Q4 P7 as Father of P1 because "Seul Specht marié à Ittenheim vers 1750."',
+           'confirm H1 retained probable on 14/02/1803, at L1 supported by E50',
+           'abandon H2 refuted by E36 because "Parrain le 02/03/1796."',
+           'reopen H2',
+           'list hypotheses of P1',
+       ),
+       see=("conclude", "question", "list", "show", "undo"),
+       aliases=("hypothesis", "hypothèse", "hypothèses", "hypotheses", "confirm",
+                "abandon", "reopen", "check", "piste", "confirmer", "abandonner")),
 
     # ------------------------------------------------------------- revision
     _T("retain", "retain, reject, propose : changer un statut", "Révision",
@@ -519,12 +574,14 @@ TOPICS = (
 
     # ------------------------------------------------------------- queries
     _T("list", "list : lister des objets", "Requêtes",
-       "lister les sources, les lieux, les citations, les questions ou les preuves",
+       "lister les sources, les lieux, les citations, les questions, les preuves ou les hypothèses",
        signature="list sources | list places | list citations [of SOURCE] "
-                 "| list questions [of PERSONNE] | list evidences [of CODE]",
+                 "| list questions [of PERSONNE] | list evidences [of CODE] "
+                 "| list hypotheses [of PERSONNE]",
        syntax="list sources\nlist places\nlist citations [of SOURCE]\n"
               "list questions [of PERSONNE]\n"
-              "list evidences [of CITATION | SOURCE | PERSONNE]",
+              "list evidences [of CITATION | SOURCE | PERSONNE]\n"
+              "list hypotheses [of PERSONNE]",
        text="Requêtes en lecture seule, dans l'ordre de création. list citations of S1 "
             "se limite aux citations d'une source. list questions of P1 donne les "
             "questions liées à une personne, comme la section Questions de show : "
@@ -539,10 +596,13 @@ TOPICS = (
             "Colonnes des preuves : code, type, qualité, nature (type de preuve), date "
             "(JJ/MM/AAAA), lieu tel qu'écrit, citation. Le résultat est en français : "
             "titres, colonnes et valeurs (types de fait, rôles, qualité, nature, "
-            "classification), comme show ; les mots-clés à saisir restent en anglais.",
+            "classification), comme show ; les mots-clés à saisir restent en anglais. "
+            "list hypotheses donne la liste de recherche : les hypothèses, ouvertes "
+            "d'abord, avec leur question, ce qu'elles envisagent, leur état et où "
+            "chercher ; of P1 se limite aux questions de la personne, comme show.",
        examples=("list sources", "list places", "list citations", "list citations of S1",
                  "list questions", "list questions of P1", "list evidences",
-                 "list evidences of C1", "list evidences of P1"),
+                 "list evidences of C1", "list evidences of P1", "list hypotheses of P1"),
        see=("show", "source", "citation", "place", "question", "verbs"),
        aliases=("lister", "liste", "requête", "requêtes", "query", "sources",
                 "places", "citations")),
@@ -837,6 +897,8 @@ STATEMENT_TOPIC = {
     "source": "source", "citation": "citation", "place": "place", "from": "from",
     "mention": "mention", "mentions": "mention", "person": "person",
     "identify": "identify", "question": "question", "conclude": "conclude",
+    "hypothesize": "hypothesize", "confirm": "hypothesize", "abandon": "hypothesize",
+    "reopen": "hypothesize",
     "retain": "retain", "reject": "retain", "propose": "retain", "link": "link",
     "list": "list", "show": "show", "set": "set", "verbs": "verbs",
     "undo": "undo", "redo": "undo",
@@ -863,8 +925,13 @@ KEYWORD_DOC = {
     "judged": "jugement (Judgment) : le sujet est le juge",
     "person": "créer une personne", "question": "poser une question",
     "conclude": "conclure sur une question", "identify": "relier mention et personne",
+    "hypothesize": "poser une hypothèse : réponse sans preuve, because obligatoire",
+    "confirm": "confirmer une hypothèse par une conclusion (supported by)",
+    "abandon": "abandonner une hypothèse (refuted by, because)",
+    "reopen": "rouvrir une hypothèse abandonnée",
+    "check": "où chercher (hypothèse)", "hypotheses": "hypothèses de recherche",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
-    "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source, d'une citation, d'une mention, d'une preuve ou d'une question",
+    "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source, d'une citation, d'une mention, d'une preuve, d'une question ou d'une hypothèse",
     "of": "de (citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
     "classif": "classification (abréviation)",
     "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",
@@ -901,7 +968,7 @@ KEYWORD_DOC = {
 KIND_LABEL = {
     "source": "source", "citation": "citation", "mention": "mention",
     "evidence": "preuve", "person": "personne", "question": "question",
-    "conclusion": "conclusion", "place": "lieu",
+    "conclusion": "conclusion", "place": "lieu", "hypothesis": "hypothèse",
 }
 
 

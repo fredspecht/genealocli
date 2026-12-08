@@ -102,7 +102,7 @@ def _texts(text, conn, kind=None):
 
 
 def test_completion_follows_the_grammar(base):
-    assert _texts("list ", base) == ["citations", "evidences", "places", "questions", "sources"]
+    assert _texts("list ", base) == ["citations", "evidences", "hypotheses", "places", "questions", "sources"]
     assert sorted(_texts("list evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
     assert _texts("list citations of ", base) == ["S1", "S2"]
     assert _texts("list questions of ", base) == ["P1"]
@@ -120,7 +120,7 @@ def test_completion_in_blocks(base):
     assert _texts("from S1:\n    ", base) == ["citation", "from"]
     assert _texts("from C1:\n    ", base) == ["M1:", "mentions"]
     assert _texts("from C2:\n    ", base) == ["M2:", "mentions"]
-    assert _texts("from Q1:\n    ", base) == ["conclude"]
+    assert _texts("from Q1:\n    ", base) == ["conclude", "hypothesize"]
     verbs = _texts("from C1:\n    M1:\n        ", base)
     assert verbs == ["baptized", "born", "buried", "died", "judged", "lived", "married",
                      "named", "sued", "testified", "worked"]
@@ -183,7 +183,7 @@ def test_completion_of_local_names_and_creation_blocks(base):
     assert _texts('source "x":\n    citation:\n        ', base) == ["mentions"]
     assert _texts('source "x":\n    citation:\n        mentions @a\n        ', base) == [
         "@a:", "mentions"]
-    assert _texts('question Birth "x" about P1:\n    ', base) == ["conclude"]
+    assert _texts('question Birth "x" about P1:\n    ', base) == ["conclude", "hypothesize"]
     # a name defined earlier in the text being typed
     assert "@z" in _texts("from C1:\n    mentions @z\n    M1:\n        born @", base)
     # names of the session, offered where their kind is expected

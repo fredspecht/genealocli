@@ -4,7 +4,7 @@ Dérivé du MCD en deux parties (preuves / conclusions). Script correspondant : 
 
 Notation : les attributs avant la barre `|` forment la clé primaire ; `#` désigne une clé étrangère.
 
-Schéma version 10 (`PRAGMA user_version = 10`) : journal des modifications pour `undo` et `redo` (voir « Journal » ci-dessous) ; une base plus ancienne reçoit les deux tables à l'ouverture, journal vide. Version 9 : preuves et conclusions de relation. Le type de fait `Relationship` porte les liens de famille : une preuve de ce type a exactement une ligne de `mention_relation` (son lien), une conclusion de ce type une ligne de `conclusion_relation` ; `question.id_relation_type` donne le lien demandé par une question de relation créée par l'application (« Père de … » : `Father`). Les rôles de parenté (`Father`, `Mother`, `Spouse`, parents des époux, `Godfather`, `Godmother`) sont retirés de `role` ; `role.kinship` ne vaut plus que `principal`, `husband`, `wife` ou vide. Une base de version 8 est migrée à l'ouverture, après une copie `base.db.v8.bak` (voir la règle 5 quater de la grammaire). Version 8 : table `mention_age`. Version 7 : table `conclusion_relation`, liens entre personnes d'une conclusion (`P1 as Son of P2`), écrits dans `conclude` ou repris des liens entre mentions de la preuve principale, et colonne `conclusion.relations_written` (1 quand `conclude` a écrit ses liens) ; à l'ouverture, une base plus ancienne reçoit la table et chaque conclusion non écartée reprend les liens de sa preuve principale. Version 6 : `conclusion.participants_written` vaut 1 quand `conclude` a écrit ses participants, 0 quand ils ont été repris de la preuve principale (et sont complétés quand une mention reçoit sa personne) ; une base plus ancienne reçoit la colonne à l'ouverture (1 quand un participant n'est la personne d'aucune mention de la preuve principale). Version 5 : liens entre mentions et sexe. Version 4 : les rôles ont un sens de parenté (`role.kinship`) et chaque type de fait ses rôles permis (`fact_type_role`), deux référentiels écrits par l'application à chaque ouverture depuis `roles.py`. Depuis la version 3 : le `code` (`S1`, `P12`…) est la clé primaire des huit tables que le DSL nomme. Les clés étrangères vers ces tables gardent leur nom (`id_source`, `id_citation`…) mais contiennent le code de l'objet (texte).
+Schéma version 11 (`PRAGMA user_version = 11`) : hypothèses de recherche (voir « Hypothèses » ci-dessous) ; une date peut appartenir à une hypothèse (`genealogical_date.id_hypothesis`) ; une base plus ancienne reçoit les tables et la colonne à l'ouverture (la table des dates est reconstruite, ses lignes gardées). Version 10 : journal des modifications pour `undo` et `redo` (voir « Journal » ci-dessous) ; une base plus ancienne reçoit les deux tables à l'ouverture, journal vide. Version 9 : preuves et conclusions de relation. Le type de fait `Relationship` porte les liens de famille : une preuve de ce type a exactement une ligne de `mention_relation` (son lien), une conclusion de ce type une ligne de `conclusion_relation` ; `question.id_relation_type` donne le lien demandé par une question de relation créée par l'application (« Père de … » : `Father`). Les rôles de parenté (`Father`, `Mother`, `Spouse`, parents des époux, `Godfather`, `Godmother`) sont retirés de `role` ; `role.kinship` ne vaut plus que `principal`, `husband`, `wife` ou vide. Une base de version 8 est migrée à l'ouverture, après une copie `base.db.v8.bak` (voir la règle 5 quater de la grammaire). Version 8 : table `mention_age`. Version 7 : table `conclusion_relation`, liens entre personnes d'une conclusion (`P1 as Son of P2`), écrits dans `conclude` ou repris des liens entre mentions de la preuve principale, et colonne `conclusion.relations_written` (1 quand `conclude` a écrit ses liens) ; à l'ouverture, une base plus ancienne reçoit la table et chaque conclusion non écartée reprend les liens de sa preuve principale. Version 6 : `conclusion.participants_written` vaut 1 quand `conclude` a écrit ses participants, 0 quand ils ont été repris de la preuve principale (et sont complétés quand une mention reçoit sa personne) ; une base plus ancienne reçoit la colonne à l'ouverture (1 quand un participant n'est la personne d'aucune mention de la preuve principale). Version 5 : liens entre mentions et sexe. Version 4 : les rôles ont un sens de parenté (`role.kinship`) et chaque type de fait ses rôles permis (`fact_type_role`), deux référentiels écrits par l'application à chaque ouverture depuis `roles.py`. Depuis la version 3 : le `code` (`S1`, `P12`…) est la clé primaire des huit tables que le DSL nomme. Les clés étrangères vers ces tables gardent leur nom (`id_source`, `id_citation`…) mais contiennent le code de l'objet (texte).
 
 ## Référentiels
 
@@ -56,10 +56,23 @@ conclusion_link(#id_conclusion_from, #id_conclusion_to, link_type | reason)
 identification(#id_mention, #id_person | status, #confidence, justification)
 ```
 
+## Hypothèses
+
+```
+hypothesis(code | #id_question, status, justification, next_step, description,
+                  #id_place, #id_conclusion, abandon_reason)
+hypothesis_participant(#id_hypothesis, #id_person, #id_role |)
+hypothesis_relation(#id_hypothesis, #id_person, #id_relation_type, #id_person_to |)
+hypothesis_attribute(#id_hypothesis, rank | #id_attribute_type, value)
+hypothesis_evidence(#id_hypothesis, #id_evidence |)
+```
+
+Une hypothèse (code `H…`) répond à une question sans aucune preuve : elle n'est pas une conclusion, et rien de ce qui lit les conclusions (titre, chronologie, famille, conclusions automatiques) ne la lit. Pas de confiance ni de statut retenue/proposée/écartée : `status` vaut `open`, `confirmed` ou `abandoned`. `justification` (`because`) est obligatoire, `next_step` (`check`) dit où chercher. `id_conclusion` est la conclusion créée par `confirm` ; `hypothesis_evidence` ne contient que les preuves qui la réfutent (`abandon … refuted by`).
+
 ## Dates
 
 ```
-genealogical_date(id_date | #id_calendar, #id_evidence, #id_conclusion, bound,
+genealogical_date(id_date | #id_calendar, #id_evidence, #id_conclusion, #id_hypothesis, bound,
                             year, month, day, qualifier,
                             julian_day_min, julian_day_max, original_text)
 ```

@@ -21,7 +21,8 @@ from .roles import OWN_ROLES, PARENT_KINSHIPS, SPOUSE_KINSHIPS
 # person a role that makes the fact their own (OWN_ROLES: the child of a
 # birth, the spouses of a marriage, the holder of a name...). A question where
 # the person is only a relative or a witness (father of the child, witness)
-# is left out: the link stays visible in the Family. Takes the person id twice.
+# is left out: the link stays visible in the Family. An hypothesis that gives
+# the person such a role brings its question too. Takes the person id 3 times.
 _OWN_ROLE_LABELS = ", ".join(f"'{r}'" for r in sorted(OWN_ROLES))
 _PERSON_QUESTIONS = (
     "q.code IN (SELECT id_question FROM question_person WHERE id_person = ?)"
@@ -29,6 +30,11 @@ _PERSON_QUESTIONS = (
     "                      JOIN participation p ON p.id_conclusion = k.code"
     "                      JOIN role ro ON ro.id_role = p.id_role"
     "                      WHERE p.id_person = ?"
+    f"                      AND ro.label IN ({_OWN_ROLE_LABELS}))"
+    " OR q.code IN (SELECT h.id_question FROM hypothesis h"
+    "                      JOIN hypothesis_participant hp ON hp.id_hypothesis = h.code"
+    "                      JOIN role ro ON ro.id_role = hp.id_role"
+    "                      WHERE hp.id_person = ?"
     f"                      AND ro.label IN ({_OWN_ROLE_LABELS}))")
 
 
@@ -52,7 +58,7 @@ def _list_questions(conn, person_id: Optional[str], person_code: Optional[str],
     title = "Questions"
     if person_id is not None:
         sql += " WHERE " + _PERSON_QUESTIONS
-        args = (person_id, person_id)
+        args = (person_id, person_id, person_id)
         title = f"Questions de {person_code}"
     order = _QUESTION_ORDER if person_id is not None else " ORDER BY q.code COLLATE code_order"
     rows = conn.execute(sql + order, args).fetchall()
@@ -657,12 +663,13 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
             "SELECT q.code, q.label, ft.label AS fact_type"
             " FROM question q JOIN fact_type ft USING (id_fact_type)"
             " WHERE " + _PERSON_QUESTIONS
-            + _QUESTION_ORDER, (person_id, person_id)):
+            + _QUESTION_ORDER, (person_id, person_id, person_id)):
         dossier.questions.append({
             "code": r["code"], "label": r["label"], "fact_type": r["fact_type"],
             "asks": _question_asks(conn, r["code"]),
             "about": _question_about(conn, r["code"]),
             "conclusions": _conclusions_for(conn, r["code"]),
+            "hypotheses": hypotheses_for(conn, r["code"]),
         })
     dossier.family = person_family(conn, person_id)
     dossier.sex = person_sex(conn, person_id)
@@ -994,10 +1001,15 @@ def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
                 others.append(c)
     sheet.conclusions = conclusions
     sheet.linked = [_conclusion_summary(conn, c) for c in others]
+    sheet.hypotheses = hypotheses_for(conn, question_id)
 
     seen = []
     for k in conclusions:
         for e in k["evidence"]:
+            if e["code"] not in seen:
+                seen.append(e["code"])
+    for h in sheet.hypotheses:          # the evidences that refute an hypothesis
+        for e in h["refuted_by"]:
             if e["code"] not in seen:
                 seen.append(e["code"])
     for eid in seen:
@@ -1014,6 +1026,125 @@ def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
                 sheet.mentions[m] = {"name": _mention_name(conn, m), "sex": sex,
                                      "persons": _persons_of_mention(conn, m)}
     return sheet
+
+
+# ---------------------------------------------------------------------------
+# Hypotheses (grammar 0.30): answers that no evidence supports. Only the
+# Questions of show P, show Q and `list hypotheses` read them.
+# ---------------------------------------------------------------------------
+
+_HYPOTHESIS_ORDER = {"open": 0, "confirmed": 1, "abandoned": 2}
+
+
+def hypotheses_for(conn, question_id: str) -> list:
+    """The hypotheses of a question: open first, then confirmed, then
+    abandoned, in creation order within a status."""
+    out = []
+    for r in conn.execute(
+            "SELECT h.code, h.status, h.justification, h.next_step, h.description,"
+            " h.abandon_reason, h.id_conclusion, k.status AS k_status,"
+            " pl.code AS place_code, pl.label AS place_label"
+            " FROM hypothesis h LEFT JOIN place pl ON pl.code = h.id_place"
+            " LEFT JOIN conclusion k ON k.code = h.id_conclusion"
+            " WHERE h.id_question = ? ORDER BY h.code COLLATE code_order", (question_id,)):
+        hid = r["code"]
+        dates = _dates(conn, "id_hypothesis", hid, "fr")
+        who = lambda p: _person_name(conn, p) or mention_name_of(conn, p)  # noqa: E731
+        out.append({
+            "code": hid, "status": r["status"],
+            "start": dates.get("start", {}).get("text"),
+            "end": dates.get("end", {}).get("text"),
+            "place": ({"code": r["place_code"], "label": r["place_label"]}
+                      if r["place_code"] else None),
+            "participants": [{"person": p[0], "name": who(p[0]), "role": p[1],
+                              "own": p[1] in OWN_ROLES} for p in conn.execute(
+                "SELECT hp.id_person, ro.label FROM hypothesis_participant hp"
+                " JOIN role ro USING (id_role) WHERE hp.id_hypothesis = ?"
+                " ORDER BY hp.id_person COLLATE code_order", (hid,))],
+            "relations": [{"person": x[0], "name": who(x[0]),
+                           "label": RELATIONS[x[1]][2] if x[1] in RELATIONS else x[1],
+                           "to": x[2], "to_name": who(x[2])} for x in conn.execute(
+                "SELECT x.id_person, t.label, x.id_person_to FROM hypothesis_relation x"
+                " JOIN relation_type t USING (id_relation_type) WHERE x.id_hypothesis = ?"
+                " ORDER BY x.rowid", (hid,))],
+            "attributes": _attributes(conn, "hypothesis", hid),
+            "note": r["description"], "because": r["justification"],
+            "check": r["next_step"], "abandon_reason": r["abandon_reason"],
+            "conclusion": r["id_conclusion"], "conclusion_status": r["k_status"],
+            "refuted_by": [{"code": e[0], "date": (lambda d: d.get("start", {}).get("written")
+                                                   or d.get("start", {}).get("text"))(
+                               _dates(conn, "id_evidence", e[0], "fr"))}
+                           for e in conn.execute(
+                               "SELECT id_evidence FROM hypothesis_evidence"
+                               " WHERE id_hypothesis = ? ORDER BY id_evidence COLLATE code_order",
+                               (hid,))],
+        })
+    out.sort(key=lambda h: _HYPOTHESIS_ORDER.get(h["status"], 3))   # stable
+    return out
+
+
+def _facts_text(conn, column: str, table: str, ident: str) -> str:
+    """« entre 1796 et 1811, Ittenheim » : the date, the place, the attributes
+    and the links of a conclusion or an hypothesis, in French."""
+    dates = _dates(conn, column, ident, "fr")
+    parts = []
+    if "start" in dates:
+        parts.append(dates["start"]["text"] + (f" jusqu'à {dates['end']['text']}"
+                                               if "end" in dates else ""))
+    elif "end" in dates:
+        parts.append(f"jusqu'à {dates['end']['text']}")
+    place = conn.execute(f"SELECT pl.label FROM {table} x JOIN place pl ON pl.code = x.id_place"
+                         " WHERE x.code = ?", (ident,)).fetchone()
+    if place:
+        parts.append(place[0])
+    attrs = _attributes(conn, table, ident)
+    if attrs:
+        parts.append(" ".join(a["value"] for a in attrs))
+    who = lambda p: _person_name(conn, p) or mention_name_of(conn, p) or p  # noqa: E731
+    for a, label, b in conn.execute(
+            f"SELECT x.id_person, t.label, x.id_person_to FROM {table}_relation x"
+            f" JOIN relation_type t USING (id_relation_type) WHERE x.{column} = ?"
+            " ORDER BY x.rowid", (ident,)):
+        words = RELATIONS[label][2] if label in RELATIONS else label
+        parts.append(f"{who(a)} ({a}) {words} {who(b)} ({b})")
+    return ", ".join(parts)
+
+
+def hypothesis_text(conn, hypothesis_id: str) -> str:
+    return _facts_text(conn, "id_hypothesis", "hypothesis", hypothesis_id)
+
+
+def conclusion_text(conn, conclusion_id: str) -> str:
+    return _facts_text(conn, "id_conclusion", "conclusion", conclusion_id)
+
+
+_HYPOTHESIS_STATUS = {"open": "ouverte", "confirmed": "confirmée", "abandoned": "abandonnée"}
+
+
+def list_hypotheses(conn: sqlite3.Connection, person_id: Optional[str],
+                    person_code: Optional[str], line: int = 0) -> Table:
+    """`list hypotheses [of P]`: the research to do, open first, with where
+    to look; those of the questions of a person (as in show P)."""
+    sql = ("SELECT h.code FROM hypothesis h JOIN question q ON q.code = h.id_question"
+           " JOIN fact_type ft USING (id_fact_type)")
+    args: tuple = ()
+    title = "Hypothèses"
+    if person_id is not None:
+        sql += " WHERE " + _PERSON_QUESTIONS
+        args = (person_id, person_id, person_id)
+        title = f"Hypothèses de {person_code}"
+    codes = [r[0] for r in conn.execute(
+        sql + " ORDER BY CASE h.status WHEN 'open' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END,"
+        " h.code COLLATE code_order", args)]
+    rows = []
+    for hid in codes:
+        r = conn.execute("SELECT h.status, q.code, q.label, h.next_step, h.id_conclusion"
+                         " FROM hypothesis h JOIN question q ON q.code = h.id_question"
+                         " WHERE h.code = ?", (hid,)).fetchone()
+        state = _HYPOTHESIS_STATUS[r[0]] + (f" ({r[4]})" if r[0] == "confirmed" and r[4] else "")
+        rows.append((hid, r[1], r[2], hypothesis_text(conn, hid), state, r[3]))
+    return Table(title, ["code", "question", "libellé", "hypothèse", "état", "à chercher"],
+                 rows, line)
 
 
 # ---------------------------------------------------------------------------

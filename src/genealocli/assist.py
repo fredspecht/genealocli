@@ -27,12 +27,14 @@ _MENTIONS_LINE = re.compile(r"^\s*mentions\b(.*)$", re.I | re.M)
 _KIND_OF_KEYWORD = {"source": "source", "citation": "citation", "place": "place",
                     "mention": "mention", "person": "person",
                     "question": "question", "conclude": "conclusion",
+                    "hypothesize": "hypothesis", "confirm": "conclusion",
                     **{verb: "evidence" for verb in VERBS}}
 _PROBE = "Zq9probe"
 
 # Errors raised at the statement keyword once the statement is over: they do
 # not mean that the last word is wrong.
-_END_RULES = ("conclude needs a 'supported by'",
+_END_RULES = ("conclude needs a 'supported by'", "confirm needs a 'supported by'",
+              "hypothesize needs a 'because'",
               "expected an indented block")
 
 # Words of the "expected ..." messages of the parser -> kinds of codes.
@@ -40,7 +42,9 @@ _EXPECTED_KINDS = (
     ("source, citation or question", ("source", "citation", "question")),
     ("conclusion or mention", ("conclusion", "mention")),
     ("citation, source or person", ("citation", "source", "person")),
-    ("person, source, citation, mention, evidence or question", ("person", "source", "citation", "mention", "evidence", "question")),
+    ("person, source, citation, mention, evidence, question or hypothesis",
+     ("person", "source", "citation", "mention", "evidence", "question", "hypothesis")),
+    ("hypothesis code", ("hypothesis",)),
     ("person code", ("person",)), ("source code", ("source",)),
     ("mention code", ("mention",)), ("evidence code", ("evidence",)),
     ("question code", ("question",)), ("place code", ("place",)),
@@ -56,7 +60,7 @@ _NAME_LABEL = {"fact_type": "type de fait", "role": "rôle",
 _LIST_TAIL = re.compile(r"\b(by|about)\s+[A-Za-z0-9_\-]+(?:\s*,\s*[A-Za-z0-9_\-]+)*\s*,\s*$",
                         re.I)
 _BLOCK_ITEMS = {"source": {"citation", "from"}, "citation": {"mentions"},
-                "question": {"conclude"}, "mention": set(VERBS)}
+                "question": {"conclude", "hypothesize"}, "mention": set(VERBS)}
 _FROM_LINE = re.compile(r"\s*from\s+(@?[A-Za-z][A-Za-z0-9_-]*)\s*:\s*$", re.I)
 # A mention block: `@peter:` or `M7:`.
 _MENTION_HEAD = re.compile(r"\s*(@?[A-Za-z][A-Za-z0-9_-]*)\s*:\s*$")

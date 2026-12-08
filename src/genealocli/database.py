@@ -21,14 +21,16 @@ CODED_TABLES = {
     "question": ("Q", "question"),
     "conclusion": ("K", "conclusion"),
     "place": ("L", "place"),
+    "hypothesis": ("H", "hypothesis"),
 }
 
 
-SCHEMA_VERSION = 10  # 3: the code is the primary key; 4: roles by fact type;
+SCHEMA_VERSION = 11  # 3: the code is the primary key; 4: roles by fact type;
                      # 5: links between mentions, sex; 6: conclusion.participants_written;
                      # 7: links between persons in the conclusions; 8: age of the mentions;
                      # 9: evidences and conclusions of relationship;
-                     # 10: journal of the changes, undo / redo (PRAGMA user_version)
+                     # 10: journal of the changes, undo / redo;
+                     # 11: research hypotheses (PRAGMA user_version)
 _UPGRADED = 8        # the version _upgrade reaches; the data migration to 9 follows
 
 # Foreign key columns that hold the code of an object, and its table. Used to
@@ -38,7 +40,7 @@ _CODE_COLUMNS = {
     "id_evidence": "evidence", "id_person": "person", "id_question": "question",
     "id_conclusion": "conclusion", "id_place": "place", "id_parent_place": "place",
     "id_main_evidence": "evidence", "id_conclusion_from": "conclusion",
-    "id_conclusion_to": "conclusion",
+    "id_conclusion_to": "conclusion", "id_hypothesis": "hypothesis",
 }
 
 _GENERATED = re.compile(r"([A-Za-z]+)(\d+)")
@@ -174,12 +176,36 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
         if stmt.startswith("CREATE TABLE change_") or "ON change_log" in stmt:
             conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1)
                          .replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
+    # schema 11: research hypotheses, and the dates they own
+    for stmt in _schema_statements():
+        if stmt.startswith("CREATE TABLE hypothesis") or "ON hypothesis" in stmt:
+            conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1)
+                         .replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
+    if "id_hypothesis" not in [r[1] for r in conn.execute("PRAGMA table_info(genealogical_date)")]:
+        _rebuild_dates(conn)
     # schema 8: age of a mention in an evidence
     for stmt in _schema_statements():
         if stmt.startswith("CREATE TABLE mention_age"):
             conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1))
     if conn.execute("PRAGMA user_version").fetchone()[0] < _UPGRADED:
         conn.execute(f"PRAGMA user_version = {_UPGRADED}")
+
+
+def _rebuild_dates(conn: sqlite3.Connection) -> None:
+    """Schema 11: a date may belong to an hypothesis. The CHECK of the table
+    changes, so the table is rebuilt (no other table references it)."""
+    (stmt,) = [x for x in _schema_statements() if x.startswith("CREATE TABLE genealogical_date")]
+    conn.execute("BEGIN")
+    try:
+        conn.execute("ALTER TABLE genealogical_date RENAME TO genealogical_date_v10")
+        conn.execute(stmt)
+        cols = ", ".join(r[1] for r in conn.execute("PRAGMA table_info(genealogical_date_v10)"))
+        conn.execute(f"INSERT INTO genealogical_date ({cols}) SELECT {cols} FROM genealogical_date_v10")
+        conn.execute("DROP TABLE genealogical_date_v10")
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
 
 
 def _fill_mention_sex(conn: sqlite3.Connection) -> None:
@@ -274,7 +300,7 @@ def _migrate_to_code_keys(conn: sqlite3.Connection, path: str) -> None:
             exprs = []
             for col in new_cols:
                 ref = _CODE_COLUMNS.get(col)
-                if ref:     # an integer id in version 2, the code now
+                if ref and col in old_cols:     # an integer id in version 2, the code now
                     exprs.append(f"(SELECT r.code FROM _v2_{ref} r"
                                  f" WHERE r.id_{ref} = o.{col})")
                 elif col in old_cols:
