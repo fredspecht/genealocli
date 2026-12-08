@@ -299,6 +299,46 @@ def _life(conn, person_id: str) -> dict:
     return {"birth": first(("Birth", "Baptism")), "death": first(("Death", "Burial"))}
 
 
+def _line(conn, person_id: str) -> dict:
+    """Ends of a person's life line in the Chronologie of show P: the birth,
+    else the baptism, and the death, else the burial, taken from the best
+    dated source: a retained conclusion (birth before baptism), then a
+    proposed one, then an evidence where a mention identified with the person
+    (identification not rejected) has the principal role. `status` is the
+    conclusion's ("retained", "proposed") or "evidence"."""
+    def from_conclusions(types, status):
+        for t in types:
+            for code, place in conn.execute(
+                    "SELECT k.code, pl.label FROM conclusion k JOIN question q ON q.code = k.id_question"
+                    " JOIN fact_type ft USING (id_fact_type)"
+                    " JOIN participation pa ON pa.id_conclusion = k.code JOIN role ro USING (id_role)"
+                    " LEFT JOIN place pl ON pl.code = k.id_place"
+                    " WHERE ft.label = ? AND k.status = ? AND pa.id_person = ? AND ro.kinship = 'principal'"
+                    " ORDER BY k.code COLLATE code_order", (t, status, person_id)):
+                d = _dates(conn, "id_conclusion", code, "fr").get("start")
+                if d:
+                    return {"type": t, "date": d["text"], "place": place, "status": status, "conclusion": code}
+        return None
+
+    def from_evidence(types):
+        for t in types:
+            for code, place in conn.execute(
+                    "SELECT DISTINCT e.code, e.place_text FROM evidence e JOIN fact_type ft USING (id_fact_type)"
+                    " JOIN involvement i ON i.id_evidence = e.code JOIN role ro USING (id_role)"
+                    " JOIN identification idf ON idf.id_mention = i.id_mention"
+                    " WHERE ft.label = ? AND ro.kinship = 'principal' AND idf.id_person = ?"
+                    " AND idf.status <> 'rejected' ORDER BY e.code COLLATE code_order", (t, person_id)):
+                d = _dates(conn, "id_evidence", code, "fr").get("start")
+                if d:
+                    return {"type": t, "date": d["text"], "place": place, "status": "evidence", "evidence": code}
+        return None
+
+    def best(types):
+        return (from_conclusions(types, "retained") or from_conclusions(types, "proposed")
+                or from_evidence(types))
+    return {"birth": best(("Birth", "Baptism")), "death": best(("Death", "Burial"))}
+
+
 def _day(conn, conclusion_id: Optional[str], column: str = "id_conclusion") -> float:
     r = conn.execute("SELECT julian_day_min FROM genealogical_date"
                      f" WHERE {column} = ? AND bound = 'start'", (conclusion_id,)).fetchone()
@@ -317,7 +357,8 @@ def _relative(conn, person_id: str) -> dict:
         # yet; the console offers to create it (`person from M…`).
         return {"code": person_id, "name": _mention_name(conn, person_id),
                 "birth": None, "death": None, "mention": True}
-    return {"code": person_id, "name": _person_name(conn, person_id), **_life(conn, person_id)}
+    return {"code": person_id, "name": _person_name(conn, person_id), **_life(conn, person_id),
+            "line": _line(conn, person_id)}
 
 
 def _link(entry: dict, k: dict) -> None:
@@ -575,7 +616,8 @@ def person_family(conn: sqlite3.Connection, person_id: str, siblings: bool = Tru
     return {"parents": [v for _, v in sorted(parents.items(), key=lambda x: (order[x[0][0]], _code_key(x[0][1])))],
             "unions": [u for u, _ in out_unions],
             "siblings": sorted(brothers.values(), key=lambda c: (born(c), _code_key(c["code"]))),
-            "others": sorted(others.values(), key=lambda c: _code_key(c["code"]))}
+            "others": sorted(others.values(), key=lambda c: _code_key(c["code"])),
+            "line": _line(conn, person_id)}
 
 
 def _code_key(code: str):
