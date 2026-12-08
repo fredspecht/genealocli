@@ -375,7 +375,7 @@ show S1
 show C1
 ```
 
-Les fiches `show` sont dessinées par la console web (voir les captures du projet). Dans les fiches, le statut et la confiance forment une seule icône, le mot en infobulle : des barres de signal pour la confiance (4 barres allumées prouvée, 3 probable, 2 possible, 1 improbable), avec dans le coin haut gauche le symbole du statut, sans rond (retenue : ✓, proposée : points de suspension, écartée : ✕) ; l'icône est en noir et blanc, de la couleur du texte.
+Les fiches `show` sont dessinées par la console web (voir les captures du projet). Dans les fiches, le statut et la confiance forment une seule icône, le mot en infobulle : des barres de signal pour la confiance (4 barres allumées prouvée, 3 probable, 2 possible, 1 improbable), avec dans le coin haut gauche le symbole du statut, sans rond (retenue : ✓, proposée : ?, écartée : ✕) ; l'icône est en noir et blanc, de la couleur du texte.
 
 ## Points ouverts
 

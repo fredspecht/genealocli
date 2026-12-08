@@ -767,7 +767,7 @@ const period = (start, end) => (start && end ? `${start} jusqu'à ${end}` : star
  *  Given only one of the two, the sign or the bars alone. */
 const STATUS_SVG = {
   retained: '<path d="M2 6.4l2.6 2.6L10 3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-  proposed: '<g fill="currentColor"><circle cx="2.4" cy="6" r="1.35"/><circle cx="6" cy="6" r="1.35"/><circle cx="9.6" cy="6" r="1.35"/></g>',
+  proposed: '<path d="M3.6 4.1a2.4 2.4 0 1 1 3.4 2.2c-.7.35-1 .8-1 1.5v.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="10.5" r="1.1" fill="currentColor"/>',
   rejected: '<path d="M2.8 2.8l6.4 6.4M9.2 2.8l-6.4 6.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };
 const CONF_BARS = { proved: 4, probable: 3, possible: 2, improbable: 1 };
