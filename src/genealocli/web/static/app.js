@@ -966,10 +966,9 @@ function lifeLines(d) {
        UNSURE[x.status] ? el("span", { class: "ll-unsure" }, ` (${UNSURE[x.status]})`) : null]
     : null;
   const bar = (person, self) => {
-    // a relative read in an evidence that no person stands for yet: the
-    // button that creates the person, in place of its line
+    // a relative read in an evidence that no person stands for yet (its code
+    // M says so): the button that creates the person, in place of its line
     if (!self && person.mention) return [el("span", { class: "ll-text none" },
-      el("span", { class: "badge mention-only", title: "mention liée dans une preuve, sans personne" }, "sans personne"), " ",
       el("button", { type: "button", class: "fam-create", title: `person from ${person.code} proved`,
         onclick: (e) => { e.currentTarget.disabled = true; run(`person from ${person.code} proved`); } }, "Créer la personne"))];
     const p = self ? person : lineOf(person);

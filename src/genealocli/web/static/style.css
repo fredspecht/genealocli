@@ -612,5 +612,5 @@ table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decorati
 .ll-who .badge, .ll-who .sc-icon { margin-left: .35rem; }
 .ll-rel { font-size: var(--fs-xs); color: var(--dim); font-style: italic; margin-right: .4rem; }
 .ll-row.mention .ll-who { color: var(--dim); }
-.ll-text .fam-create { margin-left: .3rem; }
+.ll-text .fam-create { margin-left: 0; }
 .ll-marriage.left { left: 0; transform: none; color: var(--dim); font-style: italic; }
