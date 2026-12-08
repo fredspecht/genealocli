@@ -845,13 +845,11 @@ const extButton = (url) => el("a", { class: "ext-button", href: url, target: "_b
                                      title: `Ouvrir ${url} dans un nouvel onglet (hors de genealocli)` },
   "consulter", el("span", { class: "ext-arrow", "aria-hidden": "true" }, "↗"));
 
-/** Key facts of a person, shown as four milestones under its name. */
-const KEY_FACTS = [["Birth", "naissance"], ["Baptism", "baptême"], ["Death", "décès"], ["Burial", "inhumation"]];
 const CONFIDENCE_ORDER = ["proved", "probable", "possible", "improbable"];
 // a rejected conclusion is shown only in the Questions of show P (and in show Q)
 const STATUS_ORDER = ["retained", "proposed"];
 
-/** The conclusion a milestone shows, with its question ({k, q}): the retained one, else the most
+/** The key conclusion of a fact type for a person, with its question ({k, q}): the retained one, else the most
  *  confident proposed one, among the questions of that type (never a
  *  rejected one). A conclusion where the person has no role of their
  *  own (`own`: only the father in the birth of a child, a witness...) is not
@@ -895,45 +893,6 @@ function timeBetween(a, b) {
   if (days < 60 && !approx) return days === 1 ? "1 jour" : `${days} jours`;
   if (days < 365) return `${approx ? "≈ " : ""}${Math.max(1, Math.round(days / 30.44))} mois`;
   return yearsBetween(a, b);
-}
-
-/** Birth, baptism, death and burial as four milestones in a row: a pill
- *  with the full label, then the date and the place (no codes). The
- *  pill's colour is the confidence (dark green proved, light green probable,
- *  ochre possible, red improbable), its shape the status (filled retained,
- *  outlined proposed, grey dashed none). Each
- *  milestone starts its column, so the first one is on the left margin of the
- *  card; the time between two retained neighbours is written on the line. */
-const STATUS_FR = { retained: "retenue", proposed: "proposée" };
-const MILESTONE_LEGEND = "Couleur = confiance : vert foncé prouvée, vert clair probable, ocre possible, rouge improbable.\n"
-  + "Forme = statut : pleine retenue, contour proposée, gris pointillé aucune conclusion.";
-
-function lifeMilestones(d) {
-  const facts = KEY_FACTS.map(([type, label]) => {
-    const { k, q } = keyFact(d.questions, type, d.code) || {};
-    const date = k && k.start ? period(k.start, k.end) : null;
-    return { type, label, k, q, date, at: k && k.status === "retained" ? dateParts(date) : null };
-  });
-  const row = el("div", { class: "milestones" });
-  facts.forEach((f, i) => {
-    const k = f.k;
-    const cls = "ms " + (k ? `s-${k.status} c-${k.confidence}` : "s-none");
-    const what = k ? `${fr(f.type)} : conclusion ${STATUS_FR[k.status]}, ${fr(k.confidence)}` : `${fr(f.type)} : aucune conclusion`;
-    // the line to the next milestone, with the time between two retained ones
-    let seg = null;
-    if (i < facts.length - 1) {
-      const next = facts[i + 1];
-      const t = f.at && next.at ? timeBetween(f.at, next.at) : null;
-      seg = el("span", { class: "ms-seg" + (!k || !next.k ? " missing" : "") }, t ? el("span", { class: "ms-gap" }, t) : null);
-    }
-    row.append(el("div", { class: cls, title: `${what}\n\n${MILESTONE_LEGEND}` },
-      el("div", { class: "ms-head" }, el("span", { class: "ms-pill" }, f.label), seg),
-      k ? [
-        el("div", {}, f.date ? el("span", { class: "t-date" }, f.date) : el("span", { class: "dim" }, "date inconnue"),
-          k.place ? [", ", el("span", { class: "ms-place" }, k.place.label)] : null),
-      ] : el("div", { class: "dim" }, "—")));
-  });
-  return row;
 }
 
 /** Life lines of a person and their family, on one time axis: a bar from
@@ -1274,88 +1233,8 @@ const personLink = (code, name) => famLink(code, name || "(aucun nom conclu)");
 /** Link to a mention, the same pill (the code tells it from a person). */
 const mentionLink = (code, name) => famLink(code, name || "(sans nom)");
 
-/** Family of a person, as a tree: parents, the person (highlighted), each
- *  union (marriage date, spouse) and its children. Only the codes of the
- *  evidences of a link read in evidence alone are shown; a link not retained
- *  is greyed. */
-function famLife(p) {
-  const parts = [];
-  if (p.birth) parts.push(el("span", { class: "t-date", title: fr(p.birth.type) }, (p.birth.type === "Birth" ? "° " : "b. ") + p.birth.date));
-  if (p.death) parts.push(el("span", { class: "t-date", title: fr(p.death.type) }, (p.death.type === "Death" ? "† " : "(†) ") + p.death.date));
-  return parts.length ? el("span", { class: "row fam-life" }, parts) : null;
-}
-
-/** A link rests on conclusions (greyed when only proposed; their codes K are
- *  not shown) or, with no conclusion, on evidence only (codes E, greyed,
- *  "preuve seule"). */
+/** A link that rests on evidence only, with no conclusion. */
 const famOnlyEvidence = (x) => x && !x.status && ((x.evidence && x.evidence.length) || x.from === "evidence");
-const famCodes = (x) => {
-  // a marriage is one conclusion or evidence; a relative lists those of the link
-  const codes = (!x ? [] : !x.conclusions ? [x.code] : x.conclusions.length ? [] : (x.evidence || []))
-    .filter((c) => c && /^E\d/i.test(c));
-  return codes.length ? el("span", { class: "fam-k" }, codes.join(", ")) : null;
-};
-/** A relative read in an evidence that no person stands for yet: its
- *  mention, a badge, and a button that creates the person. */
-const famMention = (x) => x && x.mention
-  ? [el("span", { class: "badge mention-only", title: "mention liée dans une preuve, sans personne" }, "sans personne"),
-     el("button", { type: "button", class: "fam-create", title: `person from ${x.code} proved`,
-       onclick: (e) => { e.currentTarget.disabled = true; run(`person from ${x.code} proved`); } },
-       "Créer la personne")]
-  : null;
-const famBadges = (x) => x && x.mention ? famMention(x) : famOnlyEvidence(x)
-  ? el("span", { class: "badge evidence-only", title: "lien lu dans une preuve, sans conclusion" }, "preuve seule")
-  : x && x.status && x.status !== "retained" ? badges(x.status, x.confidence) : null;
-const famOff = (x) => (x && x.mention ? " mention-only" : famOnlyEvidence(x) ? " off evidence-only"
-  : x && x.status && x.status !== "retained" ? " off" : "");
-
-function renderFamily(d) {
-  const f = { parents: [], unions: [], siblings: [], others: [], ...(d.family || {}) };
-  const head = el("h4", {}, "Famille");
-  if (!f.parents.length && !f.unions.length && !f.siblings.length && !f.others.length)
-    return [head, el("div", { class: "empty" }, NONE)];
-  const others = f.others.length ? el("table", { class: "fam-others" }, el("tbody", {}, f.others.map((o, i) =>
-    el("tr", { class: famOff(o).trim() }, el("td", { class: "fam-role" }, i ? "" : "autres liens"),
-      el("td", { class: "rel" }, o.label),
-      el("td", {}, el("span", { class: "row" }, famLink(o.code, famName(o)), famLife(o))),
-      el("td", {}, el("span", { class: "row" }, famCodes(o), famBadges(o))))))) : null;
-  const siblings = f.siblings.map((c) => el("li", {},
-    el("div", { class: "tn" + famOff(c) },
-      famLink(c.code, famName(c)), famLife(c), famBadges(c), famCodes(c))));
-
-  const me = el("li", {}, el("div", { class: "tn current" }, famLink(d.code, d.name || "(aucun nom conclu)")));
-  if (f.unions.length) {
-    me.append(el("ul", {}, f.unions.map((u) => {
-      const m = u.marriage;
-      const s = u.spouse;
-      const li = el("li", {}, el("div", { class: "tn" + famOff(m) },
-        el("span", { class: "fam-ring", title: "union" }, "x"),
-        m && m.date ? el("span", { class: "t-date" }, m.date) : null,
-        !m ? el("span", { class: "dim" }, "sans mariage connu") : null,
-        s ? [famLink(s.code, famName(s)), famLife(s), famMention(s)]
-          : el("span", { class: "dim" }, "autre parent inconnu"),
-        famBadges(m), famCodes(m)));
-      if (u.children.length) {
-        li.append(el("ul", {}, u.children.map((c) => el("li", {},
-          el("div", { class: "tn" + famOff(c) }, famLink(c.code, famName(c)),
-            famLife(c), famBadges(c), famCodes(c))))));
-      }
-      return li;
-    })));
-  }
-
-  let root;
-  if (f.parents.length) {
-    root = el("li", {}, el("div", { class: "tn" },
-      f.parents.flatMap((p, i) => [i ? el("span", { class: "fam-ring" }, "x") : null,
-        el("span", { class: "row" + famOff(p) }, famLink(p.code, famName(p)),
-          famBadges(p), famCodes(p))])));
-    root.append(el("ul", {}, me, siblings));
-  } else {
-    root = el("li", {}, el("div", { class: "tn" }, el("span", { class: "dim" }, "parents inconnus")), el("ul", {}, me, siblings));
-  }
-  return [head, el("ul", { class: "chain-tree fam-tree" }, root), ...(others ? [others] : [])];
-}
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 

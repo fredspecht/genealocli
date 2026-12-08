@@ -170,10 +170,6 @@ html.serif th, html.serif table.pq th, html.serif table.pm th {
 }
 html.serif table.pq td, html.serif table.pm td { border-bottom: 1px solid var(--rule); }
 
-/* show P timeline: the dot and label of style.css, the label in small caps */
-html.serif .ms-pill { font-weight: 400; font-size: var(--fs-base); text-transform: none; font-variant-caps: all-small-caps; letter-spacing: .05em; }
-html.serif .ms-pill::before { width: .6em; height: .6em; }
-html.serif .ms-gap, html.serif .ms-place { font-style: italic; }
 
 /* show P life lines: small caps group titles, warmer bars, italic places */
 html.serif .lifelines { --bar: #cfc6b4; }
