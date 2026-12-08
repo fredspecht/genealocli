@@ -1129,7 +1129,8 @@ const kinAnswer = (k, about) => (k.relations || []).flatMap((x) =>
   : about.includes(x.person) ? [personLink(x.to, x.to_name)] : relationLine(x));
 
 /** Questions of a person: every conclusion of a question on its own row,
- *  retained first, then proposed, then rejected (greyed), in creation order
+ *  retained first, then proposed (light grey), then rejected (light grey,
+ *  struck through), in creation order
  *  within a status; the question is written once, over all its rows. Each
  *  row gives the conclusion, its status, its confidence and its evidences
  *  (code and date) grouped by stance, one line each (soutenue par, then
@@ -1179,7 +1180,7 @@ function personQuestions(questions) {
           q.asks || (q.fact_type === "Relationship" ? q.label : fr(q.fact_type)))));
       if (!ks.length) return [el("tr", { class: "pq-first pq-last" }, qCell,
         el("td", { colspan: 2 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—"))];
-      return ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 ? "pq-last" : null, k.status === "rejected" ? "off k-rejected" : null].filter(Boolean).join(" ") || null },
+      return ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 ? "pq-last" : null, k.status === "rejected" ? "off k-rejected" : k.status === "proposed" ? "off" : null].filter(Boolean).join(" ") || null },
         i ? null : qCell,
         conclusionCell(k, q),
         el("td", { class: "pq-st" }, badges(k.status, k.confidence)),
@@ -1664,7 +1665,7 @@ function renderQuestion(q) {
       svg.append(p);
     };
     for (const k of q.conclusions) {
-      const off = k.status === "rejected" ? " off" : "";
+      const off = k.status !== "retained" ? " off" : "";
       curve(box("Q"), box(k.code), `fl-line${off}`);
       for (const e of k.evidence)
         curve(box(k.code), box(e.code), `fl-${e.stance}${e.main ? " main" : ""}${off}`);
@@ -1695,6 +1696,7 @@ function renderQuestion(q) {
       el("span", {}, el("i", { class: "fl-key refutes" }), "réfute"),
       el("span", {}, el("i", { class: "fl-key link" }), "lien entre conclusions"),
       el("span", {}, "trait épais : preuve principale"),
+      el("span", {}, "gris clair : conclusion proposée"),
       el("span", {}, el("s", {}, "barré"), " : conclusion écartée")));
   return card;
 }
