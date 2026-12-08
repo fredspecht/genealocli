@@ -515,6 +515,10 @@ class Executor:
             self._insert_date(n.start, "start", n.line, evidence=eid)
             self._insert_date(n.end, "end", n.line, evidence=eid)
             computed = []
+            for mid, _ in involvements:
+                person = self._retained_identification(mid)
+                if person:
+                    computed += self._conclude_evidences(mid, person[0], n.line, eid)
             for mid, _ in ages:
                 person = self._retained_identification(mid)
                 if person:
@@ -610,7 +614,9 @@ class Executor:
             if mention_id is not None:
                 # The conclusions already made from that mention's evidence, and
                 # those of its relationship evidences (on the questions above).
-                created[0].completions = self._complete_conclusions(mention_id, pid) or None
+                created[0].completions = (self._complete_conclusions(mention_id, pid)
+                                          + self._conclude_evidences(mention_id, pid, n.line)
+                                          ) or None
                 # A birth computed from the ages of the mention (rule 4 quater),
                 # once the Birth question exists.
                 created[-1].computed = self._births_from_ages(mention_id, pid) or None
@@ -695,6 +701,87 @@ class Executor:
         # The relationship evidences of the mention conclude their link.
         lines += relationships.conclude_mention(self.conn, mention)
         return lines
+
+    def _conclude_evidences(self, mention: str, person: str, line: int,
+                            evidence: Optional[str] = None) -> list:
+        """The mention has its person (retained identification): each fact
+        evidence where it holds the principal role (born, buried, worked as...)
+        makes a proposed, possible conclusion on the question of the same fact
+        type already linked to the person, taking from the evidence what
+        conclude would take (rule 5 sexies). Nothing is done when the person
+        has no such question, or when the evidence already supports or
+        refutes a conclusion of that type where the person takes part.
+        Returns the French lines of the message, {kind, text}."""
+        where, args = "i.id_mention = ?", [mention]
+        if evidence is not None:
+            where += " AND i.id_evidence = ?"
+            args.append(evidence)
+        rows = self.conn.execute(
+            "SELECT DISTINCT e.code, e.id_fact_type, f.label FROM involvement i"
+            " JOIN evidence e ON e.code = i.id_evidence JOIN fact_type f USING (id_fact_type)"
+            " JOIN role r ON r.id_role = i.id_role"
+            f" WHERE {where} AND f.label <> ? AND r.label IN ({','.join('?' * len(OWN_ROLES))})"
+            " ORDER BY e.code COLLATE code_order",
+            (*args, RELATIONSHIP, *sorted(OWN_ROLES))).fetchall()
+        lines = []
+        for eid, fact, fact_label in rows:
+            if self._one("SELECT 1 FROM conclusion k JOIN question q ON q.code = k.id_question"
+                         " JOIN conclusion_evidence ce ON ce.id_conclusion = k.code"
+                         " JOIN participation p ON p.id_conclusion = k.code"
+                         " WHERE q.id_fact_type = ? AND ce.id_evidence = ? AND p.id_person = ?",
+                         (fact, eid, person)):
+                continue        # already concluded (or completed, rule 5 ter)
+            question = self._person_question(person, fact, eid)
+            if question is None:
+                continue
+            qcode, qlabel = question
+            fake = dataclasses.make_dataclass("Auto", ["start", "end", "attributes", "line"])(
+                None, None, [], line)
+            inherit = self._inherit(eid, fact, fake, [], None, strict=False)
+            participants = inherit["participants"] or []
+            if person not in {p for p, _ in participants}:
+                continue        # the mention's role has no equivalent
+            kid = next_code(self.conn, "conclusion")
+            self.conn.execute(
+                "INSERT INTO conclusion (code, id_question, status, confidence, id_place,"
+                " id_main_evidence, participants_written, relations_written)"
+                " VALUES (?,?,'proposed','possible',?,?,0,0)",
+                (kid, qcode, inherit["place"], eid))
+            self.conn.execute("INSERT INTO conclusion_evidence VALUES (?,?,'supports')", (kid, eid))
+            for pid, role in dict.fromkeys(participants):
+                self.conn.execute("INSERT INTO participation VALUES (?,?,?)", (kid, pid, role))
+            if inherit["dates"]:
+                self.conn.execute(
+                    "INSERT INTO genealogical_date (id_calendar, id_conclusion, bound, year,"
+                    " month, day, qualifier, julian_day_min, julian_day_max)"
+                    " SELECT id_calendar, ?, bound, year, month, day, qualifier,"
+                    " julian_day_min, julian_day_max FROM genealogical_date"
+                    " WHERE id_evidence = ?", (kid, eid))
+            if inherit["attributes"]:
+                self.conn.execute(
+                    "INSERT INTO conclusion_attribute (id_conclusion, rank, id_attribute_type,"
+                    " value) SELECT ?, rank, id_attribute_type, value FROM evidence_attribute"
+                    " WHERE id_evidence = ?", (kid, eid))
+            title = f"{kid} · {qlabel}" if qlabel else kid
+            taken = " ; ".join(inherit["taken"])
+            lines.append({"kind": "ok", "text": f"conclu {title} d'après {eid}, proposée, "
+                                               f"possible" + (f" : {taken}" if taken else "")})
+            lines += [{"kind": "skip", "text": f"{kid} : {s.removesuffix(' : ajoutez at LIEU')}"}
+                      for s in inherit["skipped"]]
+        return lines
+
+    def _person_question(self, person: str, fact: int, evidence: str):
+        """(code, label) of the person's question of that fact type: the one
+        linked to the most persons of the evidence (a marriage of the two
+        spouses), else the first; None when the person has none."""
+        return self._one(
+            "SELECT q.code, q.label FROM question q JOIN question_person qp ON qp.id_question = q.code"
+            " WHERE qp.id_person = ? AND q.id_fact_type = ?"
+            " ORDER BY (SELECT COUNT(*) FROM question_person o JOIN identification d"
+            "  ON d.id_person = o.id_person AND d.status = 'retained'"
+            "  JOIN involvement i ON i.id_mention = d.id_mention AND i.id_evidence = ?"
+            "  WHERE o.id_question = q.code) DESC, q.code COLLATE code_order LIMIT 1",
+            (person, fact, evidence))
 
     def _births_from_ages(self, mention: str, person: str, evidence: Optional[str] = None) -> list:
         """The mention has its person (retained identification): each age
@@ -827,6 +914,7 @@ class Executor:
                     " justification) VALUES (?,?,?,?,?)",
                     (mid, pid, status, n.confidence, n.justification))
             completions = (self._complete_conclusions(mid, pid)
+                           + self._conclude_evidences(mid, pid, n.line)
                            + self._births_from_ages(mid, pid)) if status == "retained" else []
         verb = "updated" if exists else "added"
         return Changed(f"identification {n.mention} as {n.person} {verb} "
@@ -983,7 +1071,7 @@ class Executor:
                 for a, label, b in got["taken"]]
 
     def _inherit(self, evidence: str, fact: int, n: Conclude, written_participants,
-                 written_place) -> dict:
+                 written_place, strict: bool = True) -> dict:
         """What a conclusion takes from its main evidence. Each category
         (participants, date, place, attributes) is taken whole, unless the
         statement writes at least one clause of it. Same fact type: everything;
@@ -996,7 +1084,8 @@ class Executor:
         out = {"participants": None, "place": None, "dates": False, "attributes": False,
                "taken": [], "skipped": []}
         if not written_participants:
-            out["participants"] = self._inherit_participants(evidence, fact, same, n.line, out)
+            out["participants"] = self._inherit_participants(evidence, fact, same, n.line, out,
+                                                             strict)
         if not same:
             return out
         if n.start is None and n.end is None:
@@ -1046,7 +1135,7 @@ class Executor:
             " ORDER BY i.rowid", (evidence,))]
 
     def _inherit_participants(self, evidence: str, fact: int, same: bool, line: int,
-                              out: dict) -> list:
+                              out: dict, strict: bool = True) -> list:
         rows = self._evidence_roles(evidence)
         allowed = {r[0]: (r[1], r[2]) for r in self.conn.execute(
             "SELECT r.id_role, r.label, r.kinship FROM fact_type_role f JOIN role r USING (id_role)"
@@ -1063,7 +1152,7 @@ class Executor:
             target_label = allowed[target][0] if target in allowed else label
             person = self._retained_identification(mention)
             if person is None:
-                if target_label in OWN_ROLES:
+                if strict and target_label in OWN_ROLES:
                     self._error(f"mention {mention} ({label}) of evidence {evidence} has no "
                                 f"retained identification: first write 'identify {mention} as "
                                 f"PERSON retained ...', or write the participants "
@@ -1121,6 +1210,7 @@ class Executor:
                     "UPDATE identification SET status = ? WHERE id_mention = ? AND id_person = ?",
                     (status, mid, pid))
                 completions = (self._complete_conclusions(mid, pid)
+                               + self._conclude_evidences(mid, pid, n.line)
                                + self._births_from_ages(mid, pid)) if status == "retained" else []
             return Changed(f"identification {n.target} as {n.person} is now {status}", n.line,
                            completions=completions or None)
