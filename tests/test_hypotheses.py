@@ -40,10 +40,10 @@ def make():
 
 
 def test_parse_hypothesize_in_and_out_of_a_block():
-    s = parse('from Q3:\n    hypothesize on between 1796 and 1811 at L1 because "x" check "y"\n'
+    s = parse('from Q3:\n    hypothesize on between 1796 and 1811 at L1 because "x"\n'
               'hypothesize Q4 P2 as Father of P1 because "z"')
     h = s.statements[0].items[0]
-    assert isinstance(h, Hypothesize) and h.question is None and h.check == "y"
+    assert isinstance(h, Hypothesize) and h.question is None and h.because == "x"
     assert s.statements[1].question == "Q4" and s.statements[1].relations[0].relation == "Father"
 
 
@@ -54,6 +54,8 @@ def test_parse_hypothesize_in_and_out_of_a_block():
     ('from Q3:\n    hypothesize retained because "x"', "no status nor confidence"),
     ('confirm H1 supported by E1', "status or a confidence"),
     ('confirm H1 probable', "confirm needs a 'supported by'"),
+    # grammar 0.31: where to look is a search to do, `check` is no keyword
+    ('hypothesize Q3 on 1800 because "x" check "y"', "unexpected 'check'"),
 ])
 def test_syntax_errors(text, words):
     with pytest.raises(DslSyntaxError) as exc:
@@ -71,12 +73,12 @@ def test_hypothesis_is_not_a_conclusion():
     conn, ex = make()
     before = conn.execute("SELECT COUNT(*) FROM conclusion").fetchone()[0]
     (res,) = run(ex, 'from Q3:\n    @h = hypothesize on between 1796 and 1811 at @itt '
-                     'because "Dernier acte en 1796." check "Sépultures 1796-1811"')
+                     'because "Dernier acte en 1796."')
     assert (res.kind, res.code) == ("hypothesis", "H1")
     assert "Q3 Décès de Jean Specht : entre 1796 et 1811, Ittenheim — sans preuve" in res.inherited
     assert conn.execute("SELECT COUNT(*) FROM conclusion").fetchone()[0] == before
-    row = conn.execute("SELECT status, justification, next_step, id_place FROM hypothesis").fetchone()
-    assert tuple(row) == ("open", "Dernier acte en 1796.", "Sépultures 1796-1811", "L1")
+    row = conn.execute("SELECT status, justification, id_place FROM hypothesis").fetchone()
+    assert tuple(row) == ("open", "Dernier acte en 1796.", "L1")
     # the persons of the question take its principal role
     assert [tuple(r) for r in conn.execute(
         "SELECT hp.id_person, r.label FROM hypothesis_participant hp JOIN role r USING (id_role)")] \
@@ -137,13 +139,14 @@ def test_abandon_reopen():
 
 def test_show_p_and_show_q():
     conn, ex = make()
-    run(ex, 'from Q3:\n    hypothesize on about 1800 because "x" check "registres"\n'
-            '    hypothesize on before 1796 because "y"')
+    run(ex, 'from Q3:\n    hypothesize on about 1800 because "x"\n'
+            '    hypothesize on before 1796 because "y"\n'
+            '    search "registres" for H1')
     run(ex, 'abandon H2 refuted by @res')
     d = person_dossier(conn, "P1", "P1")
     q3 = next(q for q in d.questions if q["code"] == "Q3")
     assert [(h["code"], h["status"]) for h in q3["hypotheses"]] == [("H1", "open"), ("H2", "abandoned")]
-    assert q3["hypotheses"][0]["check"] == "registres"
+    assert [x["code"] for x in q3["hypotheses"][0]["searches"]] == ["R1"]
     assert q3["hypotheses"][1]["refuted_by"][0]["date"] == "02/03/1796"
     sheet = question_sheet(conn, "Q3", "Q3")
     assert [h["code"] for h in sheet.hypotheses] == ["H1", "H2"]
@@ -174,12 +177,13 @@ def test_not_in_family_nor_timeline():
 def test_list_hypotheses():
     conn, ex = make()
     run(ex, 'from Q3:\n    hypothesize on before 1796 because "y"\n'
-            '    hypothesize on about 1800 at @itt because "x" check "registres"')
+            '    hypothesize on about 1800 at @itt because "x"\n'
+            '    search "registres" for H2')
     run(ex, 'abandon H1')
     (t,) = run(ex, "list hypotheses of P1")
     assert t.title == "Hypothèses de P1"
     assert [r[0] for r in t.rows] == ["H2", "H1"]          # open first
-    assert t.rows[0][3:] == ("vers 1800, Ittenheim", "ouverte", "registres")
+    assert t.rows[0][3:] == ("vers 1800, Ittenheim", "ouverte", "R1")
 
 
 def test_undo_hypothesize_and_confirm():
@@ -212,6 +216,6 @@ def test_schema_10_base_is_upgraded(tmp_path):
     dates = raw.execute("SELECT COUNT(*) FROM genealogical_date").fetchone()[0]
     raw.close()
     conn = connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 11
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 12
     assert conn.execute("SELECT COUNT(*) FROM genealogical_date").fetchone()[0] == dates
     run(Executor(conn), 'from Q3:\n    hypothesize on 1800 because "x"')

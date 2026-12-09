@@ -38,7 +38,7 @@ function el(tag, attrs = {}, ...children) {
     else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
     else node.setAttribute(k, v);
   }
-  for (const c of children.flat()) {
+  for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
     node.append(c instanceof Node ? c : document.createTextNode(String(c)));
   }
@@ -78,7 +78,7 @@ function codeLink(code, text) {
 }
 
 function clickCommand(code, kind) {
-  if (["person", "source", "citation", "mention", "evidence", "question", "hypothesis"].includes(kind)) return `show ${code}`;
+  if (["person", "source", "citation", "mention", "evidence", "question", "hypothesis", "search", "note"].includes(kind)) return `show ${code}`;
   return null;
 }
 
@@ -814,7 +814,9 @@ function renderMarked(target, tokens, span) {
 }
 
 const CODE_COLUMNS = new Set(["code", "source", "dans", "retenue", "citation"]);
-const WIDE_COLUMNS = new Set(["titre", "texte", "référence", "libellé"]);
+const WIDE_COLUMNS = new Set(["titre", "texte", "référence", "libellé", "recherche"]);
+// columns that hold codes among other words (lists of codes, « S3 Sépultures… »)
+const LINKED_COLUMNS = new Set(["questions", "pour", "citations", "recherche", "à faire"]);
 
 function renderTable(t) {
   const wrap = el("div", {},
@@ -828,7 +830,8 @@ function renderTable(t) {
     el("thead", {}, el("tr", {}, cols.map((c) => el("th", {}, c)))),
     el("tbody", {}, t.rows.map((row) => el("tr", {}, cols.map((c) => {
       const v = row[c];
-      const cell = CODE_COLUMNS.has(c) ? codeLink(v) : typeof v === "string" ? freeText(v) : (v ?? "");
+      const cell = CODE_COLUMNS.has(c) ? codeLink(v) : LINKED_COLUMNS.has(c) && typeof v === "string" ? linkify(v)
+        : typeof v === "string" ? freeText(v) : (v ?? "");
       return el("td", { class: WIDE_COLUMNS.has(c) ? "wide" : null }, cell);
     })))));
   wrap.append(el("div", { class: "table-wrap" }, table));
@@ -1234,15 +1237,19 @@ function personQuestions(questions) {
       const qCell = el("td", { class: "pq-q" },
         el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" },
           // a kinship question gives the link it asks for: « Père »
-          q.asks || (q.fact_type === "Relationship" ? q.label : fr(q.fact_type)))));
+          q.asks || (q.fact_type === "Relationship" ? q.label : fr(q.fact_type)))),
+        q.journal ? questionState(q.journal.state) : null);
       const hs = q.hypotheses || [];
-      qCell.rowSpan = Math.max(ks.length, 1) + hs.length;
+      const jRow = journalRow(q.journal);
+      const last = jRow ? -1 : hs.length - 1;     // the journal row ends the question
+      qCell.rowSpan = Math.max(ks.length, 1) + hs.length + (jRow ? 1 : 0);
       const hRows = hs.map((h, i) => hypothesisRow(h, q, [i ? null : "h-first",
-        i === hs.length - 1 ? "pq-last" : null]));
-      if (!ks.length) return [el("tr", { class: hs.length ? "pq-first" : "pq-first pq-last" }, qCell,
+        i === last ? "pq-last" : null]));
+      if (jRow) hRows.push(jRow);
+      if (!ks.length) return [el("tr", { class: hs.length || jRow ? "pq-first" : "pq-first pq-last" }, qCell,
         el("td", { colspan: 2 }, el("span", { class: "pq-none" }, "aucune conclusion")), el("td", { class: "dim" }, "—")),
         ...hRows];
-      return [...ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 && !hs.length ? "pq-last" : null, k.status === "rejected" ? "off k-rejected" : k.status === "proposed" ? "off" : null].filter(Boolean).join(" ") || null },
+      return [...ks.map((k, i) => el("tr", { class: [i ? null : "pq-first", i === ks.length - 1 && !hs.length && !jRow ? "pq-last" : null, k.status === "rejected" ? "off k-rejected" : k.status === "proposed" ? "off" : null].filter(Boolean).join(" ") || null },
         i ? null : qCell,
         conclusionCell(k, q),
         el("td", { class: "pq-st" }, badges(k.status, k.confidence)),
@@ -1287,10 +1294,18 @@ function hypothesisEvidence(h) {
   const out = [];
   if (h.refuted_by.length) out.push(el("div", { class: "pq-evl refutes" }, el("span", { class: "pq-stance" }, "réfutée par"),
     h.refuted_by.flatMap((e, i) => [i ? el("span", { class: "pm-sep" }, "·") : null,
-      el("span", { class: "pq-ev" }, codeLink(e.code), e.date ? el("span", { class: "t-date" }, e.date) : null)])));
+      el("span", { class: "pq-ev" }, e.search ? rCode(e.code) : codeLink(e.code),
+        e.search ? el("span", { class: "dim" }, "néant") : null,
+        e.date ? el("span", { class: "t-date" }, e.date) : null)])));
   else out.push(el("div", { class: "h-none" }, "aucune preuve"));
-  if (h.check && h.status === "open") out.push(el("div", { class: "h-check" }, el("b", {}, "à chercher : "), freeText(h.check)));
+  if (h.status === "open") out.push(...hypothesisSearches(h));
   return out;
+}
+
+/** The searches to do (or pending) meant to check an open hypothesis. */
+function hypothesisSearches(h) {
+  return (h.searches || []).map((x) => el("div", { class: "h-check" },
+    el("b", {}, x.result === "pending" ? "en attente : " : "à faire : "), rCode(x.code), " ", linkify(x.what)));
 }
 
 function hypothesisRow(h, q, extra) {
@@ -1299,6 +1314,111 @@ function hypothesisRow(h, q, extra) {
     el("td", {}, el("span", { class: "pq-k" }, hCode(h.code), hypothesisFacts(h, q)), hypothesisLines(h, q, "pq-sub")),
     el("td", { class: "pq-st" }, hTag("hypothèse"), el("span", { class: "h-state" }, H_STATE[h.status])),
     el("td", {}, hypothesisEvidence(h)));
+}
+
+// ------------------------------------------------------------------ research log
+
+/** The research log of a question (grammar 0.31): its state under its
+ *  label, then a foldable « Journal » row that closes the question in the
+ *  Questions of show P: the searches to do first, then the dated entries,
+ *  newest first (searches done or pending, notes, what happened to the
+ *  conclusions, hypotheses and the question). Show Q draws the same table. */
+const SEARCH_RESULT = { found: "trouvé", nothing: "néant", pending: "en attente", unavailable: "lacune" };
+const rCode = (code) => el("span", { class: "r-code" }, codeLink(code));
+const rRes = (result) => el("span", { class: `r-res r-${result || "todo"}` }, result ? SEARCH_RESULT[result] : "à faire");
+const jTag = (text, cls = "") => el("span", { class: `j-tag ${cls}` }, text);
+
+function questionState(st) {
+  if (!st) return null;
+  let sub = null;
+  if (st.state === "open") sub = [st.todo ? `${st.todo} à faire` : null, st.pending ? `${st.pending} en attente` : null].filter(Boolean).join(" · ") || null;
+  else if (st.state === "closed" && st.date) sub = `le ${st.date}`;
+  else if (st.state === "suspended" && st.date) sub = `depuis le ${st.date}`;
+  const title = st.reason ? `« ${st.reason} »` : null;
+  return el("div", { class: "qs" }, el("span", { class: `qs-chip qs-${st.state}`, title }, st.label),
+    sub ? el("span", { class: "qs-sub" }, sub) : null);
+}
+
+function searchWhat(s) {
+  const out = [];
+  if (s.source) out.push(codeLink(s.source.code), " ", s.source.title);
+  if (s.source && s.label) out.push(" : ");
+  if (s.label) out.push(...freeText(s.label));
+  const ref = s.source ? [s.source.repository, s.source.reference].filter(Boolean).join(" · ") : "";
+  if (s.locator || ref) out.push(" ", el("span", { class: "dim" }, `(${[s.locator, ref].filter(Boolean).join(" · ")})`));
+  return out;
+}
+
+function searchText(s) {
+  return [
+    ...searchWhat(s),
+    s.citations.length ? [" → ", codeList(s.citations)] : null,
+    s.hypotheses.length ? [" pour ", ...s.hypotheses.flatMap((c, i) => [i ? ", " : "", hCode(c)])] : null,
+    s.refutes && s.refutes.length ? [el("span", { class: "dim" }, " · réfute "), ...s.refutes.flatMap((c, i) => [i ? ", " : "", hCode(c)])] : null,
+    s.note ? el("div", { class: "r-note" }, freeText(s.note)) : null,
+  ];
+}
+
+function eventText(e) {
+  const out = [];
+  if (e.text) out.push(e.text);
+  if (e.subject === "question" && e.kind === "created") return out;
+  if (e.conclusion) out.push(out.length ? " · " : "", "devenue ", codeLink(e.conclusion));
+  if (e.refuted_by && e.refuted_by.length) out.push(out.length ? " · " : "", "réfutée par ", codeList(e.refuted_by));
+  if (e.detail) out.push(el("div", { class: "r-note" }, "« ", freeText(e.detail), " »"));
+  return out;
+}
+
+function journalLines(j) {
+  const rows = j.todo.map((s) => el("tr", { class: "j-todo" }, el("td", { class: "jd" }), el("td", { class: "jk" }, rCode(s.code)),
+    el("td", { class: "jr" }, rRes(null)), el("td", {}, searchText(s))));
+  if (j.todo.length && j.entries.length) rows.push(el("tr", { class: "j-sep" }, el("td", { colspan: 4 })));
+  for (const e of j.entries) {
+    let code = null, tag, body;
+    if (e.type === "search") { code = rCode(e.code); tag = rRes(e.result); body = searchText(e); }
+    else if (e.type === "note") { code = rCode(e.code); tag = jTag("note"); body = freeText(e.text); }
+    else {
+      code = e.code ? (e.subject === "hypothesis" ? hCode(e.code) : codeLink(e.code)) : null;
+      tag = jTag(e.label, `j-${e.subject} j-${e.kind}`);
+      body = eventText(e);
+    }
+    rows.push(el("tr", { class: `j-${e.type}` }, el("td", { class: "jd" }, e.date), el("td", { class: "jk" }, code),
+      el("td", { class: "jr" }, tag), el("td", {}, body)));
+  }
+  return el("table", { class: "jl" }, el("tbody", {}, rows));
+}
+
+function journalSummary(j) {
+  const st = j.state;
+  const parts = [];
+  if (j.todo.length || st.pending) parts.push([j.todo.length ? `${j.todo.length} à faire` : null, st.pending ? `${st.pending} en attente` : null].filter(Boolean).join(", "));
+  if (j.entries.length) {
+    const dates = j.entries.map((e) => e.date).filter(Boolean);
+    const span = dates.length && dates[dates.length - 1] !== dates[0] ? ` du ${dates[dates.length - 1]} au ${dates[0]}` : dates.length ? ` le ${dates[0]}` : "";
+    parts.push(`${plural(j.entries.length, "entrée")}${span}`);
+  }
+  if (st.state === "closed") parts.push(`résolue${st.date ? ` le ${st.date}` : ""}${st.reason ? ` : « ${st.reason} »` : ""}`);
+  if (st.state === "suspended") parts.push(`en sommeil${st.reason ? ` : « ${st.reason} »` : ""}`);
+  return parts.join(" · ");
+}
+
+/** The foldable « Journal » row of a question in show P, or null. Unfolded
+ *  when the question is in progress and has searches to do. */
+function journalRow(j) {
+  if (!j || (!j.todo.length && !j.entries.length)) return null;
+  const open = j.state.state === "open" && j.todo.length > 0;
+  const body = el("div", { class: "j-body" }, journalLines(j));
+  const arrow = el("span", { class: "j-arrow" }, open ? "▾" : "▸");
+  body.hidden = !open;
+  const toggle = el("div", { class: "j-toggle", tabindex: "0", role: "button", "aria-expanded": String(open),
+    onclick: () => flip(), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } } },
+    arrow, " ", el("b", {}, "Journal"), " · ", journalSummary(j));
+  function flip() {
+    body.hidden = !body.hidden;
+    arrow.textContent = body.hidden ? "▸" : "▾";
+    toggle.setAttribute("aria-expanded", String(!body.hidden));
+  }
+  return el("tr", { class: "j-row pq-last" }, el("td", { colspan: 3 }, el("div", { class: "j-wrap" }, toggle, body)));
 }
 
 const SEX = { M: "masculin", F: "féminin" };
@@ -1429,6 +1549,16 @@ function renderSource(s) {
 
   card.append(...renderChain(s.chain, { kind: "source", code: s.code }));
 
+  // the searches made in the source, the negative ones too (grammar 0.31)
+  if (s.searches && s.searches.length) {
+    card.append(el("h4", {}, "Recherches"), el("table", { class: "jl" }, el("tbody", {}, s.searches.map((x) =>
+      el("tr", {}, el("td", { class: "jd" }, x.date || ""), el("td", { class: "jk" }, rCode(x.code)),
+        el("td", { class: "jr" }, rRes(x.result)),
+        el("td", {}, x.question_labels.flatMap((q, i) => [i ? ", " : "", codeLink(q.code), " ", q.label]),
+          x.locator || x.label ? el("span", { class: "dim" }, ` · ${[x.label, x.locator].filter(Boolean).join(" · ")}`) : null,
+          x.citations.length ? [" → ", codeList(x.citations)] : null,
+          x.note ? el("div", { class: "r-note" }, freeText(x.note)) : null))))));
+  }
   return card;
 }
 
@@ -1604,11 +1734,15 @@ function renderQuestion(q) {
         ? [el("span", { class: "row" }, codeLink(retained.code), conclusionFacts(retained), el("span", { class: "dim" }, `· ${fr(retained.confidence)}`)),
            ...relationLines(retained, "dim q-rel")]
         : "—"),
-      cardField("état", count)));
+      cardField("contenu", count),
+      q.journal ? cardField("recherche", [questionState(q.journal.state),
+        q.journal.state.reason ? el("span", { class: "dim" }, ` « ${q.journal.state.reason} »`) : null]) : null));
+  const journal = q.journal && (q.journal.todo.length || q.journal.entries.length)
+    ? [el("h4", {}, "Journal"), journalLines(q.journal)] : [];
 
   card.append(el("h4", {}, "Cheminement"));
   if (!q.conclusions.length && !hyps.length) {
-    card.append(el("div", { class: "empty" }, "Aucune conclusion pour cette question."));
+    card.append(el("div", { class: "empty" }, "Aucune conclusion pour cette question."), ...journal);
     return card;
   }
 
@@ -1637,7 +1771,7 @@ function renderQuestion(q) {
     el("div", { class: "fl-l1" }, hTag(H_STATE[h.status]),
       h.status === "confirmed" && h.conclusion ? el("span", { class: "dim h-small" }, "devenue ", codeLink(h.conclusion)) : null),
     hypothesisLines(h, q, "fl-why"),
-    h.check && h.status === "open" ? el("div", { class: "h-check" }, el("b", {}, "à chercher : "), freeText(h.check)) : null);
+    h.status === "open" ? hypothesisSearches(h) : null);
 
   const eNode = (e) => node(e.code, "fl-e",
     el("div", { class: "fl-l1" }, codeLink(e.code), el("b", {}, fr(e.fact_type))),
@@ -1760,7 +1894,8 @@ function renderQuestion(q) {
       el("span", {}, "gris clair : conclusion proposée"),
       el("span", {}, el("s", {}, "barré"), " : conclusion écartée"),
       hyps.length ? el("span", {}, el("i", { class: "fl-key hbox" }), "hypothèse : aucune preuve ne la soutient") : null,
-      hyps.length ? el("span", {}, el("i", { class: "fl-key hyp" }), "hypothèse posée sur la question") : null));
+      hyps.length ? el("span", {}, el("i", { class: "fl-key hyp" }), "hypothèse posée sur la question") : null),
+    ...journal);
   return card;
 }
 

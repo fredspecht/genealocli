@@ -670,6 +670,7 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
             "about": _question_about(conn, r["code"]),
             "conclusions": _conclusions_for(conn, r["code"]),
             "hypotheses": hypotheses_for(conn, r["code"]),
+            "journal": question_journal(conn, r["code"]),
         })
     dossier.family = person_family(conn, person_id)
     dossier.sex = person_sex(conn, person_id)
@@ -1002,6 +1003,7 @@ def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
     sheet.conclusions = conclusions
     sheet.linked = [_conclusion_summary(conn, c) for c in others]
     sheet.hypotheses = hypotheses_for(conn, question_id)
+    sheet.journal = question_journal(conn, question_id)
 
     seen = []
     for k in conclusions:
@@ -1010,7 +1012,7 @@ def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
                 seen.append(e["code"])
     for h in sheet.hypotheses:          # the evidences that refute an hypothesis
         for e in h["refuted_by"]:
-            if e["code"] not in seen:
+            if e["code"] not in seen and not e.get("search"):
                 seen.append(e["code"])
     for eid in seen:
         (e,) = _evidences(conn, "e.code = ?", eid)
@@ -1041,7 +1043,7 @@ def hypotheses_for(conn, question_id: str) -> list:
     abandoned, in creation order within a status."""
     out = []
     for r in conn.execute(
-            "SELECT h.code, h.status, h.justification, h.next_step, h.description,"
+            "SELECT h.code, h.status, h.justification, h.description,"
             " h.abandon_reason, h.id_conclusion, k.status AS k_status,"
             " pl.code AS place_code, pl.label AS place_label"
             " FROM hypothesis h LEFT JOIN place pl ON pl.code = h.id_place"
@@ -1069,7 +1071,14 @@ def hypotheses_for(conn, question_id: str) -> list:
                 " ORDER BY x.rowid", (hid,))],
             "attributes": _attributes(conn, "hypothesis", hid),
             "note": r["description"], "because": r["justification"],
-            "check": r["next_step"], "abandon_reason": r["abandon_reason"],
+            "abandon_reason": r["abandon_reason"],
+            # the searches meant to check it that are still to do or pending
+            "searches": [{"code": x[0], "result": x[1], "what": search_what(_search_row(conn, x[0]))}
+                         for x in conn.execute(
+                "SELECT r.code, r.result FROM research_hypothesis rh JOIN research r"
+                " ON r.code = rh.id_research WHERE rh.id_hypothesis = ?"
+                " AND (r.result IS NULL OR r.result = 'pending')"
+                " ORDER BY r.code COLLATE code_order", (hid,))],
             "conclusion": r["id_conclusion"], "conclusion_status": r["k_status"],
             "refuted_by": [{"code": e[0], "date": (lambda d: d.get("start", {}).get("written")
                                                    or d.get("start", {}).get("text"))(
@@ -1077,7 +1086,13 @@ def hypotheses_for(conn, question_id: str) -> list:
                            for e in conn.execute(
                                "SELECT id_evidence FROM hypothesis_evidence"
                                " WHERE id_hypothesis = ? ORDER BY id_evidence COLLATE code_order",
-                               (hid,))],
+                               (hid,))]
+                          + [{"code": x[0], "date": dmy_iso(x[1]), "search": True}
+                             for x in conn.execute(
+                                 "SELECT r.code, r.done_on FROM hypothesis_research hr"
+                                 " JOIN research r ON r.code = hr.id_research"
+                                 " WHERE hr.id_hypothesis = ? ORDER BY r.code COLLATE code_order",
+                                 (hid,))],
         })
     out.sort(key=lambda h: _HYPOTHESIS_ORDER.get(h["status"], 3))   # stable
     return out
@@ -1138,12 +1153,16 @@ def list_hypotheses(conn: sqlite3.Connection, person_id: Optional[str],
         " h.code COLLATE code_order", args)]
     rows = []
     for hid in codes:
-        r = conn.execute("SELECT h.status, q.code, q.label, h.next_step, h.id_conclusion"
+        r = conn.execute("SELECT h.status, q.code, q.label, h.id_conclusion"
                          " FROM hypothesis h JOIN question q ON q.code = h.id_question"
                          " WHERE h.code = ?", (hid,)).fetchone()
-        state = _HYPOTHESIS_STATUS[r[0]] + (f" ({r[4]})" if r[0] == "confirmed" and r[4] else "")
-        rows.append((hid, r[1], r[2], hypothesis_text(conn, hid), state, r[3]))
-    return Table(title, ["code", "question", "libellé", "hypothèse", "état", "à chercher"],
+        state = _HYPOTHESIS_STATUS[r[0]] + (f" ({r[3]})" if r[0] == "confirmed" and r[3] else "")
+        todo = ", ".join(x[0] for x in conn.execute(
+            "SELECT r.code FROM research_hypothesis rh JOIN research r ON r.code = rh.id_research"
+            " WHERE rh.id_hypothesis = ? AND (r.result IS NULL OR r.result = 'pending')"
+            " ORDER BY r.code COLLATE code_order", (hid,)))
+        rows.append((hid, r[1], r[2], hypothesis_text(conn, hid), state, todo or None))
+    return Table(title, ["code", "question", "libellé", "hypothèse", "état", "à faire"],
                  rows, line)
 
 
@@ -1164,6 +1183,7 @@ def source_sheet(conn: sqlite3.Connection, source_id: str, code: str,
         sheet.citations.append({"code": c[0], "locator": c[1], "text": c[2],
                                 "mentions": c[3], "evidences": c[4]})
     sheet.chain = _chain(conn, code)
+    sheet.searches = source_searches(conn, source_id)
     return sheet
 
 
@@ -1242,3 +1262,214 @@ def linked_mentions(conn: sqlite3.Connection, person_id: str) -> list:
     for o in f["others"]:       # the kind of the person towards the other
         add(o, INVERSE.get(o["kind"], o["kind"]))
     return sorted(found.values(), key=lambda x: _code_key(x["mention"]))
+
+
+# ---------------------------------------------------------------------------
+# Research log (grammar 0.31): searches (R), notes (N), events, state of a
+# question. Read by the Questions of show P (the Journal of each question),
+# show Q, show S, `list searches` and `list todo`.
+# ---------------------------------------------------------------------------
+
+SEARCH_RESULT = {"found": "trouvé", "nothing": "néant", "pending": "en attente",
+                 "unavailable": "lacune", None: "à faire"}
+
+
+def dmy_iso(iso: Optional[str]) -> Optional[str]:
+    """'2026-12-05' -> '05/12/2026'."""
+    if not iso:
+        return iso
+    y, m, d = iso[:10].split("-")
+    return f"{d}/{m}/{y}"
+
+
+def _search_row(conn, rid: str) -> dict:
+    r = conn.execute(
+        "SELECT r.code, r.id_source, s.title, s.repository, s.reference, r.label, r.locator,"
+        " r.result, r.done_on, r.description, r.recorded_at, r.rowid FROM research r"
+        " LEFT JOIN source s ON s.code = r.id_source WHERE r.code = ?", (rid,)).fetchone()
+    return {
+        "code": r[0],
+        "source": ({"code": r[1], "title": r[2], "repository": r[3], "reference": r[4]}
+                   if r[1] else None),
+        "label": r[5], "locator": r[6], "result": r[7], "date": dmy_iso(r[8]),
+        "iso": r[8], "note": r[9], "recorded_at": r[10], "seq": r[11],
+        "questions": [x[0] for x in conn.execute(
+            "SELECT id_question FROM research_question WHERE id_research = ?"
+            " ORDER BY id_question COLLATE code_order", (rid,))],
+        "hypotheses": [x[0] for x in conn.execute(
+            "SELECT id_hypothesis FROM research_hypothesis WHERE id_research = ?"
+            " ORDER BY id_hypothesis COLLATE code_order", (rid,))],
+        "citations": [x[0] for x in conn.execute(
+            "SELECT id_citation FROM research_citation WHERE id_research = ?"
+            " ORDER BY id_citation COLLATE code_order", (rid,))],
+        "refutes": [x[0] for x in conn.execute(
+            "SELECT id_hypothesis FROM hypothesis_research WHERE id_research = ?"
+            " ORDER BY id_hypothesis COLLATE code_order", (rid,))],
+    }
+
+
+def search_what(s: dict) -> str:
+    """« S15 Sépultures d'Ittenheim (1796-1811) » or the free label."""
+    what = f"{s['source']['code']} {s['source']['title']}" if s["source"] else s["label"]
+    if s["source"] and s["label"]:
+        what += f" : {s['label']}"
+    return what + (f" ({s['locator']})" if s["locator"] else "")
+
+
+def search_line(conn, rid: str) -> str:
+    """The creation message of a search, in French."""
+    s = _search_row(conn, rid)
+    head = SEARCH_RESULT[s["result"]] + (f" le {s['date']}" if s["date"] else "")
+    parts = [head, search_what(s)]
+    if s["citations"]:
+        parts.append("→ " + ", ".join(s["citations"]))
+    fors = []
+    for q in s["questions"]:
+        label = conn.execute("SELECT label FROM question WHERE code = ?", (q,)).fetchone()[0]
+        fors.append(f"{q} {label}")
+    parts.append("pour " + ", ".join(fors + s["hypotheses"]))
+    return " · ".join(parts)
+
+
+def _question_searches(conn, question_id: str) -> list:
+    return [_search_row(conn, r[0]) for r in conn.execute(
+        "SELECT id_research FROM research_question WHERE id_question = ?"
+        " ORDER BY id_research COLLATE code_order", (question_id,))]
+
+
+def question_state(conn, question_id: str, searches: Optional[list] = None) -> dict:
+    """État de la recherche : en cours, résolue (automatiquement : une
+    conclusion retenue et plus rien d'ouvert ; ou `close`), en sommeil."""
+    state, reason, on = conn.execute(
+        "SELECT state, state_reason, state_on FROM question WHERE code = ?",
+        (question_id,)).fetchone()
+    if searches is None:
+        searches = _question_searches(conn, question_id)
+    todo = sum(1 for s in searches if s["result"] is None)
+    pending = sum(1 for s in searches if s["result"] == "pending")
+    if state is None:
+        retained = conn.execute("SELECT 1 FROM conclusion WHERE id_question = ?"
+                                " AND status = 'retained'", (question_id,)).fetchone()
+        open_h = conn.execute("SELECT 1 FROM hypothesis WHERE id_question = ?"
+                              " AND status = 'open'", (question_id,)).fetchone()
+        state = "resolved" if retained and not open_h and not todo and not pending else "open"
+    label = {"open": "en cours", "resolved": "résolue", "closed": "résolue",
+             "suspended": "en sommeil"}[state]
+    return {"state": state, "label": label, "reason": reason, "date": dmy_iso(on),
+            "todo": todo, "pending": pending}
+
+
+_EVENT_LABELS = {
+    ("question", "created"): "question créée", ("question", "closed"): "résolue",
+    ("question", "suspended"): "mise en sommeil", ("question", "reopened"): "rouverte",
+    ("conclusion", "retained"): "retenue", ("conclusion", "proposed"): "proposée",
+    ("conclusion", "rejected"): "écartée",
+    ("hypothesis", "open"): "hypothèse ouverte", ("hypothesis", "confirmed"): "hypothèse confirmée",
+    ("hypothesis", "abandoned"): "hypothèse abandonnée",
+    ("hypothesis", "reopened"): "hypothèse rouverte",
+}
+
+
+def question_journal(conn, question_id: str) -> dict:
+    """Le journal d'une question : les démarches à faire, puis les entrées
+    datées, de la plus récente à la plus ancienne (démarches faites ou en
+    attente, notes, événements des conclusions, hypothèses et de la question)."""
+    searches = _question_searches(conn, question_id)
+    todo = [s for s in searches if s["result"] is None]
+    entries = []
+    for s in searches:
+        if s["result"] is not None:
+            entries.append({"type": "search", "sort": (s["iso"], s["recorded_at"], 1, s["seq"]),
+                            "date": s["date"], **s})
+    for code, text, dated, at, seq in conn.execute(
+            "SELECT code, text, dated, recorded_at, rowid FROM research_note WHERE id_question = ?",
+            (question_id,)):
+        entries.append({"type": "note", "sort": (dated, at, 1, seq), "date": dmy_iso(dated),
+                        "code": code, "text": text})
+    for on, at, subject, kind, code, detail, seq in conn.execute(
+            "SELECT happened_on, recorded_at, subject, kind, code, detail, id_event"
+            " FROM research_event WHERE id_question = ?", (question_id,)):
+        entry = {"type": "event", "sort": (on, at, 0, seq), "date": dmy_iso(on), "subject": subject,
+                 "kind": kind, "label": _EVENT_LABELS.get((subject, kind), kind),
+                 "code": code, "detail": detail, "text": None}
+        if subject == "conclusion" and code and conn.execute(
+                "SELECT 1 FROM conclusion WHERE code = ?", (code,)).fetchone():
+            entry["text"] = conclusion_text(conn, code) or None
+            if kind == "rejected":
+                entry["detail"] = conn.execute("SELECT justification FROM conclusion WHERE code = ?",
+                                               (code,)).fetchone()[0]
+        elif subject == "hypothesis" and code and conn.execute(
+                "SELECT 1 FROM hypothesis WHERE code = ?", (code,)).fetchone():
+            entry["text"] = hypothesis_text(conn, code) or None
+            if kind == "abandoned":
+                entry["refuted_by"] = [x[0] for x in conn.execute(
+                    "SELECT id_evidence FROM hypothesis_evidence WHERE id_hypothesis = ?"
+                    " UNION ALL SELECT id_research FROM hypothesis_research WHERE id_hypothesis = ?",
+                    (code, code))]
+            if kind == "confirmed":
+                entry["conclusion"] = conn.execute(
+                    "SELECT id_conclusion FROM hypothesis WHERE code = ?", (code,)).fetchone()[0]
+        entries.append(entry)
+    # newest first; on the same day, the last recorded first (stable sort)
+    entries.sort(key=lambda e: e["sort"], reverse=True)
+    for e in entries:
+        del e["sort"]
+    return {"todo": todo, "entries": entries,
+            "state": question_state(conn, question_id, searches)}
+
+
+def list_searches(conn: sqlite3.Connection, of: Optional[tuple], todo_only: bool,
+                  line: int = 0) -> Table:
+    """`list searches [of P|Q|S]`: the searches, newest first; `list todo`:
+    those to do or pending, grouped by repository (to prepare a visit)."""
+    sql = "SELECT r.code FROM research r"
+    args: tuple = ()
+    title = "À faire" if todo_only else "Démarches"
+    where = []
+    if of is not None:
+        kind, ident = of
+        if kind == "source":
+            where.append("r.id_source = ?")
+            args = (ident,)
+        elif kind == "question":
+            where.append("r.code IN (SELECT id_research FROM research_question WHERE id_question = ?)")
+            args = (ident,)
+        else:
+            where.append("r.code IN (SELECT rq.id_research FROM research_question rq"
+                         " JOIN question q ON q.code = rq.id_question WHERE "
+                         + _PERSON_QUESTIONS + ")")
+            args = (ident, ident, ident)
+        title += f" de {ident}"
+    if todo_only:
+        where.append("(r.result IS NULL OR r.result = 'pending')")
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    rows = [_search_row(conn, r[0]) for r in conn.execute(sql, args)]
+    if todo_only:
+        rows.sort(key=lambda s: ((s["source"] or {}).get("repository") or "~",
+                                 s["result"] is not None, _code_key(s["code"])))
+        return Table(title, ["dépôt", "code", "état", "recherche", "questions", "pour"],
+                     [((s["source"] or {}).get("repository") or "(sans dépôt)", s["code"],
+                       SEARCH_RESULT[s["result"]] + (f" depuis le {s['date']}" if s["date"] else ""),
+                       search_what(s), ", ".join(s["questions"]), ", ".join(s["hypotheses"]))
+                      for s in rows], line)
+    rows.sort(key=lambda s: (s["result"] is not None, s["iso"] or "", s["recorded_at"]),
+              reverse=True)
+    rows.sort(key=lambda s: s["result"] is not None)          # to do first, then newest first
+    return Table(title, ["code", "date", "résultat", "recherche", "questions", "citations", "note"],
+                 [(s["code"], s["date"], SEARCH_RESULT[s["result"]], search_what(s),
+                   ", ".join(s["questions"]), ", ".join(s["citations"]), s["note"])
+                  for s in rows], line)
+
+
+def source_searches(conn, source_id: str) -> list:
+    """The searches made in a source (show S), with their questions."""
+    out = []
+    for (rid,) in conn.execute("SELECT code FROM research WHERE id_source = ?", (source_id,)):
+        s = _search_row(conn, rid)
+        s["question_labels"] = [{"code": q, "label": conn.execute(
+            "SELECT label FROM question WHERE code = ?", (q,)).fetchone()[0]} for q in s["questions"]]
+        out.append(s)
+    out.sort(key=lambda s: (s["result"] is not None, s["iso"] or "", s["recorded_at"]), reverse=True)
+    out.sort(key=lambda s: s["result"] is not None)
+    return out

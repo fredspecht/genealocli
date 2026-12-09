@@ -64,7 +64,7 @@ def test_help_command_forms():
     assert help_for("help").kind == "index"
     assert help_for("aide créer une citation").topic.name == "citation"
     missing = help_for("help sorce")
-    assert missing.kind == "notfound" and missing.suggestions == ["source"]
+    assert missing.kind == "notfound" and missing.suggestions[0] == "source"
 
 
 def test_topic_and_index_data_for_the_web():
@@ -102,7 +102,8 @@ def _texts(text, conn, kind=None):
 
 
 def test_completion_follows_the_grammar(base):
-    assert _texts("list ", base) == ["citations", "evidences", "hypotheses", "places", "questions", "sources"]
+    assert _texts("list ", base) == ["citations", "evidences", "hypotheses", "places", "questions",
+                                     "searches", "sources", "todo"]
     assert sorted(_texts("list evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
     assert _texts("list citations of ", base) == ["S1", "S2"]
     assert _texts("list questions of ", base) == ["P1"]
@@ -120,7 +121,7 @@ def test_completion_in_blocks(base):
     assert _texts("from S1:\n    ", base) == ["citation", "from"]
     assert _texts("from C1:\n    ", base) == ["M1:", "mentions"]
     assert _texts("from C2:\n    ", base) == ["M2:", "mentions"]
-    assert _texts("from Q1:\n    ", base) == ["conclude", "hypothesize"]
+    assert _texts("from Q1:\n    ", base) == ["conclude", "hypothesize", "log", "search"]
     verbs = _texts("from C1:\n    M1:\n        ", base)
     assert verbs == ["baptized", "born", "buried", "died", "judged", "lived", "married",
                      "named", "sued", "testified", "worked"]
@@ -183,7 +184,7 @@ def test_completion_of_local_names_and_creation_blocks(base):
     assert _texts('source "x":\n    citation:\n        ', base) == ["mentions"]
     assert _texts('source "x":\n    citation:\n        mentions @a\n        ', base) == [
         "@a:", "mentions"]
-    assert _texts('question Birth "x" about P1:\n    ', base) == ["conclude", "hypothesize"]
+    assert _texts('question Birth "x" about P1:\n    ', base) == ["conclude", "hypothesize", "log", "search"]
     # a name defined earlier in the text being typed
     assert "@z" in _texts("from C1:\n    mentions @z\n    M1:\n        born @", base)
     # names of the session, offered where their kind is expected

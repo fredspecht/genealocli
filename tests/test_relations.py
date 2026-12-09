@@ -161,7 +161,7 @@ def test_version_4_base_is_upgraded(tmp_path):
     raw.commit()
     raw.close()
     conn = connect(str(path))
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 11
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 12
     # (the sex of the mentions came from the links, dropped with the table)
     assert conn.execute("SELECT COUNT(*) FROM relation_type").fetchone()[0] == len(RELATIONS)
     run(Executor(conn), "from C3:\n    M10:\n        named M10 as Daughter of M8")

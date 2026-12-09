@@ -459,11 +459,10 @@ TOPICS = (
 
     _T("hypothesize", "hypothesize : poser une hypothèse de recherche", "Couche conclusion",
        "une réponse envisagée à une question, sans aucune preuve : elle oriente la recherche",
-       signature='[@nom =] hypothesize [QUESTION] [clauses…] because "raisonnement" '
-                 '[check "où chercher"]',
-       syntax='[@nom =] hypothesize QUESTION [clauses…] because "…" [check "…"]\n'
+       signature='[@nom =] hypothesize [QUESTION] [clauses…] because "raisonnement"',
+       syntax='[@nom =] hypothesize QUESTION [clauses…] because "…"\n'
               'dans le bloc d\'une question (sans code de question) :\n'
-              '    [@nom =] hypothesize [clauses…] because "…" [check "…"]\n'
+              '    [@nom =] hypothesize [clauses…] because "…"\n'
               '\n'
               'clauses facultatives :\n'
               '           PERSONNE as ROLE   PERSONNE as LIEN of PERSONNE\n'
@@ -471,14 +470,15 @@ TOPICS = (
               '           given/family/nickname/occupation "…"   attribute TYPE "…"   note "…"\n'
               '\n'
               'confirm H… [STATUT] CONFIANCE [clauses…] supported by PREUVE… [because "…"]\n'
-              'abandon H… [refuted by PREUVE {, PREUVE}] [because "…"]\n'
+              'abandon H… [refuted by PREUVE|DÉMARCHE {, …}] [because "…"]\n'
               'reopen H…',
        text="Une hypothèse (code H…) n'est pas une conclusion : aucune preuve ne la "
             "soutient. Une conclusion exige une preuve, une hypothèse exige un "
             "raisonnement : because est obligatoire. Elle n'a ni confiance ni statut "
             "retenue, proposée, écartée (ils mesurent des preuves) : elle est ouverte, "
             "confirmée ou abandonnée. supported by, refuted by, un statut ou une "
-            "confiance y sont des erreurs. check \"…\" note où chercher. Sans "
+            "confiance y sont des erreurs. Où chercher est une démarche à faire : "
+            "search SOURCE for H1 (help search). Sans "
             "PERSONNE as ROLE, les personnes de la question prennent son rôle principal "
             "(enfant, défunt, titulaire ; époux ou épouse selon le sexe connu). "
             "Un lien (P7 as Father of P1) n'est permis que sur une question de type "
@@ -488,7 +488,7 @@ TOPICS = (
             "pas de l'hypothèse, car c'est la preuve qui fait foi ; l'hypothèse passe "
             "confirmée et renvoie à la conclusion (« devenue K7 ») ; le message signale "
             "l'écart entre l'hypothèse et la conclusion. abandon la clôt, avec les "
-            "preuves qui la réfutent ; reopen rouvre une hypothèse abandonnée (une "
+            "preuves qui la réfutent, ou les démarches qui n'ont rien trouvé (néant) ; reopen rouvre une hypothèse abandonnée (une "
             "hypothèse confirmée ne se rouvre pas : on agit sur sa conclusion). "
             "Rien n'est automatique : une preuve nouvelle ne confirme ni ne réfute une "
             "hypothèse d'elle-même. "
@@ -500,17 +500,91 @@ TOPICS = (
        examples=(
            'from Q3:\n'
            '    hypothesize on between 1796 and 1811 at L1\n'
-           '        because "Dernier acte connu à Ittenheim en 1796."\n'
-           '        check "Sépultures d\'Ittenheim 1796-1811"',
+           '        because "Dernier acte connu à Ittenheim en 1796."',
            'hypothesize Q4 P7 as Father of P1 because "Seul Specht marié à Ittenheim vers 1750."',
            'confirm H1 retained probable on 14/02/1803, at L1 supported by E50',
            'abandon H2 refuted by E36 because "Parrain le 02/03/1796."',
+           'abandon H5 refuted by R3',
            'reopen H2',
            'list hypotheses of P1',
        ),
-       see=("conclude", "question", "list", "show", "undo"),
+       see=("conclude", "question", "search", "list", "show", "undo"),
        aliases=("hypothesis", "hypothèse", "hypothèses", "hypotheses", "confirm",
-                "abandon", "reopen", "check", "piste", "confirmer", "abandonner")),
+                "abandon", "reopen", "piste", "confirmer", "abandonner")),
+
+    _T("search", "search, log, close, suspend : le journal de recherches", "Couche conclusion",
+       "noter les démarches (y compris sans résultat), ce qui reste à faire, des notes datées "
+       "et l'état d'une question",
+       signature='[@nom =] search SOURCE|"…"|R… [for QUESTION|H… {, …}] [locator "…"] '
+                 '[dated DATE] [found [C…] | nothing | pending | unavailable] [note "…"]',
+       syntax='[@nom =] search SOURCE [for QUESTION|HYPOTHÈSE {, …}] [locator "partie examinée"]\n'
+              '         [dated JJ/MM/AAAA] [found [CITATION {, CITATION}] | nothing | pending | unavailable]\n'
+              '         [note "…"]\n'
+              '[@nom =] search "ce qu\'on cherche, sans source" for QUESTION …\n'
+              'search R… [dated DATE] found|nothing|pending|unavailable [note "…"]\n'
+              'dans le bloc d\'une question (for facultatif) :\n'
+              '    search SOURCE …\n'
+              '    log "note" [dated DATE]\n'
+              '\n'
+              'log QUESTION "note" [dated DATE]\n'
+              'close QUESTION [because "synthèse"]\n'
+              'suspend QUESTION because "pourquoi la recherche attend"\n'
+              'reopen QUESTION\n'
+              'list todo [of PERSONNE | QUESTION | SOURCE]\n'
+              'list searches [of PERSONNE | QUESTION | SOURCE]',
+       text="Une démarche (code R…) dit : j'ai consulté (ou je dois consulter) telle "
+            "source pour telle question. Le résultat : found (trouvé, avec les citations "
+            "obtenues : found C37), nothing (néant : la recherche négative, qui compte "
+            "autant que les autres), pending (en attente : demande envoyée, document "
+            "commandé), unavailable (lacune : registre manquant, détruit, illisible). "
+            "Sans résultat, la démarche est à faire : c'est le plan de recherche. "
+            "search R5 nothing (ou found, pending, unavailable) donne plus tard le "
+            "résultat d'une démarche à faire ou en attente ; une démarche faite ne change "
+            "plus, on en écrit une nouvelle. La source est un code S… (créez la source "
+            "au besoin, même sans citation : son dépôt et sa cote servent à list todo), "
+            "ou un texte libre pour ce qui n'est pas une source (« interroger la cousine "
+            "Marthe »). locator dit la partie examinée (« sépultures 1790-1795 ») : c'est "
+            "ce qui rend un néant probant. for nomme les questions et les hypothèses "
+            "visées (une hypothèse amène sa question) ; dans le bloc d'une question, "
+            "la question est sous-entendue. dated donne le jour de la démarche "
+            "(par défaut aujourd'hui) ; une démarche à faire n'a pas de date. "
+            "Une démarche qui n'a rien trouvé peut réfuter une hypothèse : "
+            "abandon H2 refuted by R1. "
+            "log ajoute à une question une note datée (code N…) : une réflexion qui "
+            "n'est ni une conclusion ni une hypothèse. "
+            "L'état d'une question : en cours ; résolue, d'elle-même quand une conclusion "
+            "est retenue et que rien ne reste ouvert (aucune hypothèse ouverte, aucune "
+            "démarche à faire ou en attente), ou par close (qui demande une conclusion "
+            "retenue ; because en donne la synthèse) ; en sommeil, par suspend (because "
+            "obligatoire). reopen la remet en cours. "
+            "Le journal d'une question réunit, datés, les démarches, les notes et ce "
+            "qui est arrivé à la question, à ses conclusions (proposée, retenue, écartée) "
+            "et à ses hypothèses (ouverte, confirmée, abandonnée), noté automatiquement. "
+            "Il se déplie sous chaque question dans show P (« ▸ Journal »), et figure "
+            "dans show Q. show S montre les démarches faites dans la source, néants "
+            "compris. list todo donne les démarches à faire et en attente, groupées par "
+            "dépôt (pour préparer une visite aux archives) ; list searches toutes les "
+            "démarches. show R1 et show N1 montrent la question de la démarche ou de la note.",
+       examples=(
+           'from Q3:\n'
+           '    search S3 locator "sépultures 1790-1795" dated 05/12/2026 nothing\n'
+           '        note "Registre complet, aucune sépulture."\n'
+           '    search S15 for H1\n'
+           '    log "Catherine Weber dite veuve en 1811 : borne haute."',
+           'search S8 for Q3 dated 06/12/2026 found C37',
+           'search "Courriel aux AD67 : 3 E 215/5" for Q3 pending',
+           'search R5 dated 12/12/2026 nothing',
+           'log Q3 "Voir aussi les tables des successions." dated 08/12/2026',
+           'close Q2 because "Acte de baptême explicite : né la veille."',
+           'suspend Q60 because "Attendre la numérisation des registres protestants."',
+           'reopen Q60',
+           'list todo',
+           'list searches of S3',
+       ),
+       see=("hypothesize", "question", "list", "show", "source"),
+       aliases=("searches", "recherche", "recherches", "démarche", "démarches", "journal",
+                "log", "note datée", "close", "suspend", "todo", "à faire", "néant",
+                "recherche négative", "plan de recherche", "résolue", "sommeil")),
 
     # ------------------------------------------------------------- revision
     _T("retain", "retain, reject, propose : changer un statut", "Révision",
@@ -577,11 +651,13 @@ TOPICS = (
        "lister les sources, les lieux, les citations, les questions, les preuves ou les hypothèses",
        signature="list sources | list places | list citations [of SOURCE] "
                  "| list questions [of PERSONNE] | list evidences [of CODE] "
-                 "| list hypotheses [of PERSONNE]",
+                 "| list hypotheses [of PERSONNE] | list todo [of CODE] | list searches [of CODE]",
        syntax="list sources\nlist places\nlist citations [of SOURCE]\n"
               "list questions [of PERSONNE]\n"
               "list evidences [of CITATION | SOURCE | PERSONNE]\n"
-              "list hypotheses [of PERSONNE]",
+              "list hypotheses [of PERSONNE]\n"
+              "list todo [of PERSONNE | QUESTION | SOURCE]\n"
+              "list searches [of PERSONNE | QUESTION | SOURCE]",
        text="Requêtes en lecture seule, dans l'ordre de création. list citations of S1 "
             "se limite aux citations d'une source. list questions of P1 donne les "
             "questions liées à une personne, comme la section Questions de show : "
@@ -598,11 +674,15 @@ TOPICS = (
             "titres, colonnes et valeurs (types de fait, rôles, qualité, nature, "
             "classification), comme show ; les mots-clés à saisir restent en anglais. "
             "list hypotheses donne la liste de recherche : les hypothèses, ouvertes "
-            "d'abord, avec leur question, ce qu'elles envisagent, leur état et où "
-            "chercher ; of P1 se limite aux questions de la personne, comme show.",
+            "d'abord, avec leur question, ce qu'elles envisagent, leur état et les "
+            "démarches à faire ; of P1 se limite aux questions de la personne, comme show. "
+            "list todo donne les démarches à faire et en attente, groupées par dépôt ; "
+            "list searches toutes les démarches, à faire d'abord puis les plus récentes "
+            "(help search).",
        examples=("list sources", "list places", "list citations", "list citations of S1",
                  "list questions", "list questions of P1", "list evidences",
-                 "list evidences of C1", "list evidences of P1", "list hypotheses of P1"),
+                 "list evidences of C1", "list evidences of P1", "list hypotheses of P1",
+                 "list todo", "list searches of P1"),
        see=("show", "source", "citation", "place", "question", "verbs"),
        aliases=("lister", "liste", "requête", "requêtes", "query", "sources",
                 "places", "citations")),
@@ -639,12 +719,21 @@ TOPICS = (
             "sources, puis les mentions et les personnes identifiées ; des flèches violettes "
             "montrent les liens entre conclusions (remplace, découle de), y compris vers une "
             "conclusion d'une autre question. "
-            "Les autres types de code ne sont pas encore acceptés. La fiche "
+            "Dans show P, chaque question porte son état sous son libellé (en cours, "
+            "résolue, en sommeil) et se termine par son journal (« ▸ Journal », déplié "
+            "quand la question est en cours et a des démarches à faire) : les démarches "
+            "à faire, puis, datées et de la plus récente à la plus ancienne, les "
+            "démarches faites ou en attente, les notes et ce qui est arrivé aux "
+            "conclusions, aux hypothèses et à la question. show Q montre son état et son "
+            "journal sous le cheminement, show S les démarches faites dans la source ; "
+            "show H, show R et show N montrent la question de l'hypothèse, de la "
+            "démarche ou de la note (help search). "
+            "Les lieux et les conclusions n'ont pas de fiche. La fiche "
             "est en français : statuts (retenue, proposée, écartée), confiance (prouvée, "
             "probable…), qualité, types de fait et rôles de base sont traduits ; les "
             "mots-clés à saisir restent en anglais.",
        examples=("show P1", "show S1", "show C1", "show M1", "show E1", "show Q1"),
-       see=("list", "person", "source", "citation"),
+       see=("list", "person", "source", "citation", "search"),
        aliases=("afficher", "dossier", "fiche", "voir")),
 
     # ------------------------------------------------------------- shared
@@ -899,6 +988,7 @@ STATEMENT_TOPIC = {
     "identify": "identify", "question": "question", "conclude": "conclude",
     "hypothesize": "hypothesize", "confirm": "hypothesize", "abandon": "hypothesize",
     "reopen": "hypothesize",
+    "search": "search", "log": "search", "close": "search", "suspend": "search",
     "retain": "retain", "reject": "retain", "propose": "retain", "link": "link",
     "list": "list", "show": "show", "set": "set", "verbs": "verbs",
     "undo": "undo", "redo": "undo",
@@ -928,8 +1018,16 @@ KEYWORD_DOC = {
     "hypothesize": "poser une hypothèse : réponse sans preuve, because obligatoire",
     "confirm": "confirmer une hypothèse par une conclusion (supported by)",
     "abandon": "abandonner une hypothèse (refuted by, because)",
-    "reopen": "rouvrir une hypothèse abandonnée",
-    "check": "où chercher (hypothèse)", "hypotheses": "hypothèses de recherche",
+    "reopen": "rouvrir une hypothèse abandonnée, ou une question résolue ou en sommeil",
+    "hypotheses": "hypothèses de recherche",
+    "search": "démarche de recherche : source consultée ou à consulter",
+    "for": "pour (questions, hypothèses)", "dated": "jour de la démarche ou de la note",
+    "found": "résultat : trouvé (citations)", "nothing": "résultat : néant (recherche négative)",
+    "pending": "résultat : en attente (demande envoyée)",
+    "unavailable": "résultat : lacune (registre manquant, illisible)",
+    "log": "note datée sur une question", "close": "question résolue (because : synthèse)",
+    "suspend": "question en sommeil (because obligatoire)",
+    "searches": "démarches de recherche", "todo": "démarches à faire et en attente",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
     "link": "relier deux conclusions", "list": "lister", "show": "fiche d'une personne, d'une source, d'une citation, d'une mention, d'une preuve, d'une question ou d'une hypothèse",
     "of": "de (citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
@@ -969,6 +1067,7 @@ KIND_LABEL = {
     "source": "source", "citation": "citation", "mention": "mention",
     "evidence": "preuve", "person": "personne", "question": "question",
     "conclusion": "conclusion", "place": "lieu", "hypothesis": "hypothèse",
+    "search": "démarche", "note": "note",
 }
 
 

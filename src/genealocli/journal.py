@@ -152,14 +152,19 @@ def _replay(conn: sqlite3.Connection, state: str, backwards: bool) -> Optional[R
     conn.execute("BEGIN")
     try:
         conn.execute("PRAGMA defer_foreign_keys = ON")
+        # the triggers of the research log write nothing while replaying
+        conn.execute("CREATE TEMP TABLE IF NOT EXISTS journal_replay (x INTEGER)")
+        conn.execute("INSERT INTO temp.journal_replay VALUES (1)")
         for row in rows:
             _apply(conn, row, backwards)
+        conn.execute("DELETE FROM temp.journal_replay")
         conn.execute("UPDATE change_set SET state = ? WHERE id_change_set = ?",
                      ("undone" if backwards else "done", cs["id_change_set"]))
         conn.execute("COMMIT")
     except BaseException:
         if conn.in_transaction:
             conn.execute("ROLLBACK")
+        conn.execute("DELETE FROM temp.journal_replay")
         raise
     done = Replayed(cs["id_change_set"], cs["entered_at"], cs["input"])
     _summarize(done, rows, backwards)
@@ -183,6 +188,8 @@ def _summarize(done: Replayed, rows: list, backwards: bool) -> None:
     created, deleted, touched = [], [], []
     links = []      # codes referred to by each row of the other tables
     for row in rows:
+        if row["table_name"] == "research_event":     # follows its question
+            continue
         values = json.loads(row["new_values"] or row["old_values"])
         if row["table_name"] in CODED_TABLES and row["operation"] != "update":
             (created if row["operation"] == "insert" else deleted).append(values["code"])

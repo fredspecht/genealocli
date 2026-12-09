@@ -4,7 +4,7 @@ Dérivé du MCD en deux parties (preuves / conclusions). Script correspondant : 
 
 Notation : les attributs avant la barre `|` forment la clé primaire ; `#` désigne une clé étrangère.
 
-Schéma version 11 (`PRAGMA user_version = 11`) : hypothèses de recherche (voir « Hypothèses » ci-dessous) ; une date peut appartenir à une hypothèse (`genealogical_date.id_hypothesis`) ; une base plus ancienne reçoit les tables et la colonne à l'ouverture (la table des dates est reconstruite, ses lignes gardées). Version 10 : journal des modifications pour `undo` et `redo` (voir « Journal » ci-dessous) ; une base plus ancienne reçoit les deux tables à l'ouverture, journal vide. Version 9 : preuves et conclusions de relation. Le type de fait `Relationship` porte les liens de famille : une preuve de ce type a exactement une ligne de `mention_relation` (son lien), une conclusion de ce type une ligne de `conclusion_relation` ; `question.id_relation_type` donne le lien demandé par une question de relation créée par l'application (« Père de … » : `Father`). Les rôles de parenté (`Father`, `Mother`, `Spouse`, parents des époux, `Godfather`, `Godmother`) sont retirés de `role` ; `role.kinship` ne vaut plus que `principal`, `husband`, `wife` ou vide. Une base de version 8 est migrée à l'ouverture, après une copie `base.db.v8.bak` (voir la règle 5 quater de la grammaire). Version 8 : table `mention_age`. Version 7 : table `conclusion_relation`, liens entre personnes d'une conclusion (`P1 as Son of P2`), écrits dans `conclude` ou repris des liens entre mentions de la preuve principale, et colonne `conclusion.relations_written` (1 quand `conclude` a écrit ses liens) ; à l'ouverture, une base plus ancienne reçoit la table et chaque conclusion non écartée reprend les liens de sa preuve principale. Version 6 : `conclusion.participants_written` vaut 1 quand `conclude` a écrit ses participants, 0 quand ils ont été repris de la preuve principale (et sont complétés quand une mention reçoit sa personne) ; une base plus ancienne reçoit la colonne à l'ouverture (1 quand un participant n'est la personne d'aucune mention de la preuve principale). Version 5 : liens entre mentions et sexe. Version 4 : les rôles ont un sens de parenté (`role.kinship`) et chaque type de fait ses rôles permis (`fact_type_role`), deux référentiels écrits par l'application à chaque ouverture depuis `roles.py`. Depuis la version 3 : le `code` (`S1`, `P12`…) est la clé primaire des huit tables que le DSL nomme. Les clés étrangères vers ces tables gardent leur nom (`id_source`, `id_citation`…) mais contiennent le code de l'objet (texte).
+Schéma version 12 (`PRAGMA user_version = 12`) : journal de recherches (voir « Journal de recherches » ci-dessous) ; une base plus ancienne reçoit les tables et les colonnes de `question` à l'ouverture, et chaque `hypothesis.next_step` devient une démarche à faire avant que la colonne soit retirée. Version 11 : hypothèses de recherche (voir « Hypothèses » ci-dessous) ; une date peut appartenir à une hypothèse (`genealogical_date.id_hypothesis`) ; une base plus ancienne reçoit les tables et la colonne à l'ouverture (la table des dates est reconstruite, ses lignes gardées). Version 10 : journal des modifications pour `undo` et `redo` (voir « Journal » ci-dessous) ; une base plus ancienne reçoit les deux tables à l'ouverture, journal vide. Version 9 : preuves et conclusions de relation. Le type de fait `Relationship` porte les liens de famille : une preuve de ce type a exactement une ligne de `mention_relation` (son lien), une conclusion de ce type une ligne de `conclusion_relation` ; `question.id_relation_type` donne le lien demandé par une question de relation créée par l'application (« Père de … » : `Father`). Les rôles de parenté (`Father`, `Mother`, `Spouse`, parents des époux, `Godfather`, `Godmother`) sont retirés de `role` ; `role.kinship` ne vaut plus que `principal`, `husband`, `wife` ou vide. Une base de version 8 est migrée à l'ouverture, après une copie `base.db.v8.bak` (voir la règle 5 quater de la grammaire). Version 8 : table `mention_age`. Version 7 : table `conclusion_relation`, liens entre personnes d'une conclusion (`P1 as Son of P2`), écrits dans `conclude` ou repris des liens entre mentions de la preuve principale, et colonne `conclusion.relations_written` (1 quand `conclude` a écrit ses liens) ; à l'ouverture, une base plus ancienne reçoit la table et chaque conclusion non écartée reprend les liens de sa preuve principale. Version 6 : `conclusion.participants_written` vaut 1 quand `conclude` a écrit ses participants, 0 quand ils ont été repris de la preuve principale (et sont complétés quand une mention reçoit sa personne) ; une base plus ancienne reçoit la colonne à l'ouverture (1 quand un participant n'est la personne d'aucune mention de la preuve principale). Version 5 : liens entre mentions et sexe. Version 4 : les rôles ont un sens de parenté (`role.kinship`) et chaque type de fait ses rôles permis (`fact_type_role`), deux référentiels écrits par l'application à chaque ouverture depuis `roles.py`. Depuis la version 3 : le `code` (`S1`, `P12`…) est la clé primaire des huit tables que le DSL nomme. Les clés étrangères vers ces tables gardent leur nom (`id_source`, `id_citation`…) mais contiennent le code de l'objet (texte).
 
 ## Référentiels
 
@@ -43,7 +43,7 @@ mention_age(#id_evidence, #id_mention | #id_citation, years, months, days)
 
 ```
 person(code |)
-question(code | #id_fact_type, label, #id_relation_type)
+question(code | #id_fact_type, label, #id_relation_type, state, state_reason, state_on)
 question_person(#id_question, #id_person |)
 conclusion(code | #id_question, status, #confidence, justification,
                  description, #id_place, participants_written, relations_written,
@@ -59,7 +59,7 @@ identification(#id_mention, #id_person | status, #confidence, justification)
 ## Hypothèses
 
 ```
-hypothesis(code | #id_question, status, justification, next_step, description,
+hypothesis(code | #id_question, status, justification, description,
                   #id_place, #id_conclusion, abandon_reason)
 hypothesis_participant(#id_hypothesis, #id_person, #id_role |)
 hypothesis_relation(#id_hypothesis, #id_person, #id_relation_type, #id_person_to |)
@@ -67,7 +67,21 @@ hypothesis_attribute(#id_hypothesis, rank | #id_attribute_type, value)
 hypothesis_evidence(#id_hypothesis, #id_evidence |)
 ```
 
-Une hypothèse (code `H…`) répond à une question sans aucune preuve : elle n'est pas une conclusion, et rien de ce qui lit les conclusions (titre, chronologie, famille, conclusions automatiques) ne la lit. Pas de confiance ni de statut retenue/proposée/écartée : `status` vaut `open`, `confirmed` ou `abandoned`. `justification` (`because`) est obligatoire, `next_step` (`check`) dit où chercher. `id_conclusion` est la conclusion créée par `confirm` ; `hypothesis_evidence` ne contient que les preuves qui la réfutent (`abandon … refuted by`).
+Une hypothèse (code `H…`) répond à une question sans aucune preuve : elle n'est pas une conclusion, et rien de ce qui lit les conclusions (titre, chronologie, famille, conclusions automatiques) ne la lit. Pas de confiance ni de statut retenue/proposée/écartée : `status` vaut `open`, `confirmed` ou `abandoned`. `justification` (`because`) est obligatoire ; où chercher est une démarche à faire (`research_hypothesis`). `id_conclusion` est la conclusion créée par `confirm` ; `hypothesis_evidence` ne contient que les preuves qui la réfutent (`abandon … refuted by`).
+
+## Journal de recherches
+
+```
+research(code | #id_source, label, locator, result, done_on, description, recorded_at)
+research_question(#id_research, #id_question |)
+research_hypothesis(#id_research, #id_hypothesis |)
+research_citation(#id_research, #id_citation |)
+hypothesis_research(#id_hypothesis, #id_research |)
+research_note(code | #id_question, text, dated, recorded_at)
+research_event(id_event | #id_question, happened_on, recorded_at, subject, kind, code, detail)
+```
+
+Une démarche (code `R…`) : une source consultée ou à consulter (`id_source`, ou un texte `label`), la partie examinée (`locator`), son résultat `result` (`found`, `nothing`, `pending`, `unavailable` ; vide : à faire) et son jour `done_on` (vide exactement quand le résultat l'est). Elle sert une ou plusieurs questions (`research_question`) et peut viser des hypothèses (`research_hypothesis`) ; `research_citation` garde les citations trouvées, `hypothesis_research` les démarches sans résultat qui réfutent une hypothèse. Une note (code `N…`) est une réflexion datée sur une question. `research_event` date ce qui arrive aux questions (`subject` `question` : `created`, `closed`, `suspended`, `reopened`), aux conclusions (`retained`, `proposed`, `rejected`) et aux hypothèses (`open`, `confirmed`, `abandoned`, `reopened`) ; `detail` garde la synthèse, la raison de la mise en sommeil ou de l'abandon. Ses lignes sont écrites par des triggers TEMP créés à chaque ouverture (`research_log.py`), muets pendant `undo` et `redo`. `question.state` vaut `closed` (`close`), `suspended` (`suspend`) ou vide (état calculé : en cours, ou résolue quand une conclusion est retenue et que rien ne reste ouvert).
 
 ## Dates
 

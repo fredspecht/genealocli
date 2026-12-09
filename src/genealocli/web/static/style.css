@@ -654,3 +654,42 @@ table.pq tr.h-row.h-abandoned .h-facts { text-decoration: line-through; }
 a.free-link { color: var(--t-keyword); text-decoration: underline 1px; text-underline-offset: .18em;
   overflow-wrap: anywhere; font-style: normal; }
 a.free-link:hover { color: var(--accent); }
+
+/* Research log (grammar 0.31): state of a question, searches (R), notes (N)
+   and the foldable Journal of each question in show P, show Q and show S. */
+.qs { margin-top: .25rem; }
+.qs-chip { display: inline-block; font-size: var(--fs-xs); border: 1px solid currentColor; border-radius: 999px;
+  padding: 0 .5em; line-height: 1.6; white-space: nowrap; }
+.qs-open { color: #b06000; }
+.qs-resolved, .qs-closed { color: var(--ok); }
+.qs-suspended { color: var(--dim); border-style: dashed; }
+.qs-sub { display: block; font-size: var(--fs-xs); color: var(--dim); margin-top: .15rem; white-space: normal; }
+table.pq td.pq-q { white-space: normal; }
+.r-code .code-link, .r-code .t-code { color: var(--dim); background: transparent; border: 1px solid var(--faint); border-radius: 3px; }
+.r-res { display: inline-block; font-size: var(--fs-xs); letter-spacing: .03em; border-radius: 3px; padding: 0 .4em;
+  line-height: 1.6; white-space: nowrap; border: 1px solid currentColor; }
+.r-found { color: var(--ok); }
+.r-nothing { color: #6d4c9f; }
+.r-pending { color: #b06000; border-style: dashed; }
+.r-unavailable { color: var(--err); }
+.r-todo { color: var(--fg); border: 1px dashed var(--dim); }
+.r-note { color: var(--dim); font-style: italic; margin-top: .1rem; }
+.j-tag { display: inline-block; font-size: var(--fs-xs); color: var(--dim); border: 1px solid var(--faint);
+  border-radius: 3px; padding: 0 .35em; line-height: 1.6; white-space: nowrap; }
+.j-tag.j-hypothesis { color: var(--hyp); border-style: dashed; }
+.j-tag.j-retained { color: var(--ok); }
+.j-tag.j-rejected { text-decoration: line-through; }
+table.pq tr.j-row td { padding-top: .15rem; }
+.j-wrap { width: 0; min-width: 100%; }
+.j-toggle { font-size: var(--fs-sm); color: var(--dim); cursor: pointer; user-select: none; }
+.j-toggle b { color: var(--fg); font-weight: 600; }
+.j-toggle:hover b, .j-toggle:focus b { color: var(--accent); }
+.j-arrow { display: inline-block; width: .8em; }
+table.jl { width: 100%; margin: .35rem 0 .2rem; border-collapse: collapse; }
+table.jl td { padding: .2rem .7rem .2rem 0; border: none; vertical-align: top; }
+table.jl td.jd { white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; width: 6.5em; }
+table.jl td.jk { white-space: nowrap; width: 3.5em; }
+table.jl td.jr { white-space: nowrap; width: 8em; }
+table.jl tr.j-sep td { border-top: 1px dotted var(--faint); padding: 0; height: .3rem; }
+table.pq table.jl td { border-bottom: none !important; padding-top: .2rem !important; }
+table.jl td:last-child { width: 100%; }
