@@ -206,3 +206,10 @@ html.serif .fl-sep { text-transform: none; font-variant: all-small-caps; font-si
 html.serif .h-code .code-link, html.serif .h-code .t-code {
   color: var(--hyp); background: transparent; border: 1px dashed var(--hyp); border-radius: 3px; padding: 0 .3em;
 }
+
+/* Research log: no colours, the shape tells */
+html.serif .qs-open, html.serif .qs-resolved, html.serif .qs-closed { color: var(--fg); }
+html.serif .r-found, html.serif .r-nothing, html.serif .r-pending, html.serif .r-unavailable,
+html.serif .j-tag.j-retained { color: var(--fg); }
+html.serif .qs-chip, html.serif .r-res, html.serif .j-tag { font-variant: all-small-caps; letter-spacing: .05em; font-size: var(--fs-sm); }
+html.serif .r-code .code-link, html.serif .r-code .t-code { color: var(--dim); background: transparent; border: 1px solid var(--rule); border-radius: 3px; }

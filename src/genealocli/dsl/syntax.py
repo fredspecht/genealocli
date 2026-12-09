@@ -40,7 +40,7 @@ from typing import Optional
 __all__ = [
     "parse", "DslSyntaxError", "KEYWORDS", "CONSOLE_COMMANDS", "console_command",
     "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence", "MentionBlock", "VERBS",
-    "Person", "SetDefaultQuestions", "Undo", "Redo", "Identify", "Question", "Conclude", "Confirm", "Hypothesize", "HypothesisChange", "StatusChange", "Link",
+    "Person", "SetDefaultQuestions", "Undo", "Redo", "Identify", "Question", "Conclude", "Confirm", "Hypothesize", "HypothesisChange", "Search", "Log", "QuestionState", "StatusChange", "Link",
     "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate", "MentionAge",
 ]
 
@@ -292,8 +292,8 @@ class Confirm(Conclude):
 class Hypothesize:
     """`hypothesize [QUESTION] … because "…"`: an answer that no evidence
     supports (grammar 0.30). Same clauses as `conclude`, without status,
-    confidence, `supported by` nor `refuted by`; `because` is mandatory,
-    `check "…"` gives where to look."""
+    confidence, `supported by` nor `refuted by`; `because` is mandatory.
+    Where to look is a search to do (`search … for H1`, grammar 0.31)."""
     line: int
     code: Optional[str]
     question: Optional[str]             # None inside a "from <question>:" block
@@ -305,16 +305,53 @@ class Hypothesize:
     attributes: tuple = ()
     note: Optional[str] = None
     because: Optional[str] = None
-    check: Optional[str] = None
 
 
 @dataclass(frozen=True)
 class HypothesisChange:
-    """`abandon H1 [refuted by E…] [because "…"]`, `reopen H1`."""
+    """`abandon H1 [refuted by E…|R…] [because "…"]`, `reopen H1` (or
+    `reopen Q1`, a closed or suspended question)."""
     line: int
     verb: str                           # abandon | reopen
-    target: str                         # hypothesis code
-    refuted_by: tuple = ()
+    target: str                         # hypothesis code (reopen: or question code)
+    refuted_by: tuple = ()              # evidence codes, or searches that found nothing
+    because: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Search:
+    """`search SOURCE|"what"|R… [for Q…|H…] [locator "…"] [dated DATE]
+    [found [C…] | nothing | pending | unavailable] [note "…"]` (grammar 0.31).
+    Without a result, a search to do; `search R5 <result>` gives the result
+    of a search to do or pending."""
+    line: int
+    code: Optional[str]
+    target: Optional[str] = None        # a source code, or a search code (R…)
+    label: Optional[str] = None         # what is searched, without a source
+    for_: tuple = ()                    # question and hypothesis codes
+    locator: Optional[str] = None
+    dated: Optional["IsoDate"] = None
+    result: Optional[str] = None        # found | nothing | pending | unavailable
+    found: tuple = ()                   # citation codes
+    note: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Log:
+    """`log [QUESTION] "text" [dated DATE]`: a dated note on a question."""
+    line: int
+    code: Optional[str]
+    question: Optional[str]             # None inside a "from <question>:" block
+    text: str = ""
+    dated: Optional["IsoDate"] = None
+
+
+@dataclass(frozen=True)
+class QuestionState:
+    """`close Q1 [because "…"]`, `suspend Q1 because "…"`."""
+    line: int
+    verb: str                           # close | suspend
+    target: str
     because: Optional[str] = None
 
 
@@ -339,7 +376,7 @@ class Link:
 class ListQuery:
     line: int
     what: str                           # sources | places | citations | questions | evidences
-                                        # | hypotheses
+                                        # | hypotheses | searches | todo
     of: Optional[str] = None            # source (citations), person (questions),
                                         # citation, source or person (evidences)
 
@@ -394,8 +431,11 @@ KEYWORDS = frozenset("""
     set default none
     undo redo
     born baptized married died buried named worked lived testified sued judged
-    hypothesize confirm abandon reopen check hypotheses
+    hypothesize confirm abandon reopen hypotheses
+    search for dated found nothing pending unavailable log close suspend searches todo
 """.split())
+
+SEARCH_RESULTS = ("found", "nothing", "pending", "unavailable")
 
 # Verbs of the evidence lines of a mention block: verb -> (fact type, role of
 # the subject, role of the object or None). `married` and `sued` take an
@@ -445,14 +485,17 @@ _TOP = {
     "undo": "_undo", "redo": "_undo",
     "hypothesize": "_hypothesize", "confirm": "_confirm",
     "abandon": "_hypothesis_change", "reopen": "_hypothesis_change",
+    "search": "_search", "log": "_log", "close": "_question_state",
+    "suspend": "_question_state",
 }
 _BLOCK = {
     "citation": "_citation", "mentions": "_mentions",
     "conclude": "_conclude", "hypothesize": "_hypothesize",
+    "search": "_search", "log": "_log",
 }
 _ASSIGNABLE = frozenset(
     {"source", "citation", "place", "person", "question", "conclude", "hypothesize",
-     "confirm"})
+     "confirm", "search", "log"})
 
 # Statements that may end with ':' to open the block of the object they create.
 _BLOCK_OWNERS = (Source, Citation, Question)
@@ -461,7 +504,8 @@ _EVIDENCE_EXPECTED = ("a clause: 'MENTION as ROLE', 'MENTION as LINK of MENTION'
                       "indirect, on, until, at, age, given, family, nickname, "
                       "occupation, attribute, note")
 _HYPOTHESIZE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, "
-                         "family, nickname, occupation, attribute, note, because, check")
+                         "family, nickname, occupation, attribute, note, because")
+_SEARCH_EXPECTED = ("a clause: for, locator, dated, found, nothing, pending, unavailable, note")
 _CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, family, "
                       "nickname, occupation, attribute, note, supported by, "
                       "refuted by, because")
@@ -831,7 +875,7 @@ class _Parser:
             if in_block and kw in _TOP:
                 self.err(f"'{tok.raw}' is not allowed inside a 'from' block; "
                          "allowed there: citation, mentions, a mention block (@nom:), "
-                         "conclude, hypothesize, from", tok)
+                         "conclude, hypothesize, search, log, from", tok)
             if not in_block and kw in _BLOCK:
                 self.err(f"'{tok.raw}' is only allowed inside a 'from' block", tok)
             allowed = ", ".join(sorted(set(_BLOCK) | {"from"} if in_block
@@ -1406,7 +1450,6 @@ class _Parser:
         handlers.update({
             "at": at, "supported": evidence_clause, "refuted": evidence_clause,
             "because": self._string_clause(cur, got, "because", "a string after 'because'"),
-            "check": self._string_clause(cur, got, "check", "a string after 'check'"),
             **{w: level for w in STATUSES + CONFIDENCES},
         })
         self._clauses(cur, handlers, _HYPOTHESIZE_EXPECTED,
@@ -1429,19 +1472,89 @@ class _Parser:
                        hypothesis=hypothesis)
 
     def _hypothesis_change(self, cur, kw, code, in_block):
-        target = cur.code("an hypothesis code")
         verb = kw.value.lower()
+        target = cur.code("an hypothesis or question code" if verb == "reopen"
+                          else "an hypothesis code")
         got: dict = {}
         if verb == "abandon":
             def refuted(tok_):
                 self._once(got, "refuted_by", tok_, "'refuted by'")
                 cur.expect("by")
-                got["refuted_by"] = self._code_list(cur, "an evidence code")
+                got["refuted_by"] = self._code_list(cur, "an evidence or search code")
             self._clauses(cur, {"refuted": refuted,
                                 "because": self._string_clause(cur, got, "because",
                                                                "a string after 'because'")},
                           "refuted by, because")
         return HypothesisChange(kw.line, verb, target, **got)
+
+    # ---- research log (grammar 0.31) -------------------------------------------
+
+    def _search(self, cur, kw, code, in_block):
+        tok = cur.peek()
+        target = label = None
+        if tok is not None and tok.kind == "STRING":
+            label = cur.string()
+        elif tok is None or tok.kind != "WORD" or tok.value.lower() in KEYWORDS:
+            cur.unexpected("a source code, a search code (R…) or a string: what is searched",
+                           tok) if tok is not None else cur.fail_end(
+                "a source code, a search code (R…) or a string")
+        else:
+            target = cur.code("a source or search code")
+        got: dict = {}
+
+        def for_(tok_):
+            self._once(got, "for_", tok_)
+            got["for_"] = self._code_list(cur, "a question or hypothesis code")
+
+        def dated(tok_):
+            self._once(got, "dated", tok_)
+            got["dated"] = self._iso(cur)
+
+        def result(tok_):
+            word = tok_.value.lower()
+            if "result" in got:
+                self.err(f"a search has one result; '{tok_.raw}' follows '{got['result']}'", tok_)
+            got["result"] = word
+            if word == "found":
+                nxt = cur.peek()
+                if nxt is not None and nxt.kind == "WORD" and nxt.value.lower() not in KEYWORDS:
+                    got["found"] = self._code_list(cur, "a citation code")
+
+        handlers = {
+            "for": for_, "dated": dated,
+            "locator": self._string_clause(cur, got, "locator", "a string after 'locator'"),
+            "note": self._string_clause(cur, got, "note", "a string after 'note'"),
+            **{w: result for w in SEARCH_RESULTS},
+        }
+        self._clauses(cur, handlers, _SEARCH_EXPECTED)
+        if "dated" in got and "result" not in got:
+            self.err("a search to do has no date yet: give 'dated' with its result "
+                     "(found, nothing, pending, unavailable)", kw)
+        return Search(kw.line, code, target, label, **got)
+
+    def _log(self, cur, kw, code, in_block):
+        question = None
+        tok = cur.peek()
+        if not in_block:
+            if tok is None or tok.kind != "WORD" or tok.value.lower() in KEYWORDS:
+                self.err("outside a 'from' block, log needs a question code: "
+                         "write 'log QUESTION \"…\"'", tok or kw)
+            question = cur.code("a question code")
+        text = cur.string("the text of the note, a string")
+        dated = None
+        if cur.accept("dated"):
+            dated = self._iso(cur)
+        return Log(kw.line, code, question, text, dated)
+
+    def _question_state(self, cur, kw, code, in_block):
+        verb = kw.value.lower()
+        target = cur.code("a question code")
+        because = None
+        if cur.accept("because"):
+            because = cur.string("a string after 'because'")
+        elif verb == "suspend":
+            self.err("suspend needs a 'because' clause: why the research waits", kw)
+        return QuestionState(kw.line, verb, target, because)
 
     # ---- revision -------------------------------------------------------------------
 
@@ -1466,9 +1579,9 @@ class _Parser:
 
     def _list(self, cur, kw, code, in_block):
         what = cur.one_of(("sources", "places", "citations", "questions", "evidences",
-                           "hypotheses"),
-                          "'sources', 'places', 'citations', 'questions', 'evidences' "
-                          "or 'hypotheses'")
+                           "hypotheses", "searches", "todo"),
+                          "'sources', 'places', 'citations', 'questions', 'evidences', "
+                          "'hypotheses', 'searches' or 'todo'")
         of = None
         if what == "citations" and cur.accept("of"):
             of = cur.code("a source code")
@@ -1476,11 +1589,13 @@ class _Parser:
             of = cur.code("a person code")
         elif what == "evidences" and cur.accept("of"):
             of = cur.code("a citation, source or person code")
+        elif what in ("searches", "todo") and cur.accept("of"):
+            of = cur.code("a person, question or source code")
         return ListQuery(kw.line, what, of)
 
     def _show(self, cur, kw, code, in_block):
         return Show(kw.line, cur.code("a person, source, citation, mention, evidence, "
-                                      "question or hypothesis code"))
+                                      "question, hypothesis, search or note code"))
 
 
 # --------------------------------------------------------------------------

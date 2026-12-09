@@ -10,15 +10,16 @@ from __future__ import annotations
 
 import dataclasses
 import re
+from datetime import date
 import sqlite3
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
-from . import conclusion_links, journal, queries, relationships
+from . import conclusion_links, journal, queries, relationships, research_log
 from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, jdn_gregorian, to_stored
 from .dsl.syntax import (
-    Citation, Conclude, Confirm, DslSyntaxError, Hypothesize, HypothesisChange, Evidence, FromBlock, MentionBlock, Identify, Link,
+    Citation, Conclude, Confirm, DslSyntaxError, Hypothesize, HypothesisChange, Log, QuestionState, Search, Evidence, FromBlock, MentionBlock, Identify, Link,
     ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, Show,
     Redo, Source, StatusChange, Undo,
     parse,
@@ -45,7 +46,7 @@ ATTRIBUTE_FR = {"Given name": "prénom", "Family name": "nom", "Nickname": "surn
 _REF_FIELDS = frozenset({
     "source", "parent", "mention", "person", "about", "question", "place",
     "supported_by", "refuted_by", "target", "of", "involvements", "participations", "relations",
-    "ages", "subject", "hypothesis",
+    "ages", "subject", "hypothesis", "for_", "found",
 })
 
 
@@ -332,7 +333,7 @@ class Executor:
     _ALLOWED_IN = {
         "source": (Citation,),
         "citation": (Mention, Evidence),
-        "question": (Conclude, Hypothesize),
+        "question": (Conclude, Hypothesize, Search, Log),
     }
 
     def _statement(self, node, owner: Optional[tuple]):
@@ -355,7 +356,7 @@ class Executor:
         if owner is not None and not isinstance(node, self._ALLOWED_IN[owner[0]]):
             allowed = {"source": "citations and nested 'from' blocks",
                        "citation": "mentions and mention blocks",
-                       "question": "conclusions and hypotheses"}[owner[0]]
+                       "question": "conclusions, hypotheses, searches and notes"}[owner[0]]
             kind = type(node).__name__.lower()
             self._error(f"'{kind}' is not allowed in 'from {owner[2]}:' "
                         f"(a {owner[0]} block takes {allowed})", node.line)
@@ -1250,9 +1251,9 @@ class Executor:
         code, gen = self._new_code("hypothesis", n.code, n.line)
         with self._tx(n.line):
             self.conn.execute(
-                "INSERT INTO hypothesis (code, id_question, justification, next_step,"
-                " description, id_place) VALUES (?,?,?,?,?,?)",
-                (code, qid, n.because, n.check, n.note, place))
+                "INSERT INTO hypothesis (code, id_question, justification,"
+                " description, id_place) VALUES (?,?,?,?,?)",
+                (code, qid, n.because, n.note, place))
             for pid, role in dict.fromkeys(participants):
                 self.conn.execute("INSERT INTO hypothesis_participant VALUES (?,?,?)",
                                   (code, pid, role))
@@ -1301,6 +1302,9 @@ class Executor:
         return created
 
     def _hypothesischange(self, n: HypothesisChange, owner):
+        found = resolve(self.conn, n.target)
+        if n.verb == "reopen" and found is not None and found[0] == "question":
+            return self._reopen_question(found[1], n.line)
         hid, status, _ = self._hypothesis(n.target, n.line)
         if n.verb == "reopen":
             if status == "confirmed":
@@ -1316,14 +1320,164 @@ class Executor:
             return Changed(f"hypothesis {hid} is open again", n.line)
         if status != "open":
             self._error(f"hypothesis {hid} is already {status}", n.line)
-        refutes = [self._ref(c, "evidence", n.line) for c in n.refuted_by]
+        refutes, searches = [], []
+        for c in n.refuted_by:
+            ident = self._ref(c, ("evidence", "research"), n.line)
+            if resolve(self.conn, ident)[0] == "evidence":
+                refutes.append(ident)
+                continue
+            result = self._one("SELECT result FROM research WHERE code = ?", (ident,))[0]
+            if result != "nothing":
+                state = queries.SEARCH_RESULT.get(result, "à faire")
+                self._error(f"search {ident} is « {state} »: only a search that found nothing "
+                            "can refute an hypothesis", n.line)
+            searches.append(ident)
         with self._tx(n.line):
             self.conn.execute("UPDATE hypothesis SET status = 'abandoned', abandon_reason = ?"
                               " WHERE code = ?", (n.because, hid))
             for eid in dict.fromkeys(refutes):
                 self.conn.execute("INSERT INTO hypothesis_evidence VALUES (?,?)", (hid, eid))
-        by = f", refuted by {', '.join(dict.fromkeys(refutes))}" if refutes else ""
+            for rid in dict.fromkeys(searches):
+                self.conn.execute("INSERT INTO hypothesis_research VALUES (?,?)", (hid, rid))
+        codes = list(dict.fromkeys(refutes)) + list(dict.fromkeys(searches))
+        by = f", refuted by {', '.join(codes)}" if codes else ""
         return Changed(f"hypothesis {hid} is now abandoned{by}", n.line)
+
+    # ------------------------------------------------------------------ research log
+
+    def _day(self, d, line: int) -> str:
+        """ISO date of a `dated` clause (a full day), or today."""
+        if d is None:
+            return research_log.today()
+        if d.month is None or d.day is None:
+            self._error("'dated' needs a full date (DD/MM/YYYY): the day of the search "
+                        "or of the note", line)
+        try:
+            return date(d.year, d.month, d.day).isoformat()
+        except ValueError:
+            self._error(f"invalid date {d.day:02d}/{d.month:02d}/{d.year}", line)
+
+    def _search_targets(self, codes, line: int) -> tuple:
+        """(questions, hypotheses) named by a `for` clause: an hypothesis
+        brings its question."""
+        questions, hypotheses = [], []
+        for c in codes:
+            ident = self._ref(c, ("question", "hypothesis"), line)
+            if resolve(self.conn, ident)[0] == "hypothesis":
+                hypotheses.append(ident)
+                questions.append(self._one("SELECT id_question FROM hypothesis WHERE code = ?",
+                                           (ident,))[0])
+            else:
+                questions.append(ident)
+        return list(dict.fromkeys(questions)), list(dict.fromkeys(hypotheses))
+
+    def _search(self, n: Search, owner):
+        questions, hypotheses = self._search_targets(n.for_, n.line)
+        if owner is not None:
+            questions = list(dict.fromkeys([owner[1], *questions]))
+        source = rid = None
+        if n.target is not None:
+            ident = self._ref(n.target, ("source", "research"), n.line)
+            if resolve(self.conn, ident)[0] == "research":
+                rid = ident
+            else:
+                source = ident
+        citations = [self._ref(c, "citation", n.line) for c in n.found]
+        check_source = source or (self._one("SELECT id_source FROM research WHERE code = ?",
+                                            (rid,))[0] if rid else None)
+        for cid in citations:
+            src = self._one("SELECT id_source FROM citation WHERE code = ?", (cid,))[0]
+            if check_source and src != check_source:
+                self._error(f"citation {cid} belongs to source {src}, not to {check_source}",
+                            n.line)
+        if rid is not None:
+            return self._complete_search(n, rid, questions, hypotheses, citations)
+        if not questions:
+            self._error("a search is made for a question: write 'search … for Q…' (or H…), "
+                        "or put it in a 'from Q…:' block", n.line)
+        done_on = self._day(n.dated, n.line) if n.result else None
+        code, gen = self._new_code("research", n.code, n.line)
+        with self._tx(n.line):
+            self.conn.execute(
+                "INSERT INTO research (code, id_source, label, locator, result, done_on,"
+                " description, recorded_at) VALUES (?,?,?,?,?,?,?,?)",
+                (code, source, n.label, n.locator, n.result, done_on, n.note,
+                 research_log.now()))
+            self._link_search(code, questions, hypotheses, citations)
+        return Created("search", code, n.line, gen, inherited=queries.search_line(self.conn, code))
+
+    def _link_search(self, rid: str, questions, hypotheses, citations) -> None:
+        for qid in questions:
+            self.conn.execute("INSERT OR IGNORE INTO research_question VALUES (?,?)", (rid, qid))
+        for hid in hypotheses:
+            self.conn.execute("INSERT OR IGNORE INTO research_hypothesis VALUES (?,?)", (rid, hid))
+        for cid in citations:
+            self.conn.execute("INSERT OR IGNORE INTO research_citation VALUES (?,?)", (rid, cid))
+
+    def _complete_search(self, n: Search, rid: str, questions, hypotheses, citations):
+        """`search R5 <result>`: the result of a search to do or pending."""
+        result, done_on = self._one("SELECT result, done_on FROM research WHERE code = ?", (rid,))
+        if n.code is not None:
+            self._error(f"search {rid} exists already: it cannot be given a code", n.line)
+        if result not in (None, "pending"):
+            self._error(f"search {rid} is already done ({queries.SEARCH_RESULT[result]}, "
+                        f"{queries.dmy_iso(done_on)}): write a new search", n.line)
+        if n.result is None:
+            self._error(f"give the result of {rid}: found, nothing, pending or unavailable",
+                        n.line)
+        if n.result == "pending" and result == "pending":
+            self._error(f"search {rid} is already pending", n.line)
+        with self._tx(n.line):
+            sets = ["result = ?", "done_on = ?", "recorded_at = ?"]
+            args = [n.result, self._day(n.dated, n.line), research_log.now()]
+            if n.locator is not None:
+                sets.append("locator = ?")
+                args.append(n.locator)
+            if n.note is not None:
+                sets.append("description = ?")
+                args.append(n.note)
+            self.conn.execute(f"UPDATE research SET {', '.join(sets)} WHERE code = ?",
+                              (*args, rid))
+            self._link_search(rid, questions, hypotheses, citations)
+        word = {"found": "found", "nothing": "found nothing", "pending": "pending",
+                "unavailable": "unavailable"}[n.result]
+        return Changed(f"search {rid} is now {'done: ' if n.result != 'pending' else ''}{word}"
+                       f" — {queries.search_line(self.conn, rid)}", n.line)
+
+    def _log(self, n: Log, owner):
+        if owner is not None:
+            qid = owner[1]
+        else:
+            qid = self._ref(n.question, "question", n.line)
+        code, gen = self._new_code("research_note", n.code, n.line)
+        with self._tx(n.line):
+            self.conn.execute("INSERT INTO research_note (code, id_question, text, dated,"
+                              " recorded_at) VALUES (?,?,?,?,?)",
+                              (code, qid, n.text, self._day(n.dated, n.line), research_log.now()))
+        label = self._one("SELECT label FROM question WHERE code = ?", (qid,))[0]
+        return Created("note", code, n.line, gen, inherited=f"note · {qid} {label}")
+
+    def _questionstate(self, n: QuestionState, owner):
+        qid = self._ref(n.target, "question", n.line)
+        state = self._one("SELECT state FROM question WHERE code = ?", (qid,))[0]
+        new = "closed" if n.verb == "close" else "suspended"
+        if state == new:
+            self._error(f"question {qid} is already {new}", n.line)
+        if new == "closed" and not self._retained_conclusion(qid):
+            self._error(f"question {qid} has no retained conclusion: retain one first "
+                        f"(retain K…), or write 'suspend {qid} because \"…\"'", n.line)
+        with self._tx(n.line):
+            self.conn.execute("UPDATE question SET state = ?, state_reason = ?, state_on = ?"
+                              " WHERE code = ?", (new, n.because, research_log.today(), qid))
+        return Changed(f"question {qid} is now {new}", n.line)
+
+    def _reopen_question(self, qid: str, line: int):
+        if self._one("SELECT state FROM question WHERE code = ?", (qid,))[0] is None:
+            self._error(f"question {qid} is not closed nor suspended", line)
+        with self._tx(line):
+            self.conn.execute("UPDATE question SET state = NULL, state_reason = NULL,"
+                              " state_on = NULL WHERE code = ?", (qid,))
+        return Changed(f"question {qid} is open again", line)
 
     # ------------------------------------------------------------------ revision
 
@@ -1393,6 +1547,12 @@ class Executor:
     # ------------------------------------------------------------------ queries
 
     def _listquery(self, n: ListQuery, owner):
+        if n.what in ("searches", "todo"):
+            of = None
+            if n.of:
+                ident = self._ref(n.of, ("person", "question", "source"), n.line)
+                of = (resolve(self.conn, ident)[0], ident)
+            return queries.list_searches(self.conn, of, n.what == "todo", n.line)
         if n.what == "hypotheses":
             of_id = self._ref(n.of, "person", n.line) if n.of else None
             return queries.list_hypotheses(self.conn, of_id, n.of, n.line)
@@ -1427,6 +1587,13 @@ class Executor:
             # the path of its question, where it stands among the conclusions
             qid = self._one("SELECT id_question FROM hypothesis WHERE code = ?", (found[1],))[0]
             return queries.question_sheet(self.conn, qid, qid, n.line)
+        if found[0] in ("research", "research_note"):
+            # the journal of its (first) question
+            sql = ("SELECT id_question FROM research_question WHERE id_research = ?"
+                   " ORDER BY id_question COLLATE code_order" if found[0] == "research"
+                   else "SELECT id_question FROM research_note WHERE code = ?")
+            qid = self._one(sql, (found[1],))[0]
+            return queries.question_sheet(self.conn, qid, qid, n.line)
         if found[0] != "person":
             self._error(f"show is not yet supported for a {CODED_TABLES[found[0]][1]} "
                         "(only persons, sources, citations, mentions, evidences, questions and "
@@ -1439,7 +1606,7 @@ __all__ = ["Executor", "DslError", "DslSyntaxError"]
 
 def statement_keyword(node) -> str:
     """The DSL keyword of a statement node (for help and error hints)."""
-    if isinstance(node, (StatusChange, HypothesisChange)):
+    if isinstance(node, (StatusChange, HypothesisChange, QuestionState)):
         return node.verb
     if isinstance(node, ListQuery):
         return "list"

@@ -134,6 +134,7 @@ class SourceSheet:
     repository: Optional[str] = None
     citations: list = field(default_factory=list)
     chain: dict = field(default_factory=dict)        # source -> citations -> mentions -> persons
+    searches: list = field(default_factory=list)     # the searches made in it (grammar 0.31)
     line: int = 0
 
     def to_data(self) -> dict:
@@ -208,6 +209,7 @@ class QuestionSheet:
     hypotheses: list = field(default_factory=list)   # open first; no evidence, refuted_by only
     evidences: list = field(default_factory=list)    # in the order of the flow, with citation and source
     mentions: dict = field(default_factory=dict)     # mention code -> name, sex, persons
+    journal: dict = field(default_factory=dict)      # state, todo, entries (grammar 0.31)
     line: int = 0
 
     def to_data(self) -> dict:

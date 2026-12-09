@@ -116,7 +116,7 @@ def test_upgraded_base_gets_the_table(tmp_path):
     conn.execute("PRAGMA user_version = 7")
     conn.close()
     conn = connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 11
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 12
     run(Executor(conn), BASE)
     assert conn.execute("SELECT count(*) FROM mention_age").fetchone()[0] == 2
 

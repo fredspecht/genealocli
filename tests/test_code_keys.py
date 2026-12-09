@@ -46,7 +46,7 @@ def test_code_is_the_primary_key():
         info = {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")}
         assert f"id_{table}" not in info
         assert info["code"][5] == 1 and info["code"][2] == "TEXT" and info["code"][3] == 1
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 11
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 12
 
 
 def test_foreign_keys_hold_codes():
@@ -130,11 +130,12 @@ def test_version_2_base_is_migrated(tmp_path):
     _to_v2(v3, path)
 
     migrated = connect(str(path))
-    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 11
+    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 12
     assert migrated.execute("PRAGMA foreign_key_check").fetchall() == []
     assert _tables(migrated) == _tables(v3)
     for table in _tables(v3):
-        if table.startswith("change_"):     # the journal is emptied by a migration
+        # the journal is emptied by a migration; a version 2 base had no events
+        if table.startswith("change_") or table == "research_event":
             assert _content(migrated, table)[1] == []
             continue
         assert _content(migrated, table) == _content(v3, table), table
@@ -151,8 +152,13 @@ def test_version_2_base_is_migrated(tmp_path):
     # same answers, and the base keeps working
     ex = Executor(migrated)
     expected = Executor(v3)
+    def data(executor, query):
+        out = run(executor, query)[0].to_data()
+        for q in out.get("questions", []):      # a version 2 base had no research log
+            q.pop("journal", None)
+        return out
     for query in ("show P1", "show S1", "show C1", "list evidences of P1", "list questions"):
-        assert run(ex, query)[0].to_data() == run(expected, query)[0].to_data(), query
+        assert data(ex, query) == data(expected, query), query
     created = run(ex, 'source "Après migration"')[0]
     assert created.code == run(expected, 'source "Après migration"')[0].code
 

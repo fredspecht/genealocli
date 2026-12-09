@@ -5,13 +5,14 @@
 --   evidence layer   : evidence, mention, involvement, evidence_attribute
 --   conclusion layer : question, conclusion, person, identification, ...
 --   hypotheses       : hypothesis (answers that no evidence supports), ...
+--   research log     : research, research_note, research_event
 -- DBMS: SQLite 3 (deferrable foreign keys: SQLite >= 3.6)
 --
 -- IMPORTANT: run  PRAGMA foreign_keys = ON;  on every connection
 -- (SQLite ignores foreign keys by default).
 --
 -- Every object the DSL can name is identified by its `code` (S1, C1, M1, E1,
--- P1, Q1, K1, L1, H1), which is its primary key; the foreign keys (id_source,
+-- P1, Q1, K1, L1, H1, R1, N1), which is its primary key; the foreign keys (id_source,
 -- id_citation...) hold codes. Codes are never changed once assigned.
 -- Uniqueness is enforced per table here; uniqueness ACROSS tables is checked
 -- by the DSL (see genealogy_dsl_grammar.md). Generated codes sort in creation
@@ -26,7 +27,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 11;
+PRAGMA user_version = 12;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -231,7 +232,13 @@ CREATE TABLE question (
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
     id_fact_type INTEGER NOT NULL REFERENCES fact_type (id_fact_type),
     label        TEXT NOT NULL,
-    id_relation_type INTEGER REFERENCES relation_type (id_relation_type)
+    id_relation_type INTEGER REFERENCES relation_type (id_relation_type),
+    -- state of the research (schema 12): NULL = automatic (in progress, or
+    -- resolved when a conclusion is retained and nothing is left open),
+    -- 'closed' (`close Q because "…"`), 'suspended' (`suspend Q because "…"`)
+    state        TEXT CHECK (state IN ('closed', 'suspended')),
+    state_reason TEXT,                     -- the synthesis, or why it waits
+    state_on     TEXT                      -- ISO date of the change of state
 );
 
 -- Optional link between a question and the persons it concerns
@@ -328,7 +335,6 @@ CREATE TABLE hypothesis (
     status        TEXT NOT NULL DEFAULT 'open'
                   CHECK (status IN ('open', 'confirmed', 'abandoned')),
     justification TEXT NOT NULL,           -- because "…": the reasoning
-    next_step     TEXT,                    -- check "…": where to look
     description   TEXT,                    -- note "…"
     id_place      TEXT REFERENCES place (code),
     id_conclusion TEXT REFERENCES conclusion (code) ON DELETE SET NULL,
@@ -365,6 +371,82 @@ CREATE TABLE hypothesis_evidence (
     id_hypothesis TEXT NOT NULL REFERENCES hypothesis (code) ON DELETE CASCADE,
     id_evidence   TEXT NOT NULL REFERENCES evidence (code) ON DELETE CASCADE,
     PRIMARY KEY (id_hypothesis, id_evidence)
+);
+
+-- ============================================================
+-- RESEARCH LOG (grammar 0.31, schema 12)
+-- A search (code R): a source consulted, or to consult, for one or more
+-- questions, with its result: found (the citations it gave), nothing (a
+-- negative search), pending (a request sent, a document ordered),
+-- unavailable (missing, destroyed or unreadable register). Without a result
+-- it is still to do: the research plan. A note (code N): a dated thought on
+-- a question. research_event: what happened to the questions, conclusions
+-- and hypotheses, day by day, written by TEMP triggers (research_log.py).
+-- ============================================================
+
+CREATE TABLE research (
+    code TEXT NOT NULL PRIMARY KEY
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    id_source   TEXT REFERENCES source (code),
+    label       TEXT,                      -- what is searched, without a source
+    locator     TEXT,                      -- the part examined ("burials 1790-1795")
+    result      TEXT CHECK (result IN ('found', 'nothing', 'pending', 'unavailable')),
+    done_on     TEXT,                      -- ISO date of the search (of the request: pending)
+    description TEXT,                      -- note "…"
+    recorded_at TEXT NOT NULL,             -- local date and time of the last entry
+    CHECK (id_source IS NOT NULL OR label IS NOT NULL),
+    CHECK ((result IS NULL) = (done_on IS NULL))
+);
+
+CREATE TABLE research_question (
+    id_research TEXT NOT NULL REFERENCES research (code) ON DELETE CASCADE,
+    id_question TEXT NOT NULL REFERENCES question (code) ON DELETE CASCADE,
+    PRIMARY KEY (id_research, id_question)
+);
+
+-- The hypotheses a search is meant to check (`search … for H1`)
+CREATE TABLE research_hypothesis (
+    id_research   TEXT NOT NULL REFERENCES research (code) ON DELETE CASCADE,
+    id_hypothesis TEXT NOT NULL REFERENCES hypothesis (code) ON DELETE CASCADE,
+    PRIMARY KEY (id_research, id_hypothesis)
+);
+
+-- The citations a search found (`found C37`)
+CREATE TABLE research_citation (
+    id_research TEXT NOT NULL REFERENCES research (code) ON DELETE CASCADE,
+    id_citation TEXT NOT NULL REFERENCES citation (code) ON DELETE CASCADE,
+    PRIMARY KEY (id_research, id_citation)
+);
+
+-- The negative searches that refute an hypothesis (`abandon H2 refuted by R1`)
+CREATE TABLE hypothesis_research (
+    id_hypothesis TEXT NOT NULL REFERENCES hypothesis (code) ON DELETE CASCADE,
+    id_research   TEXT NOT NULL REFERENCES research (code) ON DELETE CASCADE,
+    PRIMARY KEY (id_hypothesis, id_research)
+);
+
+CREATE TABLE research_note (
+    code TEXT NOT NULL PRIMARY KEY
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    id_question TEXT NOT NULL REFERENCES question (code) ON DELETE CASCADE,
+    text        TEXT NOT NULL,
+    dated       TEXT NOT NULL,             -- ISO date
+    recorded_at TEXT NOT NULL
+);
+
+-- subject question: kind created, closed, suspended, reopened (detail: the
+-- synthesis or the reason); conclusion: created as or changed to retained,
+-- proposed, rejected; hypothesis: open (created), confirmed, abandoned
+-- (detail: the reason), reopened.
+CREATE TABLE research_event (
+    id_event    INTEGER PRIMARY KEY,
+    id_question TEXT NOT NULL REFERENCES question (code) ON DELETE CASCADE,
+    happened_on TEXT NOT NULL,             -- ISO date
+    recorded_at TEXT NOT NULL,             -- local date and time
+    subject     TEXT NOT NULL CHECK (subject IN ('question', 'conclusion', 'hypothesis')),
+    kind        TEXT NOT NULL,
+    code        TEXT,                      -- the conclusion or hypothesis (no key)
+    detail      TEXT
 );
 
 -- Directed association "relates to" between two conclusions.
@@ -482,6 +564,11 @@ CREATE INDEX idx_crelation_person_to  ON conclusion_relation (id_person_to);
 CREATE INDEX idx_link_to              ON conclusion_link (id_conclusion_to);
 CREATE INDEX idx_hypothesis_question  ON hypothesis (id_question);
 CREATE INDEX idx_hparticipant_person  ON hypothesis_participant (id_person);
+CREATE INDEX idx_research_source     ON research (id_source);
+CREATE INDEX idx_rquestion_question   ON research_question (id_question);
+CREATE INDEX idx_rhypothesis_hyp      ON research_hypothesis (id_hypothesis);
+CREATE INDEX idx_note_question        ON research_note (id_question);
+CREATE INDEX idx_event_question       ON research_event (id_question);
 CREATE INDEX idx_identification_pers  ON identification (id_person);
 CREATE INDEX idx_date_julian_range    ON genealogical_date (julian_day_min, julian_day_max);
 

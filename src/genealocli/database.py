@@ -8,7 +8,7 @@ import sqlite3
 from importlib import resources
 from typing import Optional
 
-from . import conclusion_links, journal, relations, relationships, roles
+from . import conclusion_links, journal, relations, relationships, research_log, roles
 
 # Tables that carry a `code`, with the kind name shown to the user and the
 # prefix used to generate codes (grammar rule 1).
@@ -22,15 +22,19 @@ CODED_TABLES = {
     "conclusion": ("K", "conclusion"),
     "place": ("L", "place"),
     "hypothesis": ("H", "hypothesis"),
+    "research": ("R", "search"),
+    "research_note": ("N", "note"),
 }
 
 
-SCHEMA_VERSION = 11  # 3: the code is the primary key; 4: roles by fact type;
+SCHEMA_VERSION = 12  # 3: the code is the primary key; 4: roles by fact type;
                      # 5: links between mentions, sex; 6: conclusion.participants_written;
                      # 7: links between persons in the conclusions; 8: age of the mentions;
                      # 9: evidences and conclusions of relationship;
                      # 10: journal of the changes, undo / redo;
-                     # 11: research hypotheses (PRAGMA user_version)
+                     # 11: research hypotheses;
+                     # 12: research log: searches, notes, events, state of
+                     # the questions (PRAGMA user_version)
 _UPGRADED = 8        # the version _upgrade reaches; the data migration to 9 follows
 
 # Foreign key columns that hold the code of an object, and its table. Used to
@@ -41,6 +45,7 @@ _CODE_COLUMNS = {
     "id_conclusion": "conclusion", "id_place": "place", "id_parent_place": "place",
     "id_main_evidence": "evidence", "id_conclusion_from": "conclusion",
     "id_conclusion_to": "conclusion", "id_hypothesis": "hypothesis",
+    "id_research": "research",
 }
 
 _GENERATED = re.compile(r"([A-Za-z]+)(\d+)")
@@ -97,6 +102,7 @@ def connect(path: str = ":memory:", *, check_same_thread: bool = True) -> sqlite
         journal.clear(conn)
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     journal.install(conn)
+    research_log.install(conn)
     return conn
 
 
@@ -183,12 +189,48 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
                          .replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
     if "id_hypothesis" not in [r[1] for r in conn.execute("PRAGMA table_info(genealogical_date)")]:
         _rebuild_dates(conn)
+    # schema 12: research log (searches, notes, events), state of the questions
+    _upgrade_research_log(conn)
     # schema 8: age of a mention in an evidence
     for stmt in _schema_statements():
         if stmt.startswith("CREATE TABLE mention_age"):
             conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1))
     if conn.execute("PRAGMA user_version").fetchone()[0] < _UPGRADED:
         conn.execute(f"PRAGMA user_version = {_UPGRADED}")
+
+
+def _upgrade_research_log(conn: sqlite3.Connection) -> None:
+    """Schema 12: the tables of the research log, the state of the
+    questions; the `check "…"` of an hypothesis (next_step) becomes a search
+    to do, for the hypothesis and its question."""
+    qcols = [r[1] for r in conn.execute("PRAGMA table_info(question)")]
+    for col, decl in (("state", "TEXT CHECK (state IN ('closed', 'suspended'))"),
+                      ("state_reason", "TEXT"), ("state_on", "TEXT")):
+        if col not in qcols:
+            conn.execute(f"ALTER TABLE question ADD COLUMN {col} {decl}")
+    for stmt in _schema_statements():
+        if (stmt.startswith("CREATE TABLE research") or stmt.startswith("CREATE TABLE hypothesis_research")
+                or " ON research" in stmt):
+            conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1)
+                         .replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
+    if "next_step" not in [r[1] for r in conn.execute("PRAGMA table_info(hypothesis)")]:
+        return
+    now = research_log.now()
+    conn.execute("BEGIN")
+    try:
+        for hid, qid, text in conn.execute(
+                "SELECT code, id_question, next_step FROM hypothesis WHERE next_step IS NOT NULL"
+                " AND trim(next_step) <> '' ORDER BY code COLLATE code_order").fetchall():
+            rid = next_code(conn, "research")
+            conn.execute("INSERT INTO research (code, label, recorded_at) VALUES (?,?,?)",
+                         (rid, text, now))
+            conn.execute("INSERT INTO research_question VALUES (?,?)", (rid, qid))
+            conn.execute("INSERT INTO research_hypothesis VALUES (?,?)", (rid, hid))
+        conn.execute("ALTER TABLE hypothesis DROP COLUMN next_step")
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
 
 
 def _rebuild_dates(conn: sqlite3.Connection) -> None:
