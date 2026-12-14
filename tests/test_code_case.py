@@ -27,23 +27,23 @@ def loaded():
 
 
 def test_parser_upper_cases_codes_but_not_local_names():
-    (show,) = parse("show c1").statements
+    (show,) = parse("show citation c1").statements
     assert show.code == "C1"
-    (show,) = parse("show @Jean").statements
+    (show,) = parse("show person @Jean").statements
     assert show.code == "@Jean"
     (lst,) = parse("LIST citations OF s1").statements
     assert lst.of == "S1"
-    (src,) = parse('s9 = source "T"').statements
+    (src,) = parse('s9 = new source "T"').statements
     assert src.code == "S9"
 
 
 def test_show_lower_case_code(loaded):
-    (lower,) = run(loaded, "show c1")
-    (upper,) = run(loaded, "show C1")
+    (lower,) = run(loaded, "show citation c1")
+    (upper,) = run(loaded, "show citation C1")
     assert isinstance(lower, CitationSheet)
     assert lower == upper
-    assert isinstance(run(loaded, "show p1")[0], Dossier)
-    assert isinstance(run(loaded, "show s1")[0], SourceSheet)
+    assert isinstance(run(loaded, "show person p1")[0], Dossier)
+    assert isinstance(run(loaded, "show source s1")[0], SourceSheet)
 
 
 def test_list_of_lower_case_code(loaded):
@@ -53,29 +53,29 @@ def test_list_of_lower_case_code(loaded):
 
 
 def test_references_in_statements_ignore_case(loaded):
-    results = run(loaded, 'from s1:\n  citation locator "p. 99"')
+    results = run(loaded, 'from s1:\n  new citation locator "p. 99"')
     assert results[-1].code.startswith("C")
-    (created,) = run(loaded, 'identify m1 as p1 probable')
+    (created,) = run(loaded, 'identify mention m1 as p1 probable')
     assert created is not None
 
 
 def test_manual_code_stored_upper_case_and_unique():
     ex = Executor(connect(":memory:"))
-    (created,) = run(ex, 'zz = source "A la main"')
+    (created,) = run(ex, 'zz = new source "A la main"')
     assert created.code == "ZZ"
     with pytest.raises(DslError, match="already used"):
-        run(ex, 'ZZ = source "Autre"')
+        run(ex, 'ZZ = new source "Autre"')
 
 
 def test_existing_lower_case_code_is_still_found():
     """A base written before this change may hold a code in lower case."""
     ex = Executor(connect(":memory:"))
     ex.conn.execute("INSERT INTO source (code, title) VALUES ('moi', 'Ancienne')")
-    (sheet,) = run(ex, "show moi")
+    (sheet,) = run(ex, "show source moi")
     assert isinstance(sheet, SourceSheet)
     assert sheet.code == "moi"
 
 
 def test_completion_ignores_case(loaded):
-    items = [i["text"] for i in complete("show p", 6, loaded.conn)["items"]]
+    items = [i["text"] for i in complete("show person p", 13, loaded.conn)["items"]]
     assert "P1" in items

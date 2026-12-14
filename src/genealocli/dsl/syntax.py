@@ -218,7 +218,7 @@ class MentionBlock:
 class Person:
     line: int
     code: Optional[str]
-    mention: Optional[str] = None       # "person from M1 ..."
+    mention: Optional[str] = None       # "new person from M1 ..."
     confidence: Optional[str] = None
     justification: Optional[str] = None
 
@@ -316,6 +316,7 @@ class HypothesisChange:
     target: str                         # hypothesis code (reopen: or question code)
     refuted_by: tuple = ()              # evidence codes, or searches that found nothing
     because: Optional[str] = None
+    kind: str = "hypothesis"            # hypothesis | question: the type written
 
 
 @dataclass(frozen=True)
@@ -334,6 +335,7 @@ class Search:
     result: Optional[str] = None        # found | nothing | pending | unavailable
     found: tuple = ()                   # citation codes
     note: Optional[str] = None
+    complete: bool = False              # `complete search R…`: target is a search
 
 
 @dataclass(frozen=True)
@@ -361,6 +363,7 @@ class StatusChange:
     verb: str                           # retain | reject | propose
     target: str                         # conclusion code, or mention code with `person`
     person: Optional[str] = None
+    kind: str = "conclusion"            # conclusion | mention: the type written
 
 
 @dataclass(frozen=True)
@@ -385,6 +388,7 @@ class ListQuery:
 class Show:
     line: int
     code: str
+    kind: str = "person"                # the type written: show person P1
 
 
 @dataclass(frozen=True)
@@ -418,7 +422,8 @@ QUALIFIERS = ("about", "before", "after")
 # Reserved words: they cannot be used as codes. A NAME (fact type, role,
 # attribute type) may be any word, keywords included (e.g. `Occupation`).
 KEYWORDS = frozenset("""
-    source citation place from mention mentions person question conclude
+    new source citation place from mention mentions person question conclusion
+    evidence hypothesis complete is
     identify retain reject propose link list show
     of type classification classif reference ref url repository repo locator text in coords
     as on until at age note given family nickname occupation attribute
@@ -431,8 +436,8 @@ KEYWORDS = frozenset("""
     set default none
     undo redo
     born baptized married died buried named worked lived testified sued judged
-    hypothesize confirm abandon reopen hypotheses
-    search for dated found nothing pending unavailable log close suspend searches todo
+    confirm abandon reopen hypotheses
+    search for dated found nothing pending unavailable close suspend searches todo
 """.split())
 
 SEARCH_RESULTS = ("found", "nothing", "pending", "unavailable")
@@ -476,26 +481,46 @@ def console_command(text: str) -> Optional[str]:
 
 
 _TOP = {
-    "source": "_source", "citation": "_citation", "place": "_place",
-    "person": "_person", "question": "_question", "conclude": "_conclude",
+    "new": "_new",
     "identify": "_identify", "retain": "_status_change",
     "reject": "_status_change", "propose": "_status_change",
     "link": "_link", "list": "_list", "show": "_show",
     "set": "_set",
     "undo": "_undo", "redo": "_undo",
-    "hypothesize": "_hypothesize", "confirm": "_confirm",
+    "confirm": "_confirm",
     "abandon": "_hypothesis_change", "reopen": "_hypothesis_change",
-    "search": "_search", "log": "_log", "close": "_question_state",
+    "complete": "_complete", "close": "_question_state",
     "suspend": "_question_state",
 }
-_BLOCK = {
-    "citation": "_citation", "mentions": "_mentions",
-    "conclude": "_conclude", "hypothesize": "_hypothesize",
-    "search": "_search", "log": "_log",
+_BLOCK = {"new": "_new", "mentions": "_mentions"}
+# `new TYPE …`: the type of the object created -> parser method.
+_NEW_TOP = {
+    "source": "_source", "citation": "_citation", "place": "_place",
+    "person": "_person", "question": "_question", "conclusion": "_conclude",
+    "hypothesis": "_hypothesize", "search": "_search", "note": "_log",
 }
-_ASSIGNABLE = frozenset(
-    {"source", "citation", "place", "person", "question", "conclude", "hypothesize",
-     "confirm", "search", "log"})
+_NEW_BLOCK = {
+    "citation": "_citation", "conclusion": "_conclude", "hypothesis": "_hypothesize",
+    "search": "_search", "note": "_log",
+}
+_ASSIGNABLE = frozenset({"new", "confirm"})
+_BLOCK_ALLOWED = ("new citation, mentions, a mention block (@nom:), new conclusion, "
+                  "new hypothesis, new search, new note, from")
+
+# Type written after a verb that acts on an existing object (grammar 0.32):
+# `show person P1`, `retain conclusion K4`. The code must be of that type.
+_OBJECT_TYPES = {
+    "identify": ("mention",),
+    "retain": ("conclusion", "mention"), "reject": ("conclusion", "mention"),
+    "propose": ("conclusion", "mention"),
+    "link": ("conclusion",),
+    "confirm": ("hypothesis",), "abandon": ("hypothesis",),
+    "reopen": ("hypothesis", "question"),
+    "close": ("question",), "suspend": ("question",),
+    "complete": ("search",),
+    "show": ("person", "source", "citation", "mention", "evidence", "question",
+             "hypothesis", "search", "note"),
+}
 
 # Statements that may end with ':' to open the block of the object they create.
 _BLOCK_OWNERS = (Source, Citation, Question)
@@ -874,8 +899,7 @@ class _Parser:
                 self.err("a 'from' block cannot be given a code", tok)
             if in_block and kw in _TOP:
                 self.err(f"'{tok.raw}' is not allowed inside a 'from' block; "
-                         "allowed there: citation, mentions, a mention block (@nom:), "
-                         "conclude, hypothesize, search, log, from", tok)
+                         f"allowed there: {_BLOCK_ALLOWED}", tok)
             if not in_block and kw in _BLOCK:
                 self.err(f"'{tok.raw}' is only allowed inside a 'from' block", tok)
             allowed = ", ".join(sorted(set(_BLOCK) | {"from"} if in_block
@@ -885,7 +909,38 @@ class _Parser:
         if code is not None and kw not in _ASSIGNABLE:
             self.err(f"'{tok.raw}' cannot be given a code", tok)
         cur.next()
+        if kw == "new":
+            types = _NEW_BLOCK if in_block else _NEW_TOP
+            what = "the type of the object to create: " + ", ".join(types)
+            type_tok = cur.peek()
+            if type_tok is None:
+                cur.fail_end(what)
+            word = type_tok.value.lower() if type_tok.kind == "WORD" else None
+            if word not in types:
+                if in_block and word in _NEW_TOP:
+                    self.err(f"'new {type_tok.raw}' is not allowed inside a 'from' block; "
+                             f"allowed there: {_BLOCK_ALLOWED}", type_tok)
+                if word == "mention":
+                    self.err("mentions are created with 'mentions' in a citation block: "
+                             "mentions @jean, @marie", type_tok)
+                cur.unexpected(what, type_tok)
+            cur.next()
+            self.statement = word
+            return getattr(self, types[word])(cur, type_tok, code, in_block)
         return getattr(self, method)(cur, tok, code, in_block)
+
+    def _object(self, cur: _Cursor, kw: _Token) -> str:
+        """The type written after a verb on an existing object (`show person P1`)."""
+        verb = kw.value.lower()
+        kinds = _OBJECT_TYPES[verb]
+        tok = cur.peek()
+        what = (f"the type of the object of '{verb}': " + ", ".join(kinds[:-1])
+                + (" or " if len(kinds) > 1 else "") + kinds[-1]
+                + f" ({verb} {kinds[0]} CODE)")
+        if not cur.is_word(tok, *kinds):
+            cur.unexpected(what, tok)
+        cur.next()
+        return tok.value.lower()
 
     # ---- clause machinery --------------------------------------------------
 
@@ -1137,16 +1192,20 @@ class _Parser:
             if tok is None:
                 cur.fail_end("a verb")
             verb = tok.value.lower() if tok.kind == "WORD" else None
-            if (verb not in VERBS and verb not in KEYWORDS and verb is not None
-                    and cur.is_word(cur.peek(1), "of")):
-                # `father of @joseph primary direct`: an evidence of relationship
+            if verb == "is":
+                # `is father of @joseph primary direct`: an evidence of relationship
                 self.statement = "of"
                 cur.next()
-                items.append(self._relation_line(cur, tok, code, subject))
+                link = cur.peek()
+                if (link is None or link.kind != "WORD" or link.value.lower() in KEYWORDS
+                        or link.raw.startswith("@")):
+                    cur.unexpected("a link (is father of @nom)", link)
+                cur.next()
+                items.append(self._relation_line(cur, link, code, subject))
                 cur.expect_end()
                 continue
             if verb not in VERBS:
-                cur.unexpected("a verb: " + ", ".join(VERBS) + ", or a link: father of @nom", tok)
+                cur.unexpected("a verb: " + ", ".join(VERBS) + ", or a link: is father of @nom", tok)
             self.statement = verb
             cur.next()
             items.append(self._verb_line(cur, tok, code, subject))
@@ -1345,6 +1404,7 @@ class _Parser:
         return SetDefaultQuestions(kw.line, self._fact_type_list(cur))
 
     def _identify(self, cur, kw, code, in_block):
+        self._object(cur, kw)
         mention = cur.code("a mention code")
         cur.expect("as")
         person = cur.code("a person code")
@@ -1374,12 +1434,16 @@ class _Parser:
         starts_with_level = (cur.is_word(tok, *STATUSES) or cur.is_word(tok, *CONFIDENCES))
         if in_block:
             if tok is not None and tok.kind == "WORD" and not starts_with_level:
-                self.err("inside a 'from' block, conclude takes no question "
-                         "code: write 'conclude [status] confidence ...'", tok)
+                self.err("inside a 'from' block, a conclusion takes no question: "
+                         "write 'new conclusion [status] confidence ...'", tok)
         else:
-            if starts_with_level:
-                self.err("outside a 'from' block, conclude needs a question "
-                         "code: write 'conclude QUESTION [status] confidence ...'", tok)
+            if tok is None:
+                cur.fail_end("'for QUESTION'")
+            if not cur.is_word(tok, "for"):
+                self.err("outside a 'from' block, a conclusion needs its question: "
+                         "write 'new conclusion for QUESTION [status] confidence ...'",
+                         tok or kw)
+            cur.next()
             question = cur.code("a question code")
         status = cur.accept(*STATUSES)
         confidence = cur.one_of(CONFIDENCES, "a confidence level "
@@ -1411,7 +1475,8 @@ class _Parser:
         self._clauses(cur, handlers, _CONCLUDE_EXPECTED,
                       fallback=self._role_clause(cur, participations, relations))
         if "supported_by" not in got:
-            self.err(f"{kw.value.lower()} needs a 'supported by' clause", kw)
+            self.err(f"{'confirm' if kw.value.lower() == 'confirm' else 'a conclusion'} "
+                     "needs a 'supported by' clause", kw)
         got["attributes"] = tuple(got["attributes"])
         return Conclude(kw.line, code, question, confidence, status,
                         participations=tuple(participations), relations=tuple(relations),
@@ -1421,14 +1486,19 @@ class _Parser:
         tok = cur.peek()
         question = None
         if not in_block:
-            if tok is None or tok.kind != "WORD" or tok.value.lower() in KEYWORDS \
-                    or cur.is_word(cur.peek(1), "as"):
-                self.err("outside a 'from' block, hypothesize needs a question code: "
-                         "write 'hypothesize QUESTION … because \"…\"'", tok or kw)
+            if tok is None:
+                cur.fail_end("'for QUESTION'")
+            if not cur.is_word(tok, "for"):
+                self.err("outside a 'from' block, an hypothesis needs its question: "
+                         "write 'new hypothesis for QUESTION … because \"…\"'", tok or kw)
+            cur.next()
             question = cur.code("a question code")
+        elif cur.is_word(tok, "for"):
+            self.err("inside a 'from' block, an hypothesis takes no question: "
+                     "write 'new hypothesis … because \"…\"'", tok)
         elif cur.is_word(tok, *STATUSES) or cur.is_word(tok, *CONFIDENCES):
             self.err("an hypothesis has no status nor confidence: they measure "
-                     "evidences; write 'hypothesize … because \"…\"'", tok)
+                     "evidences; write 'new hypothesis … because \"…\"'", tok)
         got: dict = {"attributes": []}
         participations: list = []
         relations: list = []
@@ -1440,8 +1510,8 @@ class _Parser:
 
         def evidence_clause(tok_):
             self.err(f"an hypothesis has no evidence ('{tok_.raw} by'): when an evidence "
-                     "supports it, write 'confirm H… [status] confidence supported by E…'; "
-                     "when one refutes it, 'abandon H… refuted by E…'", tok_)
+                     "supports it, write 'confirm hypothesis H… [status] confidence supported "
+                     "by E…'; when one refutes it, 'abandon hypothesis H… refuted by E…'", tok_)
 
         def level(tok_):
             self.err("an hypothesis has no status nor confidence: they measure "
@@ -1455,13 +1525,14 @@ class _Parser:
         self._clauses(cur, handlers, _HYPOTHESIZE_EXPECTED,
                       fallback=self._role_clause(cur, participations, relations))
         if "because" not in got:
-            self.err("hypothesize needs a 'because' clause: the reasoning stands in for "
+            self.err("an hypothesis needs a 'because' clause: the reasoning stands in for "
                      "the evidence", kw)
         got["attributes"] = tuple(got["attributes"])
         return Hypothesize(kw.line, code, question, participations=tuple(participations),
                            relations=tuple(relations), **got)
 
     def _confirm(self, cur, kw, code, in_block):
+        self._object(cur, kw)
         hypothesis = cur.code("an hypothesis code")
         tok = cur.peek()
         if tok is not None and not (cur.is_word(tok, *STATUSES) or cur.is_word(tok, *CONFIDENCES)):
@@ -1473,8 +1544,8 @@ class _Parser:
 
     def _hypothesis_change(self, cur, kw, code, in_block):
         verb = kw.value.lower()
-        target = cur.code("an hypothesis or question code" if verb == "reopen"
-                          else "an hypothesis code")
+        kind = self._object(cur, kw)
+        target = cur.code(f"a {kind} code")
         got: dict = {}
         if verb == "abandon":
             def refuted(tok_):
@@ -1485,21 +1556,28 @@ class _Parser:
                                 "because": self._string_clause(cur, got, "because",
                                                                "a string after 'because'")},
                           "refuted by, because")
-        return HypothesisChange(kw.line, verb, target, **got)
+        return HypothesisChange(kw.line, verb, target, kind=kind, **got)
 
     # ---- research log (grammar 0.31) -------------------------------------------
 
-    def _search(self, cur, kw, code, in_block):
-        tok = cur.peek()
+    def _search(self, cur, kw, code, in_block, complete=False):
         target = label = None
-        if tok is not None and tok.kind == "STRING":
-            label = cur.string()
-        elif tok is None or tok.kind != "WORD" or tok.value.lower() in KEYWORDS:
-            cur.unexpected("a source code, a search code (R…) or a string: what is searched",
-                           tok) if tok is not None else cur.fail_end(
-                "a source code, a search code (R…) or a string")
+        if complete:
+            target = cur.code("a search code (R…)")
         else:
-            target = cur.code("a source or search code")
+            if not cur.is_word(cur.peek(), "in"):
+                cur.unexpected("'in' then a source code or a string: where the search is "
+                               "made (new search in S1 …)")
+            cur.next()
+            tok = cur.peek()
+            if tok is not None and tok.kind == "STRING":
+                label = cur.string()
+            elif tok is None or tok.kind != "WORD" or tok.value.lower() in KEYWORDS:
+                cur.unexpected("a source code or a string: where the search is made",
+                               tok) if tok is not None else cur.fail_end(
+                    "a source code or a string")
+            else:
+                target = cur.code("a source code")
         got: dict = {}
 
         def for_(tok_):
@@ -1530,16 +1608,26 @@ class _Parser:
         if "dated" in got and "result" not in got:
             self.err("a search to do has no date yet: give 'dated' with its result "
                      "(found, nothing, pending, unavailable)", kw)
-        return Search(kw.line, code, target, label, **got)
+        return Search(kw.line, code, target, label, complete=complete, **got)
+
+    def _complete(self, cur, kw, code, in_block):
+        self._object(cur, kw)
+        return self._search(cur, kw, code, in_block, complete=True)
 
     def _log(self, cur, kw, code, in_block):
         question = None
         tok = cur.peek()
         if not in_block:
-            if tok is None or tok.kind != "WORD" or tok.value.lower() in KEYWORDS:
-                self.err("outside a 'from' block, log needs a question code: "
-                         "write 'log QUESTION \"…\"'", tok or kw)
+            if tok is None:
+                cur.fail_end("'for QUESTION'")
+            if not cur.is_word(tok, "for"):
+                self.err("outside a 'from' block, a note needs its question: "
+                         "write 'new note for QUESTION \"…\"'", tok or kw)
+            cur.next()
             question = cur.code("a question code")
+        elif cur.is_word(tok, "for"):
+            self.err("inside a 'from' block, a note takes no question: "
+                     "write 'new note \"…\"'", tok)
         text = cur.string("the text of the note, a string")
         dated = None
         if cur.accept("dated"):
@@ -1548,6 +1636,7 @@ class _Parser:
 
     def _question_state(self, cur, kw, code, in_block):
         verb = kw.value.lower()
+        self._object(cur, kw)
         target = cur.code("a question code")
         because = None
         if cur.accept("because"):
@@ -1559,13 +1648,16 @@ class _Parser:
     # ---- revision -------------------------------------------------------------------
 
     def _status_change(self, cur, kw, code, in_block):
-        target = cur.code("a conclusion or mention code")
+        kind = self._object(cur, kw)
+        target = cur.code(f"a {kind} code")
         person = None
-        if cur.accept("as"):
+        if kind == "mention":
+            cur.expect("as")
             person = cur.code("a person code")
-        return StatusChange(kw.line, kw.value.lower(), target, person)
+        return StatusChange(kw.line, kw.value.lower(), target, person, kind=kind)
 
     def _link(self, cur, kw, code, in_block):
+        self._object(cur, kw)
         source = cur.code("a conclusion code")
         verb = cur.one_of(("replaces", "derives"), "'replaces' or 'derives from'")
         if verb == "derives":
@@ -1594,8 +1686,8 @@ class _Parser:
         return ListQuery(kw.line, what, of)
 
     def _show(self, cur, kw, code, in_block):
-        return Show(kw.line, cur.code("a person, source, citation, mention, evidence, "
-                                      "question, hypothesis, search or note code"))
+        kind = self._object(cur, kw)
+        return Show(kw.line, cur.code(f"a {kind} code"), kind)
 
 
 # --------------------------------------------------------------------------

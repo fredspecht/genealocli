@@ -44,8 +44,8 @@ def test_invalid_shapes(text):
 
 def test_until_and_stored_values():
     ex = Executor(connect(":memory:"))
-    script = ('source "Registre" type "church register":\n'
-              '    citation locator "f. 1":\n'
+    script = ('new source "Registre" type "church register":\n'
+              '    new citation locator "f. 1":\n'
               '        mentions @m\n'
               '        @m:\n            lived at "Barr" on 1/2/1850 until 31/12/1852\n')
     list(ex.run(script))

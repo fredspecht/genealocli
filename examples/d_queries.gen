@@ -3,6 +3,6 @@ list places
 list citations of S1
 list questions of P1
 list evidences of P1
-show P1
-show S1
-show C1
+show person P1
+show source S1
+show citation C1

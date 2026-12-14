@@ -24,7 +24,7 @@ def console(tmp_path):
 
 
 def test_highlight_round_trip_and_classes():
-    text = 'from S1:\n    K1 = conclude retained proved\n        P1 as Child, on 1986-05-31 "x"\n'
+    text = 'from S1:\n    K1 = new conclusion retained proved\n        P1 as Child, on 1986-05-31 "x"\n'
     tokens = highlight_tokens(text)
     assert "".join(t for _, t in tokens) == text
     classes = {t.strip(): c for c, t in tokens if t.strip()}
@@ -35,8 +35,8 @@ def test_highlight_round_trip_and_classes():
 
 def test_is_complete_matches_terminal():
     assert is_complete("list sources")
-    assert not is_complete("from S1:\n    citation")
-    assert is_complete("from S1:\n    citation\n")
+    assert not is_complete("from S1:\n    new citation")
+    assert is_complete("from S1:\n    new citation\n")
 
 
 def test_run_query_and_codes(console):
@@ -62,18 +62,18 @@ def test_run_evidences_of_citation(console):
 
 
 def test_run_person(console):
-    person = console.run("show P1")["results"][0]
+    person = console.run("show person P1")["results"][0]
     assert person["result"] == "person" and person["name"] == "Frédéric Specht"
 
 
 def test_run_citation(console):
-    sheet = console.run("show C1")["results"][0]
+    sheet = console.run("show citation C1")["results"][0]
     assert sheet["result"] == "citation" and sheet["source"]["code"] == "S1"
     assert sheet["evidences"][0]["conclusions"][0]["stance"] == "supports"
 
 
 def test_run_evidence(console):
-    sheet = console.run("show E1")["results"][0]
+    sheet = console.run("show evidence E1")["results"][0]
     assert sheet["result"] == "evidence" and sheet["citation"]["code"] == "C1"
     assert sheet["source"]["code"] == "S1" and sheet["chain"]["source"]["code"] == "S1"
     current = next(c for c in sheet["chain"]["citations"] if c["code"] == "C1")
@@ -86,15 +86,15 @@ def test_meta_gives_the_french_labels(console):
 
 
 def test_run_source(console):
-    sheet = console.run("show S1")["results"][0]
-    mention = console.run("show M1")["results"][0]
+    sheet = console.run("show source S1")["results"][0]
+    mention = console.run("show mention M1")["results"][0]
     assert mention["result"] == "mention" and mention["citation"]["code"] == "C1"
     assert sheet["result"] == "source" and sheet["citations"][0]["code"] == "C1"
     assert "persons" not in sheet
 
 
 def test_errors_keep_results_before(console):
-    res = console.run('S9 = source "A"\nshow L1')
+    res = console.run('S9 = new source "A"\nshow person S9')
     assert res["results"][0] == {"result": "created", "kind": "source", "code": "S9",
                                  "line": 1, "generated": False, "name": None}
     assert res["error"]["kind"] == "semantic" and res["error"]["line"] == 2
@@ -115,19 +115,21 @@ def test_commands(console, tmp_path):
 
 def test_history_is_shared_file(console):
     console.run("list sources")
-    console.run("from S1:\n    citation locator \"p\"\n")
-    assert console.history()[-2:] == ["list sources", 'from S1:\n    citation locator "p"']
+    console.run("from S1:\n    new citation locator \"p\"\n")
+    assert console.history()[-2:] == ["list sources", 'from S1:\n    new citation locator "p"']
 
 
 def test_complete(console):
-    res = console.complete("show P", 6)
-    assert res["start"] == 5
-    # only what the grammar accepts after `show`: a person, source, citation, mention, evidence or question code, no keyword
+    res = console.complete("show person P", 13)
+    assert res["start"] == 12
+    # only what the grammar accepts after `show person`: a person code, no keyword
     assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne"}]
     assert [i["text"] for i in console.complete("show ", 5)["items"]] == [
-        "S1", "S2", "C1", "C2", "M1", "M2", "E1", "E2", "E3", "E4", "E5", "P1", "Q1", "Q2", "Q3", "Q4",
-        "Q5", "Q6", "@m_birth", "@e_birth", "@e_name", "@m_baptism", "@e_birth2", "@e_name2", "@e_baptism", "@fred",
-        "@fred_name", "@fred_birth", "@fred_death", "@fred_father", "@fred_mother"]
+        "citation", "evidence", "hypothesis", "mention", "note", "person", "question", "search",
+        "source"]
+    assert [i["text"] for i in console.complete("show question ", 14)["items"]] == [
+        "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "@fred_name", "@fred_birth", "@fred_death",
+        "@fred_father", "@fred_mother"]
     assert console.complete("help ci", 7)["items"] == []
 
 
@@ -185,10 +187,10 @@ def test_http_refuses_foreign_requests(server):
 
 
 def test_show_source_without_citations(server):
-    """show S of a source without citations: the chain holds no citation and
+    """show source S of a source without citations: the chain holds no citation and
     the console shows a message instead of a tree reduced to the source."""
-    _post(server + "/api/run", {"text": 'source "Registre vide"'})
-    res = _post(server + "/api/run", {"text": "show S3"})["results"][0]
+    _post(server + "/api/run", {"text": 'new source "Registre vide"'})
+    res = _post(server + "/api/run", {"text": "show source S3"})["results"][0]
     assert res["chain"] == {"source": {"code": "S3", "title": "Registre vide"}, "citations": []}
     with urllib.request.urlopen(server + "/app.js") as r:
         js = r.read().decode("utf-8")
@@ -197,7 +199,7 @@ def test_show_source_without_citations(server):
 
 
 def test_person_sheet_v2_client(server):
-    """show P (web): family names clickable as one pill, mentions as a table
+    """show person P (web): family names clickable as one pill, mentions as a table
     (mention first), questions read question → conclusion ← evidences with one
     conclusion (retained, else the first proposed) and evidences by stance."""
     with urllib.request.urlopen(server + "/app.js") as r:

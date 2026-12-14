@@ -1,16 +1,16 @@
-@strasbourg = place "Strasbourg" type municipality
-@ittenheim = place "Ittenheim" type municipality
+@strasbourg = new place "Strasbourg" type municipality
+@ittenheim = new place "Ittenheim" type municipality
 
-source "Civil birth record (example)" type "civil registration" classification original:
-    citation locator "birth record (example)"
+new source "Civil birth record (example)" type "civil registration" classification original:
+    new citation locator "birth record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg":
         mentions @m_birth
         @m_birth:
             @e_birth = born on 1986-05-31 written "31 May 1986", at "Strasbourg" primary direct
             @e_name = named given "Frédéric", family "Specht" primary direct
 
-source "Baptism record (example)" type "parish register" classification original:
-    citation locator "baptism record (example)"
+new source "Baptism record (example)" type "parish register" classification original:
+    new citation locator "baptism record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg, baptized 20 October 1986 in Ittenheim":
         mentions @m_baptism
         @m_baptism:
@@ -18,21 +18,21 @@ source "Baptism record (example)" type "parish register" classification original
             @e_name2 = named given "Frédéric", family "Specht" primary direct
             @e_baptism = baptized on 1986-10-20, at "Ittenheim" primary direct
 
-@fred = person from @m_birth proved "Person created from this mention."
-identify @m_baptism as @fred retained probable
+@fred = new person from @m_birth proved "Person created from this mention."
+identify mention @m_baptism as @fred retained probable
     "Same name, birth date and place as the birth record; no document links the two records; a homonym is not excluded."
 
 from @fred_birth:
-    conclude retained proved
+    new conclusion retained proved
         supported by @e_birth, @e_birth2
         because "The civil record states the birth explicitly; the baptism record confirms it."
 
 from @fred_name:
-    conclude retained proved
+    new conclusion retained proved
         supported by @e_name, @e_name2
         because "Both records give the same name."
 
-question Baptism "Baptism of Frédéric Specht" about @fred:
-    conclude retained probable
+new question Baptism "Baptism of Frédéric Specht" about @fred:
+    new conclusion retained probable
         supported by @e_baptism
         because "Single record; relies on the probable identification of the baptism mention."

@@ -14,8 +14,8 @@ from genealocli.roles import FACT_TYPE_ROLES, ROLES
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
 BASE = """\
-source "Register":
-    citation locator "f. 1":
+new source "Register":
+    new citation locator "f. 1":
         mentions @a, @b, @c, @d, @e, @f
 """
 
@@ -48,12 +48,12 @@ def test_role_not_allowed_for_the_fact_type_of_an_evidence(ex):
 
 
 def test_role_not_allowed_for_the_fact_type_of_a_conclusion(ex):
-    run(ex, "from C1:\n    M1:\n        born\nperson from M1 proved\n"
-            'question Marriage "m" about P1')
+    run(ex, "from C1:\n    M1:\n        born\nnew person from M1 proved\n"
+            'new question Marriage "m" about P1')
     with pytest.raises(DslError) as err:
-        run(ex, "conclude Q6 possible P1 as Child supported by E1")   # Q1-Q5: default questions
+        run(ex, "new conclusion for Q6 possible P1 as Child supported by E1")   # Q1-Q5: default questions
     assert "role Child is not allowed for Marriage" in str(err.value)
-    run(ex, "conclude Q6 possible P1 as Husband supported by E1")
+    run(ex, "new conclusion for Q6 possible P1 as Husband supported by E1")
 
 
 def test_old_label_is_an_unknown_role(ex):
@@ -90,8 +90,8 @@ def test_version_3_base_is_upgraded(tmp_path):
 
 
 FAMILY = """\
-source "Register":
-    citation locator "f. 1":
+new source "Register":
+    new citation locator "f. 1":
         mentions @mh, @mw, @mhf, @mhm, @mwf
         @mh:
             @em = married @mw primary direct
@@ -100,18 +100,18 @@ source "Register":
         @md:
             @ed = died primary direct
                 @ms as Widower, @mdf as Father
-@pa = person from @mhf proved
-@ma = person from @mhm proved
-@h = person from @mh proved
-@w = person from @mw proved
-@wf = person from @mwf proved
-@kid = person from @md proved
-identify @ms as @h retained proved
-identify @mdf as @pa retained proved
-question Marriage "m":
-    @km = conclude retained proved supported by @em
+@pa = new person from @mhf proved
+@ma = new person from @mhm proved
+@h = new person from @mh proved
+@w = new person from @mw proved
+@wf = new person from @mwf proved
+@kid = new person from @md proved
+identify mention @ms as @h retained proved
+identify mention @mdf as @pa retained proved
+new question Marriage "m":
+    @km = new conclusion retained proved supported by @em
 from @kid_death:
-    conclude retained proved supported by @ed
+    new conclusion retained proved supported by @ed
 """
 
 
@@ -121,18 +121,18 @@ def test_family_from_parents_of_spouses_and_from_a_death():
     ex = Executor(connect(":memory:"))
     run(ex, FAMILY)
     km = ex.names["@km"]
-    (h,) = run(ex, "show P3")
+    (h,) = run(ex, "show person P3")
     assert [(p["role"], p["code"]) for p in h.family["parents"]] == [("Father", "P1"), ("Mother", "P2")]
     (married, widowed) = h.family["unions"]
     assert married["spouse"]["code"] == "P4" and married["marriage"]["code"] == km
     assert widowed["spouse"]["code"] == "P6" and widowed["marriage"] is None
-    (w,) = run(ex, "show P4")
+    (w,) = run(ex, "show person P4")
     assert [(p["role"], p["code"]) for p in w.family["parents"]] == [("Father", "P5")]
-    (pa,) = run(ex, "show P1")
+    (pa,) = run(ex, "show person P1")
     u, alone = pa.family["unions"]
     assert u["spouse"]["code"] == "P2" and [c["code"] for c in u["children"]] == ["P3"]
     assert alone["spouse"] is None and [c["code"] for c in alone["children"]] == ["P6"]
-    (kid,) = run(ex, "show P6")
+    (kid,) = run(ex, "show person P6")
     assert [(p["role"], p["code"]) for p in kid.family["parents"]] == [("Father", "P1")]
     # the father is no participant of the death: the question is only in
     # the dossier of the deceased, which has one participant
@@ -163,8 +163,8 @@ def test_completion_offers_the_roles_of_the_fact_type(base):
     assert _texts("from C1:\n    M1:\n        named M2 as ", base) == ["Holder"]
     assert "Wife" in _texts("from C1:\n    M1:\n        married M3 M2 as ", base)
     # conclusion: the fact type of the question (Q6 is a Baptism, Q1 a Name)
-    assert "Baptized" in _texts("from Q6:\n    conclude possible P1 as ", base)
-    assert "Child" not in _texts("from Q6:\n    conclude possible P1 as ", base)
-    assert _texts("conclude Q1 possible P1 as ", base) == ["Holder"]
-    assert _texts('question Marriage "m":\n    conclude possible P1 as ', base) == [
+    assert "Baptized" in _texts("from Q6:\n    new conclusion possible P1 as ", base)
+    assert "Child" not in _texts("from Q6:\n    new conclusion possible P1 as ", base)
+    assert _texts("new conclusion for Q1 possible P1 as ", base) == ["Holder"]
+    assert _texts('new question Marriage "m":\n    new conclusion possible P1 as ', base) == [
         "Husband", "Officiant", "Wife", "Witness"]

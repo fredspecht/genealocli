@@ -81,19 +81,50 @@ def _links_syntax() -> str:
 
 
 TOPICS = (
+    _T("new", "new : créer un objet", "Couche source",
+       "toute création commence par new, suivi du type de l'objet",
+       signature="[@nom =] new TYPE …   (source, citation, place, person, question, "
+                 "conclusion, hypothesis, search, note)",
+       syntax='[@nom =] new source "titre" …            [@nom =] new person [from MENTION …]\n'
+              '[@nom =] new citation of SOURCE …       [@nom =] new question TYPE …\n'
+              '[@nom =] new place "nom" …              [@nom =] new conclusion for QUESTION …\n'
+              '[@nom =] new search in SOURCE|"…" …     [@nom =] new hypothesis for QUESTION …\n'
+              '[@nom =] new note for QUESTION "…"\n'
+              '\n'
+              'les autres instructions : VERBE TYPE CODE …\n'
+              '    show person P1   identify mention M2 as P1   retain conclusion K4\n'
+              '    confirm hypothesis H1 …   close question Q1   complete search R5 …',
+       text="Chaque instruction commence par un verbe, suivi du type de son objet, puis "
+            "de ses compléments. new crée un objet du type nommé ; l'application lui "
+            "attribue son code. Les autres verbes (show, identify, retain, reject, "
+            "propose, link, confirm, abandon, reopen, close, suspend, complete) agissent "
+            "sur un objet existant : le type écrit après le verbe doit être celui du "
+            "code (show person S1 est une erreur). Les compléments (from M1, as P1, "
+            "for Q1, supported by E1) prennent le code seul. Dans un bloc, la question, "
+            "la source ou la citation est sous-entendue : new conclusion sans for, "
+            "new citation sans of. Restent à part : mentions @a, @b, les blocs from "
+            "CODE: et @mention:, les verbes de preuve (born, buried…), list, set "
+            "default questions, undo et redo.",
+       examples=('new person',
+                 'new question Birth about P1:\n'
+                 '    new conclusion retained proved supported by E1',
+                 'show person P1'),
+       see=("source", "person", "conclusion", "codes", "show"),
+       aliases=("créer", "création", "créations", "nouveau", "nouvelle")),
+
     # ------------------------------------------------------------- source layer
     _T("source", "source : créer une source", "Couche source",
        "un document consulté (acte, registre, livre, site)",
-       signature='[@nom =] source "titre" [type "…"] [classification|classif original|derivative|authored] '
+       signature='[@nom =] new source "titre" [type "…"] [classification|classif original|derivative|authored] '
                  '[repository|repo "…"] [reference|ref "…"] [url "…"] [:]',
-       syntax='[@nom =] source "titre"\n'
+       syntax='[@nom =] new source "titre"\n'
               '    [type "type de source"]\n'
               '    [classification | classif original | derivative | authored]\n'
               '    [repository | repo "lieu de conservation"]\n'
               '    [reference | ref "cote, référence"]\n'
               '    [url "adresse"]\n'
               '    [:   puis ses citations, indentées]',
-       text="Une source est le document lui-même. Les clauses sont facultatives et dans "
+       text="new source crée une source, le document lui-même. Les clauses sont facultatives et dans "
             "n'importe quel ordre. classification (ou son abréviation classif) indique si "
             "c'est l'original, une copie ou une transcription (derivative), ou un travail "
             "d'auteur (authored). repository (ou "
@@ -103,13 +134,13 @@ TOPICS = (
             "S2…) est attribué par l'application et affiché à la création. Terminée par "
             "« : », la création ouvre directement le bloc des citations de la source.",
        examples=(
-           'source "Registre des naissances de Strasbourg, 1986" '
+           'new source "Registre des naissances de Strasbourg, 1986" '
            'type "civil registration" classification original',
-           'source "Registre paroissial de Wissembourg, 1750-1760" '
+           'new source "Registre paroissial de Wissembourg, 1750-1760" '
            'repo "Archives départementales du Bas-Rhin" reference "3 E 543/2"',
-           'source "Bible familiale" classif derivative ref "Archives privées"',
-           'source "Registre des naissances de Strasbourg, 1986" classification original:\n'
-           '    citation locator "acte n° 1234"\n'
+           'new source "Bible familiale" classif derivative ref "Archives privées"',
+           'new source "Registre des naissances de Strasbourg, 1986" classification original:\n'
+           '    new citation locator "acte n° 1234"\n'
            '        text "Frédéric Specht, né le 31 mai 1986"',
        ),
        see=("citation", "from", "list"),
@@ -117,22 +148,22 @@ TOPICS = (
 
     _T("citation", "citation : citer un passage d'une source", "Couche source",
        "un passage précis d'une source (page, acte, folio)",
-       signature='[@nom =] citation of SOURCE [locator "…"] [text "…"] [:]   '
+       signature='[@nom =] new citation of SOURCE [locator "…"] [text "…"] [:]   '
                  '(dans un bloc de source : sans of)',
-       syntax='[@nom =] citation of SOURCE [locator "emplacement"] [text "transcription"] [:]\n'
+       syntax='[@nom =] new citation of SOURCE [locator "emplacement"] [text "transcription"] [:]\n'
               '\n'
               'dans le bloc d\'une source (sans of) :\n'
-              '    [@nom =] citation [locator "emplacement"] [text "transcription"] [:]',
+              '    [@nom =] new citation [locator "emplacement"] [text "transcription"] [:]',
        text="Une citation désigne un endroit précis d'une source : locator dit où "
             "(page, numéro d'acte), text recopie ce qu'on y lit. Hors bloc, of SOURCE "
             "est obligatoire. Dans le bloc d'une source, la citation lui est rattachée et "
             "s'écrit sans of. Terminée par « : », la création ouvre le bloc de la "
             "citation, où se saisissent ses mentions et ses preuves.",
        examples=(
-           'citation of S1 locator "acte n° 1234" '
+           'new citation of S1 locator "acte n° 1234" '
            'text "Frédéric Specht, né le 31 mai 1986 à Strasbourg"',
-           'source "Registre paroissial d\'Ittenheim":\n'
-           '    citation locator "folio 12" text "baptisé le 20 octobre 1986":\n'
+           'new source "Registre paroissial d\'Ittenheim":\n'
+           '    new citation locator "folio 12" text "baptisé le 20 octobre 1986":\n'
            '        mentions @m\n'
            '        @m:\n'
            '            baptized on 20/10/1986 primary direct',
@@ -143,61 +174,62 @@ TOPICS = (
 
     _T("place", "place : créer un lieu normalisé", "Couche source",
        "un lieu normalisé, utilisé par les conclusions (at L1)",
-       signature='[@nom =] place "nom" [type NOM] [in LIEU] [coords LAT LON]',
-       syntax='[@nom =] place "nom" [type NOM] [in LIEU_PARENT] [coords LATITUDE LONGITUDE]',
+       signature='[@nom =] new place "nom" [type NOM] [in LIEU] [coords LAT LON]',
+       syntax='[@nom =] new place "nom" [type NOM] [in LIEU_PARENT] [coords LATITUDE LONGITUDE]',
        text="Un lieu normalisé est une conclusion du chercheur : c'est lui que désigne "
             "at LIEU dans une conclusion. Une preuve garde au contraire le lieu tel "
             "qu'écrit (at \"texte\"). in rattache le lieu à un lieu parent, coords "
             "donne latitude et longitude en degrés décimaux. Code attribué : L1, L2…",
        examples=(
-           'place "Strasbourg" type municipality coords 48.5734 7.7521',
-           '@bas_rhin = place "Bas-Rhin" type department\n'
-           'place "Ittenheim" type municipality in @bas_rhin',
+           'new place "Strasbourg" type municipality coords 48.5734 7.7521',
+           '@bas_rhin = new place "Bas-Rhin" type department\n'
+           'new place "Ittenheim" type municipality in @bas_rhin',
            'list places',
        ),
-       see=("conclude", "list"),
+       see=("conclusion", "list"),
        aliases=("lieu", "lieux", "places", "ville", "commune")),
 
     _T("from", "from : bloc rattaché à un objet", "Couche source",
        "un bloc indenté dont les éléments appartiennent à une source, une citation "
        "ou une question",
-       signature="from CODE:  ou  source/citation/question …:   puis éléments indentés",
-       syntax='source …:   ou   from SOURCE:      citation …   (et son bloc)\n'
-              'citation …: ou   from CITATION:    mentions …   et   @mention: (preuves)\n'
-              'question …: ou   from QUESTION:    conclude …   (sans code de question)',
+       signature="from CODE:  ou  new source|citation|question …:   puis éléments indentés",
+       syntax='new source …:   ou   from SOURCE:      new citation …   (et son bloc)\n'
+              'new citation …: ou   from CITATION:    mentions …   et   @mention: (preuves)\n'
+              'new question …: ou   from QUESTION:    new conclusion, new hypothesis,\n'
+              '                                        new search, new note (sans for QUESTION)',
        text="Une création de source, de citation ou de question terminée par « : » "
             "ouvre le bloc du nouvel objet. from CODE: (ou from @nom:) rouvre le bloc "
             "d'un objet existant. Les lignes suivantes, indentées de 4 espaces, "
             "appartiennent à l'objet. Ce qu'on peut y mettre dépend du type de l'objet. Dans la console, une ligne vide termine le bloc et "
             "l'exécute. Une ligne plus indentée que la précédente la prolonge (ligne "
             "de continuation). Un bloc n'écrit rien lui-même : chacun de ses éléments "
-            "est une instruction.",
+            "est une instruction. from ne prend que le code (ou le nom @) : le code "
+            "dit déjà le type de l'objet.",
        examples=(
-           'source "Acte de naissance" classification original:\n'
-           '    citation locator "acte n° 1234":\n'
+           'new source "Acte de naissance" classification original:\n'
+           '    new citation locator "acte n° 1234":\n'
            '        mentions @m\n'
            '        @m:\n'
            '            born on 31/05/1986 at "Strasbourg" primary direct',
            'from Q1:\n'
-           '    conclude retained proved supported by E1',
+           '    new conclusion retained proved supported by E1',
        ),
-       see=("citation", "verbs", "conclude", "console"),
+       see=("citation", "verbs", "conclusion", "console"),
        aliases=("bloc", "block", "blocs", "indentation")),
 
     # ------------------------------------------------------------- evidence layer
     _T("mention", "mentions : les personnes nommées dans une citation", "Couche preuve",
        "les personnes telles qu'elles apparaissent dans une citation",
        signature="mentions @nom {, @nom}   (dans le bloc d'une citation, une mention par nom)",
-       syntax="citation …:   ou   from CITATION:\n"
+       syntax="new citation …:   ou   from CITATION:\n"
               "    mentions @nom { , @nom }        (une mention par nom)",
        text="Une mention représente une personne telle qu'elle apparaît dans le "
             "document, avant toute conclusion sur son identité. Elle n'existe que dans "
             "le bloc d'une citation, et se crée toujours avec un nom : mentions @jean, "
             "@marie, @pierre crée une mention par nom (virgules facultatives) et "
             "affiche le code attribué à chacune ; mentions @jean en crée une seule. "
-            "Les preuves la désignent par @nom as ROLE, et person … from @nom ou "
-            "identify la relient à une personne. L'ancienne forme @nom = mention "
-            "n'existe plus.",
+            "Les preuves la désignent par @nom as ROLE, et new person from @nom ou "
+            "identify mention la relient à une personne.",
        examples=(
            'from C1:\n'
            '    mentions @jean, @marie, @pierre',
@@ -213,7 +245,7 @@ TOPICS = (
        signature="@MENTION:  puis  [@nom =] VERBE [MENTION [as Husband|Wife]] [on DATE] "
                  "[at \"lieu écrit\"] [age ÂGE] [primary|secondary] [direct|indirect] "
                  "[MENTION as ROLE] [MENTION as LIEN of MENTION] [given …] [note \"…\"]",
-       syntax='citation …:   ou   from CITATION:\n'
+       syntax='new citation …:   ou   from CITATION:\n'
               '    mentions @sujet, @autre\n'
               '    @sujet:                                (bloc de mention, ou M7:)\n'
               '        [@nom =] VERBE [compléments]       (une ligne par preuve)\n'
@@ -223,6 +255,7 @@ TOPICS = (
               '            [MENTION as ROLE] [MENTION as LIEN of MENTION]\n'
               '            [given "…"] [family "…"] [nickname "…"] [occupation "…"]\n'
               '            [attribute TYPE "valeur"] [note "…"]\n'
+              '        [@nom =] is LIEN of MENTION [QUALITÉ]   (preuve de relation)\n'
               '\n'
               'verbe               type de fait   rôle du sujet\n'
               'born                Birth          Child\n'
@@ -249,7 +282,8 @@ TOPICS = (
             "s'écrivent MENTION as ROLE (help roles) ; les liens de famille (père, "
             "mère, conjoint, parrain…) s'écrivent MENTION as LIEN, vers le sujet, ou "
             "MENTION as LIEN of MENTION, et chacun devient une preuve de relation à "
-            "part (help relations). Ces clauses vont sur la ligne du verbe ou sur les "
+            "part (help relations) ; une ligne is LIEN of MENTION (@pierre: is father "
+            "of @joseph) en est une aussi. Ces clauses vont sur la ligne du verbe ou sur les "
             "lignes suivantes, plus indentées ; toutes les mentions viennent de la même "
             "citation et doivent avoir été créées avec mentions. Le sujet ne prend "
             "pas d'autre rôle dans la même preuve. primary/secondary est la "
@@ -260,7 +294,7 @@ TOPICS = (
             "mention de married et sued) juste après le verbe, sinon la mention de "
             "la dernière clause MENTION as … ; en années (60y), mois (10m) et jours "
             "(5d), seuls ou combinés dans cet ordre (57y10m5d), un âge par mention "
-            "et par preuve. Quand la mention a sa personne (person from, identify … "
+            "et par preuve. Quand la mention a sa personne (new person from, identify … "
             "retained), l'âge crée une conclusion proposée, possible, sur la question "
             "Naissance : 60 ans le 31/05/1986 donne « vers 1926 », même si la "
             "question a déjà des conclusions. Les clauses sont séparées par des "
@@ -282,7 +316,7 @@ TOPICS = (
            '        buried on 01/02/1665 at "Heiligenstein" age 60y primary direct\n'
            '            @anna as Widow, @hans as Witness',
        ),
-       see=("mention", "roles", "relations", "dates", "attributes", "values", "conclude"),
+       see=("mention", "roles", "relations", "dates", "attributes", "values", "conclusion"),
        aliases=("verbes", "verbe", "preuve", "preuves", "fait", "faits", "naissance",
                 "baptême", "mariage", "décès", "inhumation", "primary", "secondary",
                 "direct", "indirect", "âge", "age", "born", "baptized", "married",
@@ -290,43 +324,43 @@ TOPICS = (
                 "judged")),
 
     # ------------------------------------------------------------- conclusion layer
-    _T("person", "person : créer une personne", "Couche conclusion",
+    _T("person", "new person : créer une personne", "Couche conclusion",
        "une personne conclue, souvent créée à partir d'une mention",
-       signature='[@nom =] person [from MENTION CONFIANCE ["justification"]]',
-       syntax='[@nom =] person [from MENTION CONFIANCE ["justification"]]',
+       signature='[@nom =] new person [from MENTION CONFIANCE ["justification"]]',
+       syntax='[@nom =] new person [from MENTION CONFIANCE ["justification"]]',
        text="Une personne est une conclusion : l'individu que le chercheur pense "
-            "reconnaître derrière une ou plusieurs mentions. person from M1 crée la "
+            "reconnaître derrière une ou plusieurs mentions. new person from M1 crée la "
             "personne et une identification retenue de M1, avec un niveau de "
             "confiance (proved, probable, possible, improbable). Les autres mentions "
-            "se rattachent ensuite avec identify. Le nom, la naissance, etc. ne sont "
-            "pas des attributs de la personne : ce sont des conclusions (question puis "
-            "conclude). Chaque personne créée reçoit aussitôt les questions par défaut "
+            "se rattachent ensuite avec identify mention. Le nom, la naissance, etc. ne sont "
+            "pas des attributs de la personne : ce sont des conclusions (new question puis "
+            "new conclusion). Chaque personne créée reçoit aussitôt les questions par défaut "
             "(Name, Birth, Death et Relationship au départ, à changer avec set default "
             "questions ; Relationship donne deux questions, « Père de … » et « Mère de "
             "… »), liées "
             "à la personne (about), avec un libellé généré à partir du nom écrit dans la "
             "mention : « Naissance de Jean Muller » (à défaut, le code de la personne). "
-            "Une autre question s'ajoute ensuite avec question TYPE about P. Si la personne a un nom "
+            "Une autre question s'ajoute ensuite avec new question TYPE about P. Si la personne a un nom "
             "local (@jean), chaque question en reçoit un : @jean_name, @jean_birth…, "
             "utilisable aussitôt dans from @jean_birth:. Les preuves de relation de la "
             "mention (père, conjoint, enfants…) deviennent des conclusions de relation "
-            "proposées dès que chaque mention liée a sa personne. En attendant, la chronologie de show P les montre "
+            "proposées dès que chaque mention liée a sa personne. En attendant, la chronologie de show person les montre "
             "avec leur code M, et la console web propose de créer leurs personnes "
-            "(person from M… proved). Les conclusions déjà faites dont la preuve "
+            "(new person from M… proved). Les conclusions déjà faites dont la preuve "
             "principale cite la mention sont complétées : la personne y prend le rôle de "
             "la mention (père, mère…), sauf si la conclusion est écartée, si ses "
-            "participants ont été écrits dans conclude, ou si le rôle est déjà tenu ; "
+            "participants ont été écrits dans new conclusion, ou si le rôle est déjà tenu ; "
             "le message de création le dit. Chaque preuve où la mention est le sujet "
             "est conclue sur la question de même type de la personne (conclusion "
-            "proposée, possible), comme avec identify.",
+            "proposée, possible), comme avec identify mention.",
        examples=(
-           '@fred = person from M1 proved "Personne créée à partir de l\'acte de naissance."',
-           '@jean = person from @m_jean proved',
-           '@marie = person from @m_marie probable',
-           'person',
-           'show P1',
+           '@fred = new person from M1 proved "Personne créée à partir de l\'acte de naissance."',
+           '@jean = new person from @m_jean proved',
+           '@marie = new person from @m_marie probable',
+           'new person',
+           'show person P1',
        ),
-       see=("identify", "question", "set", "conclude", "show", "example"),
+       see=("identify", "question", "set", "conclusion", "show", "example"),
        aliases=("personne", "personnes", "individu", "persons")),
 
     _T("set", "set default questions : questions créées par défaut", "Couche conclusion",
@@ -335,7 +369,7 @@ TOPICS = (
        syntax='set default questions TYPE_DE_FAIT { , TYPE_DE_FAIT }\n'
               'set default questions none',
        text="Remplace la liste des types de faits dont chaque création de personne "
-            "(person, person from M, carte Personnes liées) crée une question. Le réglage "
+            "(new person, new person from M, carte Personnes liées) crée une question. Le réglage "
             "est gardé dans la base (il vaut pour toutes les sessions) ; au départ : Name, "
             "Birth, Death, Relationship (les questions « Père de … » et « Mère de … »). "
             "none vide la liste : les personnes sont alors créées sans "
@@ -349,56 +383,56 @@ TOPICS = (
 
     _T("identify", "identify : relier une mention à une personne", "Couche conclusion",
        "dire qu'une mention désigne une personne",
-       signature='identify MENTION as PERSONNE [retained|proposed|rejected] CONFIANCE '
+       signature='identify mention MENTION as PERSONNE [retained|proposed|rejected] CONFIANCE '
                  '["justification"]',
-       syntax='identify MENTION as PERSONNE [STATUT] CONFIANCE ["justification"]',
-       text="identify rattache une mention à une personne. Le statut vaut proposed "
+       syntax='identify mention MENTION as PERSONNE [STATUT] CONFIANCE ["justification"]',
+       text="identify mention rattache une mention à une personne. Le statut vaut proposed "
             "s'il est omis ; une mention n'a qu'une identification retenue à la fois. "
             "Plusieurs identifications concurrentes d'une même mention sont "
-            "possibles : on en retient une avec retain M2 as P1. Une identification "
+            "possibles : on en retient une avec retain mention M2 as P1. Une identification "
             "retenue complète les conclusions déjà faites à partir de la preuve de la "
-            "mention, comme person from M1. Elle conclut aussi chaque preuve où la "
+            "mention, comme new person from M1. Elle conclut aussi chaque preuve où la "
             "mention est le sujet (born, buried, worked as…) : une conclusion "
             "proposée, possible, sur la question de même type que la personne a déjà "
-            "(Profession de Johann), avec ce que conclude reprendrait de la preuve. "
+            "(Profession de Johann), avec ce que new conclusion reprendrait de la preuve. "
             "Sans question de ce type, rien n'est conclu ; une preuve écrite après "
             "l'identification est conclue de même.",
        examples=(
-           'identify M2 as P1 retained probable\n'
+           'identify mention M2 as P1 retained probable\n'
            '    "Même nom, même date et même lieu de naissance que M1."',
-           'identify M3 as P1 proposed possible "Même nom ; la date diffère d\'un jour."',
+           'identify mention M3 as P1 proposed possible "Même nom ; la date diffère d\'un jour."',
        ),
        see=("person", "retain", "values"),
        aliases=("identification", "identifier", "rattacher", "relier")),
 
-    _T("question", "question : poser une question de recherche", "Couche conclusion",
+    _T("question", "new question : poser une question de recherche", "Couche conclusion",
        "un fait à établir (naissance de X, nom de X), qui regroupe les conclusions",
-       signature='[@nom =] question TYPE ["libellé"] [about PERSONNE {, PERSONNE}] [:]',
-       syntax='[@nom =] question TYPE_DE_FAIT ["libellé"] [about PERSONNE { , PERSONNE }] [:]',
+       signature='[@nom =] new question TYPE ["libellé"] [about PERSONNE {, PERSONNE}] [:]',
+       syntax='[@nom =] new question TYPE_DE_FAIT ["libellé"] [about PERSONNE { , PERSONNE }] [:]',
        text="Une question porte sur un type de fait (Birth, Name…) et regroupe les "
             "conclusions qui y répondent, y compris les conclusions concurrentes. "
             "about relie la question aux personnes concernées. Les conclusions se "
             "saisissent dans le bloc de la question (création terminée par « : », ou "
-            "from QUESTION:) ou avec conclude QUESTION. Le libellé est facultatif : "
+            "from QUESTION:) ou avec new conclusion for QUESTION. Le libellé est facultatif : "
             "omis, il est généré à partir du type de fait et des noms des personnes "
             "(« Naissance de Jean Muller », « Mariage de Jean Muller et Marie Roth ») ; "
             "sans personne, c'est le type de fait seul (« Naissance »).",
        examples=(
-           'question Birth about P1:\n'
-           '    conclude retained proved supported by E1',
-           'question Marriage about P2, P3',
-           'question Name "Nom de jeune fille de Marie" about P3',
+           'new question Birth about P1:\n'
+           '    new conclusion retained proved supported by E1',
+           'new question Marriage about P2, P3',
+           'new question Name "Nom de jeune fille de Marie" about P3',
        ),
-       see=("conclude", "from", "list", "values"),
+       see=("conclusion", "from", "list", "values"),
        aliases=("questions", "recherche", "problème")),
 
-    _T("conclude", "conclude : conclure sur une question", "Couche conclusion",
+    _T("conclusion", "new conclusion : conclure sur une question", "Couche conclusion",
        "la réponse du chercheur à une question, reprise de sa preuve principale",
-       signature="[@nom =] conclude [QUESTION] [STATUT] CONFIANCE [clauses…] "
+       signature="[@nom =] new conclusion [for QUESTION] [STATUT] CONFIANCE [clauses…] "
                  "supported by PREUVE {, PREUVE} [because \"…\"]",
-       syntax='[@nom =] conclude QUESTION [STATUT] CONFIANCE [clauses…] supported by PREUVE…\n'
-              'dans le bloc d\'une question (sans code de question) :\n'
-              '    [@nom =] conclude [STATUT] CONFIANCE [clauses…] supported by PREUVE…\n'
+       syntax='[@nom =] new conclusion for QUESTION [STATUT] CONFIANCE [clauses…] supported by PREUVE…\n'
+              'dans le bloc d\'une question (sans for QUESTION) :\n'
+              '    [@nom =] new conclusion [STATUT] CONFIANCE [clauses…] supported by PREUVE…\n'
               '\n'
               'clauses facultatives, reprises de la preuve principale si absentes :\n'
               '           PERSONNE as ROLE   PERSONNE as LIEN of PERSONNE\n'
@@ -424,7 +458,7 @@ TOPICS = (
             "retenue est une erreur ; une autre mention non identifiée, ou un lieu "
             "écrit sans lieu normalisé de même nom, est laissé de côté et signalé ; "
             "la mention laissée est ajoutée plus tard, quand sa personne est créée "
-            "(person from M2) ou son identification retenue. "
+            "(new person from M2) ou son identification retenue. "
             "Une conclusion automatique (proposée, possible, créée quand la mention "
             "a reçu sa personne) restée telle quelle est remplacée par la conclusion "
             "écrite qui cite sa preuve dans supported by : la conclusion écrite "
@@ -443,93 +477,93 @@ TOPICS = (
             "normalisé (code L…), pas un texte.",
        examples=(
            'from Q1:\n'
-           '    conclude retained proved supported by E1, E3\n'
+           '    new conclusion retained proved supported by E1, E3\n'
            '        because "L\'acte de naissance l\'indique ; le baptême le confirme."',
-           'conclude Q2 retained proved supported by E2',
-           'question Birth "Naissance de Jean Specht" about P3:\n'
-           '    conclude retained proved on 11/03/1755, at L1 supported by E7',
-           'conclude Q1 proposed possible P1 as Child, on 30/05/1986\n'
+           'new conclusion for Q2 retained proved supported by E2',
+           'new question Birth "Naissance de Jean Specht" about P3:\n'
+           '    new conclusion retained proved on 11/03/1755, at L1 supported by E7',
+           'new conclusion for Q1 proposed possible P1 as Child, on 30/05/1986\n'
            '    supported by E6 refuted by E1 because "Source dérivée ; contredit K1."',
-           'question Relationship "Père de Joseph Specht" about P3:\n'
-           '    conclude retained proved P1 as Father of P3 supported by E4, E9',
+           'new question Relationship "Père de Joseph Specht" about P3:\n'
+           '    new conclusion retained proved P1 as Father of P3 supported by E4, E9',
        ),
-       see=("question", "hypothesize", "retain", "link", "dates", "attributes", "values"),
-       aliases=("conclusion", "conclusions", "conclure", "supported", "refuted",
+       see=("question", "hypothesis", "retain", "link", "dates", "attributes", "values"),
+       aliases=("conclusions", "conclure", "conclude", "supported", "refuted",
                 "because", "reprise")),
 
-    _T("hypothesize", "hypothesize : poser une hypothèse de recherche", "Couche conclusion",
+    _T("hypothesis", "new hypothesis : poser une hypothèse de recherche", "Couche conclusion",
        "une réponse envisagée à une question, sans aucune preuve : elle oriente la recherche",
-       signature='[@nom =] hypothesize [QUESTION] [clauses…] because "raisonnement"',
-       syntax='[@nom =] hypothesize QUESTION [clauses…] because "…"\n'
-              'dans le bloc d\'une question (sans code de question) :\n'
-              '    [@nom =] hypothesize [clauses…] because "…"\n'
+       signature='[@nom =] new hypothesis [for QUESTION] [clauses…] because "raisonnement"',
+       syntax='[@nom =] new hypothesis for QUESTION [clauses…] because "…"\n'
+              'dans le bloc d\'une question (sans for QUESTION) :\n'
+              '    [@nom =] new hypothesis [clauses…] because "…"\n'
               '\n'
               'clauses facultatives :\n'
               '           PERSONNE as ROLE   PERSONNE as LIEN of PERSONNE\n'
               '           on DATE   until DATE   at LIEU\n'
               '           given/family/nickname/occupation "…"   attribute TYPE "…"   note "…"\n'
               '\n'
-              'confirm H… [STATUT] CONFIANCE [clauses…] supported by PREUVE… [because "…"]\n'
-              'abandon H… [refuted by PREUVE|DÉMARCHE {, …}] [because "…"]\n'
-              'reopen H…',
+              'confirm hypothesis H… [STATUT] CONFIANCE [clauses…] supported by PREUVE… [because "…"]\n'
+              'abandon hypothesis H… [refuted by PREUVE|DÉMARCHE {, …}] [because "…"]\n'
+              'reopen hypothesis H…',
        text="Une hypothèse (code H…) n'est pas une conclusion : aucune preuve ne la "
             "soutient. Une conclusion exige une preuve, une hypothèse exige un "
             "raisonnement : because est obligatoire. Elle n'a ni confiance ni statut "
             "retenue, proposée, écartée (ils mesurent des preuves) : elle est ouverte, "
             "confirmée ou abandonnée. supported by, refuted by, un statut ou une "
             "confiance y sont des erreurs. Où chercher est une démarche à faire : "
-            "search SOURCE for H1 (help search). Sans "
+            "new search in SOURCE for H1 (help search). Sans "
             "PERSONNE as ROLE, les personnes de la question prennent son rôle principal "
             "(enfant, défunt, titulaire ; époux ou épouse selon le sexe connu). "
             "Un lien (P7 as Father of P1) n'est permis que sur une question de type "
             "Relationship. "
-            "confirm crée une conclusion sur la question de l'hypothèse, exactement "
-            "comme conclude : ce qui n'est pas écrit est repris de la preuve principale, "
+            "confirm hypothesis crée une conclusion sur la question de l'hypothèse, exactement "
+            "comme new conclusion : ce qui n'est pas écrit est repris de la preuve principale, "
             "pas de l'hypothèse, car c'est la preuve qui fait foi ; l'hypothèse passe "
             "confirmée et renvoie à la conclusion (« devenue K7 ») ; le message signale "
-            "l'écart entre l'hypothèse et la conclusion. abandon la clôt, avec les "
-            "preuves qui la réfutent, ou les démarches qui n'ont rien trouvé (néant) ; reopen rouvre une hypothèse abandonnée (une "
+            "l'écart entre l'hypothèse et la conclusion. abandon hypothesis la clôt, avec les "
+            "preuves qui la réfutent, ou les démarches qui n'ont rien trouvé (néant) ; reopen hypothesis rouvre une hypothèse abandonnée (une "
             "hypothèse confirmée ne se rouvre pas : on agit sur sa conclusion). "
             "Rien n'est automatique : une preuve nouvelle ne confirme ni ne réfute une "
             "hypothèse d'elle-même. "
-            "Les hypothèses n'apparaissent que dans la section Questions de show P "
-            "(lignes hachurées sous les conclusions de leur question), dans show Q "
+            "Les hypothèses n'apparaissent que dans la section Questions de show person "
+            "(lignes hachurées sous les conclusions de leur question), dans show question "
             "(sous les conclusions) et dans list hypotheses ; jamais dans le titre, la "
-            "frise, la chronologie, la famille ni show E. show H1 montre le cheminement "
+            "frise, la chronologie, la famille ni show evidence. show hypothesis H1 montre le cheminement "
             "de sa question. undo défait une saisie d'hypothèse comme les autres.",
        examples=(
            'from Q3:\n'
-           '    hypothesize on between 1796 and 1811 at L1\n'
+           '    new hypothesis on between 1796 and 1811 at L1\n'
            '        because "Dernier acte connu à Ittenheim en 1796."',
-           'hypothesize Q4 P7 as Father of P1 because "Seul Specht marié à Ittenheim vers 1750."',
-           'confirm H1 retained probable on 14/02/1803, at L1 supported by E50',
-           'abandon H2 refuted by E36 because "Parrain le 02/03/1796."',
-           'abandon H5 refuted by R3',
-           'reopen H2',
+           'new hypothesis for Q4 P7 as Father of P1 because "Seul Specht marié à Ittenheim vers 1750."',
+           'confirm hypothesis H1 retained probable on 14/02/1803, at L1 supported by E50',
+           'abandon hypothesis H2 refuted by E36 because "Parrain le 02/03/1796."',
+           'abandon hypothesis H5 refuted by R3',
+           'reopen hypothesis H2',
            'list hypotheses of P1',
        ),
-       see=("conclude", "question", "search", "list", "show", "undo"),
-       aliases=("hypothesis", "hypothèse", "hypothèses", "hypotheses", "confirm",
+       see=("conclusion", "question", "search", "list", "show", "undo"),
+       aliases=("hypothesize", "hypothèse", "hypothèses", "hypotheses", "confirm",
                 "abandon", "reopen", "piste", "confirmer", "abandonner")),
 
-    _T("search", "search, log, close, suspend : le journal de recherches", "Couche conclusion",
+    _T("search", "new search, new note, close, suspend : le journal de recherches", "Couche conclusion",
        "noter les démarches (y compris sans résultat), ce qui reste à faire, des notes datées "
        "et l'état d'une question",
-       signature='[@nom =] search SOURCE|"…"|R… [for QUESTION|H… {, …}] [locator "…"] '
+       signature='[@nom =] new search in SOURCE|"…" [for QUESTION|H… {, …}] [locator "…"] '
                  '[dated DATE] [found [C…] | nothing | pending | unavailable] [note "…"]',
-       syntax='[@nom =] search SOURCE [for QUESTION|HYPOTHÈSE {, …}] [locator "partie examinée"]\n'
+       syntax='[@nom =] new search in SOURCE [for QUESTION|HYPOTHÈSE {, …}] [locator "partie examinée"]\n'
               '         [dated JJ/MM/AAAA] [found [CITATION {, CITATION}] | nothing | pending | unavailable]\n'
               '         [note "…"]\n'
-              '[@nom =] search "ce qu\'on cherche, sans source" for QUESTION …\n'
-              'search R… [dated DATE] found|nothing|pending|unavailable [note "…"]\n'
+              '[@nom =] new search in "ce qu\'on cherche, sans source" for QUESTION …\n'
+              'complete search R… [dated DATE] found|nothing|pending|unavailable [note "…"]\n'
               'dans le bloc d\'une question (for facultatif) :\n'
-              '    search SOURCE …\n'
-              '    log "note" [dated DATE]\n'
+              '    new search in SOURCE …\n'
+              '    new note "note" [dated DATE]\n'
               '\n'
-              'log QUESTION "note" [dated DATE]\n'
-              'close QUESTION [because "synthèse"]\n'
-              'suspend QUESTION because "pourquoi la recherche attend"\n'
-              'reopen QUESTION\n'
+              'new note for QUESTION "note" [dated DATE]\n'
+              'close question QUESTION [because "synthèse"]\n'
+              'suspend question QUESTION because "pourquoi la recherche attend"\n'
+              'reopen question QUESTION\n'
               'list todo [of PERSONNE | QUESTION | SOURCE]\n'
               'list searches [of PERSONNE | QUESTION | SOURCE]',
        text="Une démarche (code R…) dit : j'ai consulté (ou je dois consulter) telle "
@@ -538,7 +572,7 @@ TOPICS = (
             "autant que les autres), pending (en attente : demande envoyée, document "
             "commandé), unavailable (lacune : registre manquant, détruit, illisible). "
             "Sans résultat, la démarche est à faire : c'est le plan de recherche. "
-            "search R5 nothing (ou found, pending, unavailable) donne plus tard le "
+            "complete search R5 nothing (ou found, pending, unavailable) donne plus tard le "
             "résultat d'une démarche à faire ou en attente ; une démarche faite ne change "
             "plus, on en écrit une nouvelle. La source est un code S… (créez la source "
             "au besoin, même sans citation : son dépôt et sa cote servent à list todo), "
@@ -549,77 +583,77 @@ TOPICS = (
             "la question est sous-entendue. dated donne le jour de la démarche "
             "(par défaut aujourd'hui) ; une démarche à faire n'a pas de date. "
             "Une démarche qui n'a rien trouvé peut réfuter une hypothèse : "
-            "abandon H2 refuted by R1. "
-            "log ajoute à une question une note datée (code N…) : une réflexion qui "
+            "abandon hypothesis H2 refuted by R1. "
+            "new note for QUESTION ajoute à une question une note datée (code N…) : une réflexion qui "
             "n'est ni une conclusion ni une hypothèse. "
             "L'état d'une question : en cours ; résolue, d'elle-même quand une conclusion "
             "est retenue et que rien ne reste ouvert (aucune hypothèse ouverte, aucune "
-            "démarche à faire ou en attente), ou par close (qui demande une conclusion "
-            "retenue ; because en donne la synthèse) ; en sommeil, par suspend (because "
-            "obligatoire). reopen la remet en cours. "
+            "démarche à faire ou en attente), ou par close question (qui demande une conclusion "
+            "retenue ; because en donne la synthèse) ; en sommeil, par suspend question (because "
+            "obligatoire). reopen question la remet en cours. "
             "Le journal d'une question réunit, datés, les démarches, les notes et ce "
             "qui est arrivé à la question, à ses conclusions (proposée, retenue, écartée) "
             "et à ses hypothèses (ouverte, confirmée, abandonnée), noté automatiquement. "
-            "Il se déplie sous chaque question dans show P (« ▸ Journal »), et figure "
-            "dans show Q. show S montre les démarches faites dans la source, néants "
+            "Il se déplie sous chaque question dans show person (« ▸ Journal »), et figure "
+            "dans show question. show source montre les démarches faites dans la source, néants "
             "compris. list todo donne les démarches à faire et en attente, groupées par "
             "dépôt (pour préparer une visite aux archives) ; list searches toutes les "
-            "démarches. show R1 et show N1 montrent la question de la démarche ou de la note.",
+            "démarches. show search R1 et show note N1 montrent la question de la démarche ou de la note.",
        examples=(
            'from Q3:\n'
-           '    search S3 locator "sépultures 1790-1795" dated 05/12/2026 nothing\n'
+           '    new search in S3 locator "sépultures 1790-1795" dated 05/12/2026 nothing\n'
            '        note "Registre complet, aucune sépulture."\n'
-           '    search S15 for H1\n'
-           '    log "Catherine Weber dite veuve en 1811 : borne haute."',
-           'search S8 for Q3 dated 06/12/2026 found C37',
-           'search "Courriel aux AD67 : 3 E 215/5" for Q3 pending',
-           'search R5 dated 12/12/2026 nothing',
-           'log Q3 "Voir aussi les tables des successions." dated 08/12/2026',
-           'close Q2 because "Acte de baptême explicite : né la veille."',
-           'suspend Q60 because "Attendre la numérisation des registres protestants."',
-           'reopen Q60',
+           '    new search in S15 for H1\n'
+           '    new note "Catherine Weber dite veuve en 1811 : borne haute."',
+           'new search in S8 for Q3 dated 06/12/2026 found C37',
+           'new search in "Courriel aux AD67 : 3 E 215/5" for Q3 pending',
+           'complete search R5 dated 12/12/2026 nothing',
+           'new note for Q3 "Voir aussi les tables des successions." dated 08/12/2026',
+           'close question Q2 because "Acte de baptême explicite : né la veille."',
+           'suspend question Q60 because "Attendre la numérisation des registres protestants."',
+           'reopen question Q60',
            'list todo',
            'list searches of S3',
        ),
-       see=("hypothesize", "question", "list", "show", "source"),
+       see=("hypothesis", "question", "list", "show", "source"),
        aliases=("searches", "recherche", "recherches", "démarche", "démarches", "journal",
-                "log", "note datée", "close", "suspend", "todo", "à faire", "néant",
+                "note", "log", "complete", "note datée", "close", "suspend", "todo", "à faire", "néant",
                 "recherche négative", "plan de recherche", "résolue", "sommeil")),
 
     # ------------------------------------------------------------- revision
     _T("retain", "retain, reject, propose : changer un statut", "Révision",
        "retenir, écarter ou proposer une conclusion ou une identification",
-       signature="retain|reject|propose CONCLUSION   ou   retain|reject|propose MENTION "
-                 "as PERSONNE",
-       syntax='retain  CONCLUSION        reject  CONCLUSION        propose CONCLUSION\n'
-              'retain  MENTION as PERSONNE   (même chose pour reject et propose)',
+       signature="retain|reject|propose conclusion CONCLUSION   ou   "
+                 "retain|reject|propose mention MENTION as PERSONNE",
+       syntax='retain conclusion CONCLUSION   reject conclusion CONCLUSION   propose conclusion CONCLUSION\n'
+              'retain mention MENTION as PERSONNE   (même chose pour reject et propose)',
        text="Ces instructions changent le statut d'une conclusion (K…) ou d'une "
             "identification (MENTION as PERSONNE). Une question n'a qu'une conclusion "
             "retenue : pour en retenir une autre, il faut d'abord écarter (reject) "
             "l'ancienne. De même pour les identifications d'une mention.",
        examples=(
-           'reject K1\nretain K4',
-           'retain M3 as P1',
-           'propose K2',
+           'reject conclusion K1\nretain conclusion K4',
+           'retain mention M3 as P1',
+           'propose conclusion K2',
        ),
-       see=("link", "conclude", "identify", "values"),
+       see=("link", "conclusion", "identify", "values"),
        aliases=("reject", "propose", "statut", "retenir", "écarter", "proposer",
                 "révision", "revision")),
 
     _T("link", "link : relier deux conclusions", "Révision",
        "dire qu'une conclusion en remplace une autre ou en découle",
-       signature='link CONCLUSION replaces|derives from CONCLUSION [because "…"]',
-       syntax='link CONCLUSION replaces CONCLUSION [because "motif"]\n'
-              'link CONCLUSION derives from CONCLUSION [because "motif"]',
+       signature='link conclusion CONCLUSION replaces|derives from CONCLUSION [because "…"]',
+       syntax='link conclusion CONCLUSION replaces CONCLUSION [because "motif"]\n'
+              'link conclusion CONCLUSION derives from CONCLUSION [because "motif"]',
        text="replaces relie deux conclusions de la même question : la première "
             "remplace la seconde. derives from n'a pas cette contrainte : une "
             "conclusion découle d'une autre (par exemple un âge au décès tiré d'une "
             "date de naissance).",
        examples=(
-           'link K4 replaces K1 because "Nouvel examen des registres."',
-           'link K7 derives from K1',
+           'link conclusion K4 replaces K1 because "Nouvel examen des registres."',
+           'link conclusion K7 derives from K1',
        ),
-       see=("retain", "conclude", "undo"),
+       see=("retain", "conclusion", "undo"),
        aliases=("lien", "liens", "replaces", "derives", "remplace")),
 
     _T("undo", "undo, redo : annuler la dernière saisie", "Révision",
@@ -660,7 +694,7 @@ TOPICS = (
               "list searches [of PERSONNE | QUESTION | SOURCE]",
        text="Requêtes en lecture seule, dans l'ordre de création. list citations of S1 "
             "se limite aux citations d'une source. list questions of P1 donne les "
-            "questions liées à une personne, comme la section Questions de show : "
+            "questions liées à une personne, comme la section Questions de show person : "
             "celles qui la concernent (about) et celles dont une conclusion lui donne "
             "le rôle principal (enfant, baptisé, défunt, époux, épouse, titulaire) ; "
             "une question où elle n'est que père, mère, témoin… n'y figure pas, "
@@ -690,49 +724,53 @@ TOPICS = (
     _T("show", "show : fiche d'une personne, d'une source, d'une citation, d'une mention, d'une preuve ou d'une question", "Requêtes",
        "dossier d'une personne (identifications, questions, preuves), fiche d'une source, "
        "d'une citation, d'une mention, d'une preuve ou d'une question",
-       signature="show PERSONNE | SOURCE | CITATION | MENTION | PREUVE | QUESTION",
-       syntax="show PERSONNE\nshow SOURCE\nshow CITATION\nshow MENTION\nshow PREUVE\nshow QUESTION",
-       text="Affiche le dossier d'une personne : son nom retenu en titre (dans la console "
+       signature="show TYPE CODE   (person, source, citation, mention, evidence, question, "
+                 "hypothesis, search, note)",
+       syntax="show person PERSONNE\nshow source SOURCE\nshow citation CITATION\n"
+              "show mention MENTION\nshow evidence PREUVE\nshow question QUESTION\n"
+              "show hypothesis HYPOTHÈSE\nshow search DÉMARCHE\nshow note NOTE",
+       text="Le type écrit après show doit être celui du code : show person S1 est une "
+            "erreur. show person P1 affiche le dossier d'une personne : son nom retenu en titre (dans la console "
             "web, suivi sur la même ligne de sa naissance, à défaut son baptême, et de son décès, "
             "à défaut son inhumation, puis la chronologie de sa famille en lignes de vie), chaque question qui "
             "la concerne (dont ses questions de nom) avec ses conclusions et les preuves "
             "pour et contre, puis les mentions qui lui sont rattachées (avec leur citation). Les questions sont triées par type : Name, Birth, Baptism, "
             "Marriage, Death, Burial, puis les autres types ; à type égal, dans l'ordre "
-            "de création. show S1 affiche la fiche d'une source : son titre, son type, "
+            "de création. show source S1 affiche la fiche d'une source : son titre, son type, "
             "sa classification, son dépôt, sa référence, un bouton « consulter ↗ » en haut à droite qui ouvre son url, ses citations (référence, début du "
             "texte, nombre de mentions et de preuves), puis les personnes identifiées par "
             "ses mentions (avec la mention, la citation, le statut et la confiance). "
-            "show C1 affiche la fiche d'une citation : sa source (un "
+            "show citation C1 affiche la fiche d'une citation : sa source (un "
             "bouton « consulter ↗ » ouvre son url), sa référence et son texte, ses mentions (avec le nom écrit et les personnes "
             "identifiées) et, sous chaque mention, les preuves où elle figure avec son rôle. "
-            "show E1 affiche la fiche d'une preuve : type de fait, date (jour en premier et "
+            "show evidence E1 affiche la fiche d'une preuve : type de fait, date (jour en premier et "
             "telle qu'écrite), lieu, qualité, nature et valeurs, sa source et sa citation avec "
             "les mentions qui y figurent (rôle et personnes), la transcription, puis les "
-            "conclusions qu'elle soutient ou réfute. show M1 affiche la fiche d'une mention : le nom écrit, son nom "
+            "conclusions qu'elle soutient ou réfute. show mention M1 affiche la fiche d'une mention : le nom écrit, son nom "
             "local (@nom) s'il a été donné dans la session, sa citation et sa source "
             "d'origine, les preuves où elle intervient (avec son rôle), puis les personnes "
             "auxquelles elle est identifiée (statut, confiance, justification). "
-            "show Q1 affiche le cheminement d'une question, en colonnes de gauche à droite : "
+            "show question Q1 affiche le cheminement d'une question, en colonnes de gauche à droite : "
             "la question, ses conclusions concurrentes (la retenue d'abord, avec statut, "
             "confiance et justification), les preuves qui les soutiennent (trait vert, épais "
             "pour la preuve principale) ou les réfutent (pointillé rouge), leurs citations et "
             "sources, puis les mentions et les personnes identifiées ; des flèches violettes "
             "montrent les liens entre conclusions (remplace, découle de), y compris vers une "
             "conclusion d'une autre question. "
-            "Dans show P, chaque question porte son état sous son libellé (en cours, "
+            "Dans show person, chaque question porte son état sous son libellé (en cours, "
             "résolue, en sommeil) et se termine par son journal (« ▸ Journal », déplié "
             "quand la question est en cours et a des démarches à faire) : les démarches "
             "à faire, puis, datées et de la plus récente à la plus ancienne, les "
             "démarches faites ou en attente, les notes et ce qui est arrivé aux "
-            "conclusions, aux hypothèses et à la question. show Q montre son état et son "
-            "journal sous le cheminement, show S les démarches faites dans la source ; "
-            "show H, show R et show N montrent la question de l'hypothèse, de la "
+            "conclusions, aux hypothèses et à la question. show question montre son état et son "
+            "journal sous le cheminement, show source les démarches faites dans la source ; "
+            "show hypothesis, show search et show note montrent la question de l'hypothèse, de la "
             "démarche ou de la note (help search). "
             "Les lieux et les conclusions n'ont pas de fiche. La fiche "
             "est en français : statuts (retenue, proposée, écartée), confiance (prouvée, "
             "probable…), qualité, types de fait et rôles de base sont traduits ; les "
             "mots-clés à saisir restent en anglais.",
-       examples=("show P1", "show S1", "show C1", "show M1", "show E1", "show Q1"),
+       examples=("show person P1", "show source S1", "show citation C1", "show mention M1", "show evidence E1", "show question Q1"),
        see=("list", "person", "source", "citation", "search"),
        aliases=("afficher", "dossier", "fiche", "voir")),
 
@@ -770,7 +808,7 @@ TOPICS = (
            'on 12/01/0002 (republican) written "12 vendémiaire an II"',
            'on 1986-05-31',
        ),
-       see=("verbs", "conclude"),
+       see=("verbs", "conclusion"),
        aliases=("date", "on", "until", "written", "about", "before", "after",
                 "between", "calendrier", "julian", "republican", "gregorian",
                 "républicain", "julien")),
@@ -785,37 +823,38 @@ TOPICS = (
             "voulu (cet ordre est conservé). given, family, nickname et occupation "
             "sont des raccourcis ; attribute TYPE \"valeur\" couvre les autres types "
             "d'attributs connus de la base. Le nom d'une personne est une preuve "
-            "(named, type de fait Name) puis une conclusion (question Name).",
+            "(named, type de fait Name) puis une conclusion (new question Name).",
        examples=(
            'from C1:\n'
            '    M1:\n'
            '        named given "Frédéric" family "Specht" primary direct',
            'occupation "cultivateur"',
        ),
-       see=("verbs", "conclude"),
+       see=("verbs", "conclusion"),
        aliases=("attribut", "attribute", "given", "family", "nickname", "occupation",
                 "nom", "prénom", "surnom", "profession", "métier", "name")),
 
     _T("codes", "codes et noms : désigner les objets", "Éléments communs",
        "codes attribués à la création, noms locaux @nom, références entre instructions",
-       syntax='instruction de création          → l\'application attribue le code\n'
-              '@nom = instruction de création   → le nom désigne l\'objet dans la session\n'
-              'source …:  citation …:  question …:   → ouvre le bloc de l\'objet créé',
+       syntax='new TYPE …            → l\'application attribue le code\n'
+              '@nom = new TYPE …     → le nom désigne l\'objet dans la session\n'
+              'new source …:  new citation …:  new question …:   → ouvre le bloc de l\'objet créé\n'
+              'VERBE TYPE CODE …     → le type écrit doit être celui du code (show person P1)',
        text="On ne saisit pas de code : l'application attribue à chaque objet créé "
             "le numéro libre suivant (S source, C citation, M mention, E preuve, "
-            "P personne, Q question, K conclusion, L lieu) et l'affiche dans le "
+            "P personne, Q question, K conclusion, L lieu, H hypothèse, R démarche, N note) et l'affiche dans le "
             "message de création. Pour désigner l'objet plus loin, deux moyens : "
             "terminer la création d'une source, d'une citation ou d'une question par "
             "« : » pour ouvrir directement son bloc, ou lui donner un nom local "
-            "(@fred = person, mentions @fred) utilisable à la place d'un code (@fred as Child, "
-            "person from @fred, from @acte:). Un nom vit le temps du script ou de la "
+            "(@fred = new person, mentions @fred) utilisable à la place d'un code (@fred as Child, "
+            "new person from @fred, from @acte:). Un nom vit le temps du script ou de la "
             "session de la console ; ensuite, on utilise le code affiché, unique dans "
             "toute la base. La forme CODE = … reste acceptée pour imposer un code. "
-            "Les codes ignorent la casse : show c1 équivaut à show C1 (ils sont "
+            "Les codes ignorent la casse : show citation c1 équivaut à show citation C1 (ils sont "
             "enregistrés en majuscules) ; les noms locaux @nom gardent la leur.",
-       examples=('source "Registre paroissial"',
-                 '@acte = source "Registre paroissial"\nfrom @acte:\n'
-                 '    citation locator "folio 12"'),
+       examples=('new source "Registre paroissial"',
+                 '@acte = new source "Registre paroissial"\nfrom @acte:\n'
+                 '    new citation locator "folio 12"'),
        see=("source", "from", "mention"),
        aliases=("code", "identifiant", "référence", "nom", "noms", "@", "alias",
                 "nom local")),
@@ -832,8 +871,8 @@ TOPICS = (
             "proposée ou écartée. La confiance est une échelle ordinale, de prouvé à "
             "improbable. Les types de faits, rôles (voir help roles) et types "
             "d'attributs sont des listes de la base : Tab les propose pendant la saisie.",
-       examples=('conclude Q1 retained probable P1 as Child supported by E1',),
-       see=("conclude", "identify", "verbs", "source"),
+       examples=('new conclusion for Q1 retained probable P1 as Child supported by E1',),
+       see=("conclusion", "identify", "verbs", "source"),
        aliases=("valeur", "statuts", "status", "confiance", "confidence", "proved",
                 "probable", "possible", "improbable", "retained", "proposed",
                 "rejected", "classification", "classif", "original", "derivative",
@@ -861,7 +900,7 @@ TOPICS = (
                  'from C2:\n    @roth:\n        sued @weber on 12/03/1950 primary direct\n'
                  '            @jean as Witness age 50y',
                  'from C2:\n    @jean:\n        testified age 50y on 12/03/1950 primary direct'),
-       see=("verbs", "relations", "conclude", "values"),
+       see=("verbs", "relations", "conclusion", "values"),
        aliases=("rôle", "rôles", "role", "roles", "Child", "Baptized",
                 "Husband", "Wife", "Deceased", "Witness", "Holder", "Declarant", "Officiant",
                 "témoin", "officiant", "déclarant",
@@ -870,13 +909,13 @@ TOPICS = (
 
     _T("relations", "relations : père, mère, conjoint… comme preuves", "Éléments communs",
        "chaque lien de famille écrit dans un document est une preuve de relation",
-       signature="MENTION as LIEN [of MENTION] [QUALITÉ]   |   LIEN of MENTION   (bloc de mention)",
+       signature="MENTION as LIEN [of MENTION] [QUALITÉ]   |   is LIEN of MENTION   (bloc de mention)",
        syntax=_links_syntax(),
        text="Un lien écrit dans un document (Pierre est le père de Joseph) est une "
             "preuve de relation à part entière (type Relationship) : son code E, sa "
             "qualité (primary/secondary, direct/indirect), ses conclusions. Trois "
-            "écritures : dans le bloc de la mention, une ligne LIEN of MENTION "
-            "(@pierre: father of @joseph secondary direct) ; sous un verbe de fait, "
+            "écritures : dans le bloc de la mention, une ligne is LIEN of MENTION "
+            "(@pierre: is father of @joseph secondary direct) ; sous un verbe de fait, "
             "MENTION as LIEN, vers le sujet du verbe (@pierre as Father sous le "
             "baptême de Joseph) ; ou MENTION as LIEN of MENTION, vers une autre "
             "mention (@jean as Uncle of @joseph). Sous un verbe, chaque lien crée sa "
@@ -892,14 +931,14 @@ TOPICS = (
             "créées avec chaque personne), « Jean Specht, oncle de Joseph Specht » "
             "pour les autres liens ; si une conclusion dit déjà ce lien, la preuve "
             "s'y ajoute. Les liens parent, enfant, conjoint et frère ou sœur forment "
-            "la chronologie de show P ; les autres son groupe « Autres liens ».",
+            "la chronologie de show person ; les autres son groupe « Autres liens ».",
        examples=('from C2:\n    @joseph:\n        baptized on 02/07/1763 primary direct\n'
                  '            @pierre as Father, @anne as Mother, @jean as Godfather\n'
                  '            @jean as Uncle of @joseph secondary',
                  'from C3:\n    @pierre:\n        died on 04/01/1802 primary direct\n'
                  '            @anne as Widow, @marie as Declarant\n'
-                 '    @marie:\n        daughter of @pierre secondary direct'),
-       see=("verbs", "roles", "conclude", "show"),
+                 '    @marie:\n        is daughter of @pierre secondary direct'),
+       see=("verbs", "roles", "conclusion", "show"),
        aliases=("relation", "relationship", "lien de famille", "sexe", "sex",
                 "parenté", "famille", "père", "mère", "parrain", "marraine", "conjoint",
                 "Father", "Mother", "Spouse", "Godfather", "Godmother",
@@ -917,32 +956,32 @@ TOPICS = (
             "être collée telle quelle dans la console, dans l'ordre (une ligne vide "
             "exécute un bloc).",
        examples=(
-           '@strasbourg = place "Strasbourg" type municipality',
-           'source "Acte de naissance (exemple)" type "civil registration" '
+           '@strasbourg = new place "Strasbourg" type municipality',
+           'new source "Acte de naissance (exemple)" type "civil registration" '
            'classification original:\n'
-           '    citation locator "acte n° 1234"\n'
+           '    new citation locator "acte n° 1234"\n'
            '            text "Frédéric Specht, né le 31 mai 1986 à Strasbourg":\n'
            '        mentions @m_naissance\n'
            '        @m_naissance:\n'
            '            @e_naissance = born on 31/05/1986 written "31 mai 1986" '
            'at "Strasbourg" primary direct\n'
            '            @e_nom = named given "Frédéric" family "Specht" primary direct',
-           'source "Acte de baptême (exemple)" type "parish register" '
+           'new source "Acte de baptême (exemple)" type "parish register" '
            'classification original:\n'
-           '    citation locator "registre 1986, folio 12":\n'
+           '    new citation locator "registre 1986, folio 12":\n'
            '        mentions @m_bapteme\n'
            '        @m_bapteme:\n'
            '            @e_naissance2 = born on 31/05/1986 at "Strasbourg" secondary direct',
-           '@fred = person from @m_naissance proved "Créée à partir de l\'acte de naissance."',
-           'identify @m_bapteme as @fred retained probable "Même nom, même date de naissance."',
-           'question Birth "Naissance de Frédéric Specht" about @fred:\n'
-           '    conclude retained proved supported by @e_naissance, @e_naissance2\n'
+           '@fred = new person from @m_naissance proved "Créée à partir de l\'acte de naissance."',
+           'identify mention @m_bapteme as @fred retained probable "Même nom, même date de naissance."',
+           'new question Birth "Naissance de Frédéric Specht" about @fred:\n'
+           '    new conclusion retained proved supported by @e_naissance, @e_naissance2\n'
            '        because "L\'acte de naissance l\'indique ; le baptême le confirme."',
-           'question Name "Nom de Frédéric Specht" about @fred:\n'
-           '    conclude retained proved supported by @e_nom',
-           'show @fred',
+           'new question Name "Nom de Frédéric Specht" about @fred:\n'
+           '    new conclusion retained proved supported by @e_nom',
+           'show person @fred',
        ),
-       see=("source", "verbs", "person", "conclude", "show"),
+       see=("source", "verbs", "person", "conclusion", "show"),
        aliases=("exemple", "exemples", "examples", "scénario", "tutoriel", "tutorial",
                 "démarrer", "start")),
 
@@ -958,7 +997,7 @@ TOPICS = (
               'unpin             retire la dernière épingle\n'
               'unpin all         retire toutes les épingles',
        text="Entrée exécute une instruction d'une ligne. Une ligne qui finit par : "
-            "(source \"…\": ou from S1:) ouvre un bloc : Entrée passe alors à la ligne, indentée, et "
+            "(new source \"…\": ou from S1:) ouvre un bloc : Entrée passe alors à la ligne, indentée, et "
             "une ligne vide exécute le tout. Maj+Entrée "
             "insère une ligne de continuation. Tab complète selon la position : "
             "mots-clés valides à cet endroit, codes et noms @ du bon type, types de faits et "
@@ -983,12 +1022,14 @@ TOPIC_BY_NAME = {t.name: t for t in TOPICS}
 
 # Statement keyword -> topic, for signatures and error hints.
 STATEMENT_TOPIC = {
+    "new": "new",
     "source": "source", "citation": "citation", "place": "place", "from": "from",
     "mention": "mention", "mentions": "mention", "person": "person",
-    "identify": "identify", "question": "question", "conclude": "conclude",
-    "hypothesize": "hypothesize", "confirm": "hypothesize", "abandon": "hypothesize",
-    "reopen": "hypothesize",
-    "search": "search", "log": "search", "close": "search", "suspend": "search",
+    "identify": "identify", "question": "question", "conclusion": "conclusion",
+    "hypothesis": "hypothesis", "confirm": "hypothesis", "abandon": "hypothesis",
+    "reopen": "hypothesis",
+    "search": "search", "note": "search", "complete": "search", "close": "search",
+    "suspend": "search", "is": "relations",
     "retain": "retain", "reject": "retain", "propose": "retain", "link": "link",
     "list": "list", "show": "show", "set": "set", "verbs": "verbs",
     "undo": "undo", "redo": "undo",
@@ -998,9 +1039,14 @@ STATEMENT_TOPIC = {
 
 # Short meaning of every keyword, shown next to completions.
 KEYWORD_DOC = {
-    "source": "créer une source", "citation": "citer un passage d'une source",
-    "place": "créer un lieu normalisé", "from": "bloc rattaché à un objet",
-    "mention": "ancienne forme, remplacée par mentions",
+    "new": "créer un objet : new source, new person, new conclusion…",
+    "source": "source : new source, show source", "citation": "citation : new citation, show citation",
+    "place": "lieu normalisé : new place", "from": "bloc rattaché à un objet",
+    "mention": "mention : identify mention, retain mention, show mention",
+    "evidence": "preuve : show evidence", "conclusion": "conclusion : new conclusion, retain conclusion",
+    "hypothesis": "hypothèse : new hypothesis, confirm hypothesis",
+    "complete": "complete search R… : résultat d'une démarche à faire",
+    "is": "is LIEN of MENTION : preuve de relation",
     "mentions": "plusieurs mentions : mentions @a, @b",
     "born": "preuve de naissance (Birth) : le sujet est l'enfant",
     "baptized": "preuve de baptême (Baptism) : le sujet est le baptisé",
@@ -1013,19 +1059,18 @@ KEYWORD_DOC = {
     "testified": "jugement (Judgment) : le sujet est témoin",
     "sued": "jugement (Judgment) : sued @défendeur",
     "judged": "jugement (Judgment) : le sujet est le juge",
-    "person": "créer une personne", "question": "poser une question",
-    "conclude": "conclure sur une question", "identify": "relier mention et personne",
-    "hypothesize": "poser une hypothèse : réponse sans preuve, because obligatoire",
+    "person": "personne : new person, show person", "question": "question : new question, show question",
+    "identify": "relier mention et personne",
     "confirm": "confirmer une hypothèse par une conclusion (supported by)",
     "abandon": "abandonner une hypothèse (refuted by, because)",
     "reopen": "rouvrir une hypothèse abandonnée, ou une question résolue ou en sommeil",
     "hypotheses": "hypothèses de recherche",
-    "search": "démarche de recherche : source consultée ou à consulter",
+    "search": "démarche de recherche : new search in SOURCE, complete search R…",
     "for": "pour (questions, hypothèses)", "dated": "jour de la démarche ou de la note",
     "found": "résultat : trouvé (citations)", "nothing": "résultat : néant (recherche négative)",
     "pending": "résultat : en attente (demande envoyée)",
     "unavailable": "résultat : lacune (registre manquant, illisible)",
-    "log": "note datée sur une question", "close": "question résolue (because : synthèse)",
+    "close": "question résolue (because : synthèse)",
     "suspend": "question en sommeil (because obligatoire)",
     "searches": "démarches de recherche", "todo": "démarches à faire et en attente",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
@@ -1034,9 +1079,11 @@ KEYWORD_DOC = {
     "classif": "classification (abréviation)",
     "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",
     "repository": "dépôt : lieu de conservation de la source", "repo": "dépôt (abréviation de repository)", "locator": "emplacement dans la source",
-    "text": "transcription", "in": "lieu parent", "coords": "latitude longitude",
+    "text": "transcription", "in": "lieu parent ; new search in : où l'on cherche",
+    "coords": "latitude longitude",
     "as": "rôle", "on": "date (début)", "until": "date de fin",
-    "at": "lieu", "age": "âge de la mention : 60y, 57y10m5d", "note": "note libre", "given": "prénom", "family": "nom de famille",
+    "at": "lieu", "age": "âge de la mention : 60y, 57y10m5d",
+    "note": "note libre ; new note for QUESTION : note datée", "given": "prénom", "family": "nom de famille",
     "nickname": "surnom", "occupation": "profession", "attribute": "autre attribut",
     "primary": "information de première main", "secondary": "information de seconde main",
     "direct": "répond directement", "indirect": "répond indirectement",

@@ -13,8 +13,8 @@ from genealocli.web.server import Console
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 BLOCK = """\
-source "Registre de Barr" type "parish register" classification original:
-    citation locator "f° 3":
+new source "Registre de Barr" type "parish register" classification original:
+    new citation locator "f° 3":
         mentions @jean, @pierre
         @jean:
             born on 12/03/1850 at "Barr" primary direct
@@ -62,10 +62,10 @@ def test_undo_and_redo_parse_alone():
 def test_a_block_is_undone_at_once_with_what_it_created(ex):
     before = dump(ex.conn)
     run(ex, BLOCK)
-    run(ex, "person from @jean proved")     # default questions, conclusions...
+    run(ex, "new person from @jean proved")     # default questions, conclusions...
     after = dump(ex.conn)
     r = undo(ex)
-    assert r.action == "undo" and r.input == "person from @jean proved"
+    assert r.action == "undo" and r.input == "new person from @jean proved"
     assert r.removed[0] == "P1" and all(c[0] in "PQK" for c in r.removed)
     r = undo(ex)
     assert r.removed[:3] == ["S1", "C1", "M1"]
@@ -79,10 +79,10 @@ def test_a_block_is_undone_at_once_with_what_it_created(ex):
 
 
 def test_queries_are_not_undone(ex):
-    run(ex, 'source "A"')
-    run(ex, 'source "B"')
+    run(ex, 'new source "A"')
+    run(ex, 'new source "B"')
     run(ex, "list sources")
-    run(ex, "show S1")
+    run(ex, "show source S1")
     assert ex.last_change_set is None
     assert undo(ex).removed == ["S2"]
     assert [r[0] for r in ex.conn.execute("SELECT code FROM source")] == ["S1"]
@@ -91,7 +91,7 @@ def test_queries_are_not_undone(ex):
 def test_the_part_written_before_an_error_is_undone(ex):
     before = dump(ex.conn)
     with pytest.raises(DslError):
-        run(ex, 'source "A"\nperson\nshow Z9')
+        run(ex, 'new source "A"\nnew person\nshow person Z9')
     assert ex.last_change_set is not None
     r = undo(ex)
     assert r.removed[0] == "S1" and "P1" in r.removed
@@ -99,21 +99,21 @@ def test_the_part_written_before_an_error_is_undone(ex):
 
 
 def test_a_new_input_empties_the_redo_stack_and_codes_are_given_again(ex):
-    run(ex, "person")
+    run(ex, "new person")
     undo(ex)
-    (created, *_) = run(ex, "person")
+    (created, *_) = run(ex, "new person")
     assert created.code == "P1"
     assert redo(ex).change_set is None
 
 
 def test_status_change_and_default_questions_are_undone(ex):
     run(ex, BLOCK)
-    run(ex, "person from @jean proved")
+    run(ex, "new person from @jean proved")
     before = dump(ex.conn)
     run(ex, "set default questions Name")
-    run(ex, "@p2 = person")
-    run(ex, "identify @pierre as @p2 proposed possible")
-    run(ex, "reject @pierre as @p2")
+    run(ex, "@p2 = new person")
+    run(ex, "identify mention @pierre as @p2 proposed possible")
+    run(ex, "reject mention @pierre as @p2")
     r = undo(ex)                                  # reject
     assert r.removed == [] and r.restored == [] and r.modified == ["M2", "P2"]
     for _ in range(3):                            # identify, person, set
@@ -122,8 +122,8 @@ def test_status_change_and_default_questions_are_undone(ex):
 
 
 def test_local_names_of_undone_objects_are_forgotten(ex):
-    run(ex, '@a = source "A"')
-    run(ex, '@b = source "B"')
+    run(ex, '@a = new source "A"')
+    run(ex, '@b = new source "B"')
     undo(ex)
     assert ex.names == {"@a": "S1"}
 
@@ -194,11 +194,11 @@ def test_every_example_is_undone_and_redone_exactly(ex):
 def test_web_console_gives_the_change_set_and_the_coloured_input(tmp_path):
     c = Console(connect(":memory:", check_same_thread=False), ":memory:",
                 history_file=tmp_path / "history")
-    out = c.run('source "A"')
+    out = c.run('new source "A"')
     assert out["change_set"] == 1
     assert "change_set" not in c.run("list sources")
     (r,) = c.run("undo")["results"]
     assert r["result"] == "undone" and r["change_set"] == 1 and r["removed"] == ["S1"]
-    assert r["tokens"][0] == ["keyword", "source"]
+    assert r["tokens"][0] == ["keyword", "new"]
     assert r["entered_at"].count("/") == 2 and " à " in r["entered_at"]
     assert "change_set" not in c.run("undo")     # nothing to undo

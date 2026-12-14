@@ -9,13 +9,13 @@ from genealocli.executor import Executor
 
 @pytest.mark.parametrize("kw", ["reference", "ref", "REF"])
 def test_parse_reference_and_alias(kw):
-    (s,) = parse(f'source "Registre" repo "AD67" {kw} "3 E 543/2"').statements
+    (s,) = parse(f'new source "Registre" repo "AD67" {kw} "3 E 543/2"').statements
     assert s.reference == "3 E 543/2" and s.repository == "AD67"
 
 
 def test_reference_only_once():
     with pytest.raises(DslSyntaxError, match="duplicate"):
-        parse('source "x" reference "a" ref "b"')
+        parse('new source "x" reference "a" ref "b"')
 
 
 def test_ref_is_reserved():
@@ -24,7 +24,7 @@ def test_ref_is_reserved():
 
 def test_ref_is_stored():
     ex = Executor(connect(":memory:"))
-    list(ex.run('source "Registre" ref "3 E 543/2"'))
+    list(ex.run('new source "Registre" ref "3 E 543/2"'))
     (row,) = ex.conn.execute("SELECT reference FROM source").fetchall()
     assert row[0] == "3 E 543/2"
 
@@ -32,15 +32,15 @@ def test_ref_is_stored():
 def test_ref_is_highlighted_as_keyword():
     from pygments.token import Keyword
     from genealocli.highlight import GenealogyDslLexer
-    toks = [(t, v) for t, v in GenealogyDslLexer().get_tokens('source "x" ref "y" reference "z"')]
+    toks = [(t, v) for t, v in GenealogyDslLexer().get_tokens('new source "x" ref "y" reference "z"')]
     assert (Keyword, "ref") in toks and (Keyword, "reference") in toks
 
 
 def test_ref_is_offered_by_completion():
     from genealocli.assist import complete
-    items = [i["text"] for i in complete('source "x" re', len('source "x" re'))["items"]]
+    items = [i["text"] for i in complete('new source "x" re', len('new source "x" re'))["items"]]
     assert items == ["ref", "reference", "repo", "repository"]
-    items = [i["text"] for i in complete('source "x" ref "a" re', len('source "x" ref "a" re'))["items"]]
+    items = [i["text"] for i in complete('new source "x" ref "a" re', len('new source "x" ref "a" re'))["items"]]
     assert "ref" not in items and "reference" not in items
 
 
