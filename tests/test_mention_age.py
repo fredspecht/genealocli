@@ -11,8 +11,8 @@ from genealocli.highlight import GenealogyDslLexer
 from pygments.token import Number
 
 BASE = """\
-source "Registre des décès":
-    citation locator "décès Jean":
+new source "Registre des décès":
+    new citation locator "décès Jean":
         mentions @jean, @marie, @paul
         @jean:
             died on 31/05/1986 at "Barr" age 60y primary direct
@@ -75,7 +75,7 @@ def test_age_errors(text, message):
 
 def test_age_is_reserved():
     with pytest.raises(DslSyntaxError):
-        parse("age = person")
+        parse("age = new person")
 
 
 # ------------------------------------------------------------------ storage and display
@@ -88,7 +88,7 @@ def test_age_is_stored(ex):
 
 def test_age_of_a_mention_of_another_citation_is_refused(ex):
     with pytest.raises(Exception) as e:
-        run(ex, 'citation of S1 locator "autre":\n    mentions @x\n'
+        run(ex, 'new citation of S1 locator "autre":\n    mentions @x\n'
                 '    @x:\n        died @jean as Spouse age 3y')
     assert "belongs to citation C1" in str(e.value)
 
@@ -101,11 +101,11 @@ def test_french_text():
 
 
 def test_show_evidence_and_mention_give_the_age(ex):
-    (e,) = run(ex, "show E1")
+    (e,) = run(ex, "show evidence E1")
     assert e.ages == {"M1": "60 ans", "M2": "57 ans 10 mois 5 jours"}
-    (m,) = run(ex, "show M1")
+    (m,) = run(ex, "show mention M1")
     assert [(x["code"], x["age"]) for x in m.evidences] == [("E1", "60 ans"), ("E2", None), ("E3", None)]
-    (c,) = run(ex, "show C1")
+    (c,) = run(ex, "show citation C1")
     assert c.evidences[0]["ages"]["M1"] == "60 ans"
 
 
@@ -155,13 +155,13 @@ def test_birth_interval():
 
 
 def conclusions(ex, question):
-    (q,) = run(ex, f"show {question}")
+    (q,) = run(ex, f"show question {question}")
     return [(k["code"], k["status"], k["confidence"], k["start"], k["because"],
              [p["person"] for p in k["participants"]]) for k in q.conclusions]
 
 
 def test_person_from_a_mention_with_an_age_gets_its_birth(ex):
-    created = run(ex, "@j = person from M1 proved")
+    created = run(ex, "@j = new person from M1 proved")
     assert created[-1].code == "Q5" and created[-1].computed == [{"kind": "ok", "text":
         "conclu K3 · Naissance de Jean Muller : vers 1926, proposée, possible ; calculée "
         "d'après E1 (décès : 31/05/1986, défunt à 60 ans) : naissance entre le 01/06/1925 "
@@ -175,7 +175,7 @@ def test_person_from_a_mention_with_an_age_gets_its_birth(ex):
 
 
 def test_a_conclusion_is_made_even_when_the_question_has_one(ex):
-    run(ex, "@j = person from M1 proved\nconclude Q2 retained proved on 1925 supported by E3")
+    run(ex, "@j = new person from M1 proved\nnew conclusion for Q2 retained proved on 1925 supported by E3")
     (e,) = run(ex, 'from C1:\n    @jean:\n        buried on 03/06/1986 age 60y2d')
     assert e.code == "E4" and "naissance le 01/06/1926" in e.computed[0]["text"]
     assert sorted(k[:4] for k in conclusions(ex, "Q2")) == [
@@ -184,18 +184,18 @@ def test_a_conclusion_is_made_even_when_the_question_has_one(ex):
 
 
 def test_identification_computes_once(ex):
-    run(ex, "@j = person from M1 proved")
-    (c,) = run(ex, "identify M2 as P1 retained possible")
+    run(ex, "@j = new person from M1 proved")
+    (c,) = run(ex, "identify mention M2 as P1 retained possible")
     assert [x["text"][:30] for x in c.completions] == ["conclu K4 · Naissance de Jean "]
-    run(ex, "reject M2 as P1")
-    (c,) = run(ex, "retain M2 as P1")
+    run(ex, "reject mention M2 as P1")
+    (c,) = run(ex, "retain mention M2 as P1")
     assert not c.completions                # already computed from E1 for Q2
     assert len(conclusions(ex, "Q2")) == 2
 
 
 def test_no_birth_question_creates_one(ex):
     run(ex, "set default questions none")
-    created = run(ex, "person from M2 proved")
+    created = run(ex, "new person from M2 proved")
     assert created[0].computed[0]["text"].startswith("conclu K1 · Naissance de P1 (question créée) : "
                                                      "vers 26/07/1928")
     assert ex.conn.execute("SELECT label FROM question WHERE code = 'Q1'").fetchone()[0] == \
@@ -203,7 +203,7 @@ def test_no_birth_question_creates_one(ex):
 
 
 def test_evidence_without_date(ex):
-    run(ex, "person from M1 proved")
+    run(ex, "new person from M1 proved")
     (e,) = run(ex, 'from C1:\n    @jean:\n        lived at "?" age 40y')
     assert e.computed == [{"kind": "skip", "text": "naissance non calculée d'après E4 (40 ans) : "
                                                   "la preuve n'a pas de date précise"}]
@@ -212,15 +212,15 @@ def test_evidence_without_date(ex):
 # ------------------------------------------------------------------ Judgment (grammar 0.25)
 
 JUDGMENT = """\
-source "Tribunal de Saverne, jugements 1950":
-    citation locator "PV du 12/03/1950, affaire Roth contre Weber":
+new source "Tribunal de Saverne, jugements 1950":
+    new citation locator "PV du 12/03/1950, affaire Roth contre Weber":
         mentions @roth, @weber, @jean, @juge
         @roth:
             sued @weber on 12/03/1950 primary direct
                 @jean as Witness age 50y, @juge as Judge
         @jean:
             named given "Jean", family "Muller" primary direct
-person from @jean proved
+new person from @jean proved
 """
 
 
@@ -235,7 +235,7 @@ def test_judgment_witness_gives_a_birth():
 def test_judgment_roles_are_closed():
     e = Executor(connect(":memory:"))
     with pytest.raises(Exception) as err:
-        run(e, 'source "T":\n    citation locator "x":\n        mentions @a\n'
+        run(e, 'new source "T":\n    new citation locator "x":\n        mentions @a\n'
                '        mentions @b\n        @a:\n            testified @b as Deceased')
     assert "Plaintiff" in str(err.value)
 

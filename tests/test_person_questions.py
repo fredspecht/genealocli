@@ -11,8 +11,8 @@ from genealocli.dsl.syntax import KEYWORDS, DslSyntaxError, Person, SetDefaultQu
 from genealocli.executor import DslError, Executor
 from genealocli.web.server import Console
 
-CONTEXT = '''source "Mariage Muller-Roth":
-    citation locator "acte 12":
+CONTEXT = '''new source "Mariage Muller-Roth":
+    new citation locator "acte 12":
         mentions @m_jean, @m_anne, @m_x
         @m_jean:
             named given "Jean", family "Muller" primary direct
@@ -34,7 +34,7 @@ def created(results, kind="question"):
 
 # ------------------------------------------------------------------ syntax
 
-@pytest.mark.parametrize("text", ["person", "person from M1 proved", 'person from M1 proved "x"'])
+@pytest.mark.parametrize("text", ["new person", "new person from M1 proved", 'new person from M1 proved "x"'])
 def test_parse_person(text):
     node = parse(text).statements[0]
     assert isinstance(node, Person)
@@ -43,10 +43,10 @@ def test_parse_person(text):
 
 @pytest.mark.parametrize("text, fragment", [
     # the removed clause is a plain syntax error, with no hint to the old form
-    ("person with questions Name, Birth", "expected the end of the statement"),
-    ("person from M1 probable with questions default", "expected the end of the statement"),
-    ("person, with questions none", "expected the end of the statement"),
-    ("person from M1 proved Birth", "expected the end of the statement"),
+    ("new person with questions Name, Birth", "expected the end of the statement"),
+    ("new person from M1 probable with questions default", "expected the end of the statement"),
+    ("new person, with questions none", "expected the end of the statement"),
+    ("new person from M1 proved Birth", "expected the end of the statement"),
     ("set questions Name", "expected 'default'"),
     ("set default questions Name, birth, Name", "listed twice"),
     ("set default questions Name,", "a fact type after ','"),
@@ -67,14 +67,14 @@ def test_parse_set_default_questions():
 
 def test_set_is_reserved_and_with_is_not():
     with pytest.raises(DslSyntaxError):
-        parse("set = person")
+        parse("set = new person")
     assert "with" not in KEYWORDS
 
 
 # ------------------------------------------------------------------ execution
 
 def test_person_gets_the_default_questions(ex):
-    res = list(ex.run("@jean = person from @m_jean proved"))
+    res = list(ex.run("@jean = new person from @m_jean proved"))
     assert (res[0].kind, res[0].code, res[0].name) == ("person", "P1", "@jean")
     assert created(res) == [
         ("Q1", "@jean_name", "Nom de Jean Muller"),
@@ -91,31 +91,31 @@ def test_person_gets_the_default_questions(ex):
                                         ("Q3", "Death", "P1"), ("Q4", "Relationship", "P1"),
                                         ("Q5", "Relationship", "P1")]
     # the local names of the questions open their blocks at once
-    out = list(ex.run("from @jean_name:\n    conclude proved @jean as Holder supported by E1"))
+    out = list(ex.run("from @jean_name:\n    new conclusion proved @jean as Holder supported by E1"))
     assert out[0].kind == "conclusion"
     # without a mention nor a local name: label with the code, no names
-    res = list(ex.run("person"))
+    res = list(ex.run("new person"))
     assert created(res) == [("Q6", None, "Nom de P2"), ("Q7", None, "Naissance de P2"),
                             ("Q8", None, "Décès de P2"), ("Q9", None, "Père de P2"),
                             ("Q10", None, "Mère de P2")]
 
 
 def test_setting_changes_the_questions_of_the_next_persons(ex):
-    res = list(ex.run("person from @m_anne proved"))
+    res = list(ex.run("new person from @m_anne proved"))
     assert created(res) == [("Q1", None, "Nom d'Anne Roth"), ("Q2", None, "Naissance d'Anne Roth"),
                             ("Q3", None, "Décès d'Anne Roth"), ("Q4", None, "Père d'Anne Roth"),
                             ("Q5", None, "Mère d'Anne Roth")]
     changed = list(ex.run("set default questions Burial, Name, Baptism"))[0]
     assert changed.message == "default questions: Name, Baptism, Burial"
-    res = list(ex.run("person"))
+    res = list(ex.run("new person"))
     assert [r[2] for r in created(res)] == ["Nom de P2", "Baptême de P2", "Inhumation de P2"]
     list(ex.run("set default questions none"))
-    res = list(ex.run("person from @m_jean proved"))
+    res = list(ex.run("new person from @m_jean proved"))
     assert len(res) == 1 and created(res) == []
 
 
 def test_person_data_has_no_offer(ex):
-    data = list(ex.run("person"))[0].to_data()
+    data = list(ex.run("new person"))[0].to_data()
     assert "offer_questions" not in data and "offer" not in data
 
 
@@ -130,7 +130,7 @@ def test_unknown_type_in_setting_writes_nothing(ex):
 
 def test_created_question_gives_its_label():
     e = Executor(connect(":memory:"))
-    res = list(e.run("person"))
+    res = list(e.run("new person"))
     data = res[2].to_data()
     assert (data["kind"], data["code"], data["label"]) == ("question", "Q2", "Naissance de P1")
 
@@ -152,7 +152,7 @@ def test_old_base_gets_the_default_column(tmp_path):
 def test_completion_offers_no_clause_after_person():
     conn = connect(":memory:")
     items = lambda t: [i["text"] for i in complete(t, len(t), conn)["items"]]
-    assert "with" not in items("person from M1 proved w")
+    assert "with" not in items("new person from M1 proved w")
     assert items("set default questions ")[:1] == ["none"]
     assert "default" not in items("set default questions ")
     assert "Name" not in items("set default questions Name, ")
@@ -164,7 +164,7 @@ def test_completion_offers_no_clause_after_person():
 def test_web_creates_the_questions_without_a_card():
     c = Console(connect(":memory:", check_same_thread=False), ":memory:")
     c.run(CONTEXT, remember=False)
-    res = c.run("person from M1 proved", remember=False)["results"]
+    res = c.run("new person from M1 proved", remember=False)["results"]
     assert "offer" not in res[0]
     assert [(r["code"], r["label"]) for r in res[1:]] == [
         ("Q1", "Nom de Jean Muller"), ("Q2", "Naissance de Jean Muller"), ("Q3", "Décès de Jean Muller"),
@@ -173,7 +173,7 @@ def test_web_creates_the_questions_without_a_card():
 
 def test_web_load_creates_the_questions_too(tmp_path):
     script = tmp_path / "s.gen"
-    script.write_text("person\n", encoding="utf-8")
+    script.write_text("new person\n", encoding="utf-8")
     c = Console(connect(":memory:", check_same_thread=False), ":memory:")
     res = c.run(f".load {script}", remember=False)
     assert [r["code"] for r in res["results"]] == ["P1", "Q1", "Q2", "Q3", "Q4", "Q5"]

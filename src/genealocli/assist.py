@@ -19,23 +19,33 @@ from .help import KEYWORD_DOC, KIND_LABEL, STATEMENT_TOPIC, TOPIC_BY_NAME
 from .results import DslError
 
 _WORD_BEFORE = re.compile(r"@?[A-Za-z][A-Za-z0-9_-]*$|@$")
-_STMT_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?([A-Za-z]+)")
+# The keyword of a statement; for `new TYPE`, the type (`new conclusion` -> conclusion).
+_STMT_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?(?:new\s+(?=[A-Za-z]))?([A-Za-z]+)",
+                        re.I)
 # `@fred = person`: a local name defined in the text being typed.
-_NAME_DEF = re.compile(r"(@[A-Za-z][A-Za-z0-9_-]*)\s*=\s*([A-Za-z]+)")
+_NAME_DEF = re.compile(r"(@[A-Za-z][A-Za-z0-9_-]*)\s*=\s*(?:new\s+)?([A-Za-z]+)", re.I)
 # `mentions @jean, @paul`: several mentions named on one line.
 _MENTIONS_LINE = re.compile(r"^\s*mentions\b(.*)$", re.I | re.M)
 _KIND_OF_KEYWORD = {"source": "source", "citation": "citation", "place": "place",
                     "mention": "mention", "person": "person",
-                    "question": "question", "conclude": "conclusion",
-                    "hypothesize": "hypothesis", "confirm": "conclusion",
-                    "search": "search", "log": "note",
+                    "question": "question", "conclusion": "conclusion",
+                    "hypothesis": "hypothesis", "confirm": "conclusion",
+                    "search": "search", "note": "note", "is": "evidence",
                     **{verb: "evidence" for verb in VERBS}}
 _PROBE = "Zq9probe"
+# `retain mention M1 as P1`: the code before `as` is a mention, not a role holder.
+_IDENTIFICATION = re.compile(r"\b(?:identify|retain|reject|propose)\s+mention\s+\S*$", re.I)
+# Types a block takes after `new` (the parser takes all, the executor checks).
+_NEW_IN_BLOCK = {"source": {"citation"},
+                 "question": {"conclusion", "hypothesis", "search", "note"}}
+_NEW_LINE = re.compile(r"^\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?new\s+$", re.I)
+_NEW_TYPES = ("source", "citation", "place", "person", "question", "conclusion", "hypothesis",
+              "search", "note")
 
 # Errors raised at the statement keyword once the statement is over: they do
 # not mean that the last word is wrong.
-_END_RULES = ("conclude needs a 'supported by'", "confirm needs a 'supported by'",
-              "hypothesize needs a 'because'", "suspend needs a 'because'",
+_END_RULES = ("a conclusion needs a 'supported by'", "confirm needs a 'supported by'",
+              "an hypothesis needs a 'because'", "suspend needs a 'because'",
               "expected an indented block")
 
 # Words of the "expected ..." messages of the parser -> kinds of codes.
@@ -51,7 +61,7 @@ _EXPECTED_KINDS = (
     ("evidence or search code", ("evidence", "search")),
     ("person, question or source code", ("person", "question", "source")),
     ("source or search code", ("source", "search")),
-    ("source code, a search code", ("source", "search")),
+    ("search code", ("search",)), ("note code", ("note",)),
     ("citation code", ("citation",)),
     ("hypothesis code", ("hypothesis",)),
     ("person code", ("person",)), ("source code", ("source",)),
@@ -68,13 +78,13 @@ _NAME_LABEL = {"fact_type": "type de fait", "role": "rôle",
 
 _LIST_TAIL = re.compile(r"\b(by|about)\s+[A-Za-z0-9_\-]+(?:\s*,\s*[A-Za-z0-9_\-]+)*\s*,\s*$",
                         re.I)
-_BLOCK_ITEMS = {"source": {"citation", "from"}, "citation": {"mentions"},
-                "question": {"conclude", "hypothesize", "search", "log"}, "mention": set(VERBS)}
+_BLOCK_ITEMS = {"source": {"new", "from"}, "citation": {"mentions"},
+                "question": {"new"}, "mention": set(VERBS) | {"is"}}
 _FROM_LINE = re.compile(r"\s*from\s+(@?[A-Za-z][A-Za-z0-9_-]*)\s*:\s*$", re.I)
 # A mention block: `@peter:` or `M7:`.
 _MENTION_HEAD = re.compile(r"\s*(@?[A-Za-z][A-Za-z0-9_-]*)\s*:\s*$")
 # A creation that opens its own block: `source "Acte":`, `@q = question ...:`.
-_HEAD_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?(source|citation|question)\b.*:\s*$",
+_HEAD_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?new\s+(source|citation|question)\b.*:\s*$",
                         re.I)
 
 # `set default questions Name, `: a list of fact types being typed.
@@ -219,7 +229,8 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     keywords = [k for k in sorted(KEYWORDS) if k.startswith(low) and _valid(prefix, k)]
     any_word = _valid(prefix, _PROBE)
     name_pos = any_word and _valid(prefix, "sources")
-    role_pos = not name_pos and _valid(prefix + _PROBE + " as ", "Child")
+    role_pos = (not name_pos and _valid(prefix + _PROBE + " as ", "Child")
+                and not _IDENTIFICATION.search(prefix))
 
     if name_pos:
         prev = re.findall(r"[A-Za-z]+", prefix)
@@ -276,6 +287,15 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
                 items.append({"text": code, "kind": kind,
                               "meta": meta + (" (puis as ROLE)" if kind in role_kinds else "")})
 
+    line = prefix[prefix.rfind("\n") + 1:]
+    if _NEW_LINE.match(line) and "\n" in prefix:
+        # `new ` at the start of a block item: only the types of that block
+        head = _block_owner(prefix[:len(prefix) - len(line)] + " " * _indent(line))
+        if head is not None:
+            kind = head[2:] if head.startswith("@:") else codes.get(normalize_code(head))
+            allowed = _NEW_IN_BLOCK.get(kind)
+            if allowed is not None:
+                keywords = [k for k in keywords if k in allowed]
     owner = _block_owner(prefix)
     if owner is not None:
         kind = owner[2:] if owner.startswith("@:") else codes.get(normalize_code(owner))
@@ -300,10 +320,10 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
                               "meta": "bloc de mention (puis un verbe : born, buried…)"})
 
         if kind == "mention" and conn is not None and word:
-            # `father of @joseph`: an evidence of relationship
+            # `is father of @joseph`: an evidence of relationship
             for label, _, _, text in _relation_labels(conn):
-                if label.lower().startswith(low):
-                    items.append({"text": label.lower() + " of", "kind": "lien",
+                if label.lower().startswith(low) or f"is {label.lower()}".startswith(low):
+                    items.append({"text": f"is {label.lower()} of", "kind": "lien",
                                   "meta": f"preuve de relation : {text} (puis MENTION)"})
 
     for k in keywords:
@@ -322,9 +342,9 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     return out
 
 
-_CONCLUDE_Q = re.compile(r"\bconclude\s+(@?[A-Za-z][A-Za-z0-9_-]*)", re.I)
+_CONCLUDE_Q = re.compile(r"\bconclusion\s+for\s+(@?[A-Za-z][A-Za-z0-9_-]*)", re.I)
 _QUESTION_HEAD = re.compile(
-    r'\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?question\s+("[^"]*"|[A-Za-z]\w*)', re.I)
+    r'\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?new\s+question\s+("[^"]*"|[A-Za-z]\w*)', re.I)
 
 
 def _indent(line: str) -> int:
@@ -334,7 +354,8 @@ def _indent(line: str) -> int:
 def _question_type(prefix: str, conn, names: Optional[dict], ref: str) -> Optional[str]:
     """Fact type of a question named by its code or a local name."""
     if ref.startswith("@"):
-        m = re.search(rf"{re.escape(ref)}\s*=\s*question\s+(\"[^\"]*\"|[A-Za-z]\w*)", prefix)
+        m = re.search(rf"{re.escape(ref)}\s*=\s*new\s+question\s+(\"[^\"]*\"|[A-Za-z]\w*)",
+                      prefix, re.I)
         if m:
             return m.group(1).strip('"')
         ref = (names or {}).get(ref)
@@ -350,11 +371,11 @@ def _question_type(prefix: str, conn, names: Optional[dict], ref: str) -> Option
 def _context_fact_type(prefix: str, conn, names: Optional[dict]) -> Optional[str]:
     """Fact type of the evidence or conclusion being typed: given by the
     verb of the evidence (`buried`), or that of the question of the
-    conclusion (`conclude Q1`, `from Q1:`, `question Birth ...:`)."""
+    conclusion (`new conclusion for Q1`, `from Q1:`, `new question Birth ...:`)."""
     lines = prefix.split("\n")
     for i in range(len(lines) - 1, -1, -1):
         m = _STMT_LINE.match(lines[i])
-        if m and (m.group(1).lower() in VERBS or m.group(1).lower() == "conclude"):
+        if m and (m.group(1).lower() in VERBS or m.group(1).lower() == "conclusion"):
             break
     else:
         return None
@@ -472,8 +493,10 @@ def hint_for(exc, conn: Optional[sqlite3.Connection] = None) -> Optional[str]:
         word = _word_at(exc.source_line, exc.column)
         if word and msg.startswith("unknown statement"):
             guess = _close(word.lower(), STATEMENT_TOPIC)
-            if guess:
-                parts.append(f"Vouliez-vous dire « {guess} » ?")
+            if guess and guess != word.lower():
+                # a creation is written `new TYPE` (grammar 0.32)
+                shown = f"new {guess}" if guess in _NEW_TYPES else guess
+                parts.append(f"Vouliez-vous dire « {shown} » ?")
                 stmt = guess
         elif word and word.lower() not in KEYWORDS and msg.startswith("unexpected"):
             guess = _close(word.lower(), KEYWORDS, 0.75)

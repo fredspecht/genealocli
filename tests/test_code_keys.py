@@ -73,8 +73,8 @@ def test_natural_key():
 
 def test_lists_sort_p2_before_p10():
     ex = Executor(connect(":memory:"))
-    run(ex, "\n".join(f'source "Source {i}"' for i in range(1, 12)))
-    run(ex, 'zz = source "Saisie à la main"')
+    run(ex, "\n".join(f'new source "Source {i}"' for i in range(1, 12)))
+    run(ex, 'zz = new source "Saisie à la main"')
     (table,) = run(ex, "list sources")
     assert [r[0] for r in table.rows] == [f"S{i}" for i in range(1, 12)] + ["ZZ"]
     from genealocli.database import all_codes
@@ -157,10 +157,10 @@ def test_version_2_base_is_migrated(tmp_path):
         for q in out.get("questions", []):      # a version 2 base had no research log
             q.pop("journal", None)
         return out
-    for query in ("show P1", "show S1", "show C1", "list evidences of P1", "list questions"):
+    for query in ("show person P1", "show source S1", "show citation C1", "list evidences of P1", "list questions"):
         assert data(ex, query) == data(expected, query), query
-    created = run(ex, 'source "Après migration"')[0]
-    assert created.code == run(expected, 'source "Après migration"')[0].code
+    created = run(ex, 'new source "Après migration"')[0]
+    assert created.code == run(expected, 'new source "Après migration"')[0].code
 
 
 def test_second_migration_backup_does_not_overwrite(tmp_path):

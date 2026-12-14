@@ -369,7 +369,7 @@ def _is_mention(conn, code: str) -> bool:
 def _relative(conn, person_id: str) -> dict:
     if _is_mention(conn, person_id):
         # `mention`: the link is read in an evidence, the relative has no person
-        # yet; the console offers to create it (`person from M…`).
+        # yet; the console offers to create it (`new person from M…`).
         return {"code": person_id, "name": _mention_name(conn, person_id),
                 "birth": None, "death": None, "mention": True}
     return {"code": person_id, "name": _person_name(conn, person_id), **_life(conn, person_id),

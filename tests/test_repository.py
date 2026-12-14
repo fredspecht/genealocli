@@ -22,23 +22,23 @@ def ex():
 
 @pytest.mark.parametrize("kw", ["repository", "repo", "REPO"])
 def test_parse_repository_and_alias(kw):
-    (s,) = parse(f'source "Registre" {kw} "{AD67}" reference "3 E 543/2"').statements
+    (s,) = parse(f'new source "Registre" {kw} "{AD67}" reference "3 E 543/2"').statements
     assert s.repository == AD67 and s.reference == "3 E 543/2"
 
 
 def test_repository_only_once():
     with pytest.raises(DslSyntaxError, match="duplicate"):
-        parse('source "x" repository "a" repo "b"')
+        parse('new source "x" repository "a" repo "b"')
 
 
 def test_repository_is_stored_and_shown(ex):
-    run(ex, f'source "Registre paroissial" classif original repo "{AD67}"\nsource "Bible"')
+    run(ex, f'new source "Registre paroissial" classif original repo "{AD67}"\nnew source "Bible"')
     rows = ex.conn.execute("SELECT code, repository FROM source ORDER BY 1").fetchall()
     assert [tuple(r) for r in rows] == [("S1", AD67), ("S2", None)]
     (table,) = run(ex, "list sources")
     assert table.columns[-1] == "dépôt"
     assert table.rows[0][-1] == AD67 and table.rows[1][-1] is None
-    (sheet,) = run(ex, "show S1")
+    (sheet,) = run(ex, "show source S1")
     assert sheet.repository == AD67
     assert sheet.to_data()["repository"] == AD67
 
@@ -54,7 +54,7 @@ def test_old_base_gets_the_column(tmp_path):
     raw.commit()
     raw.close()
     ex = Executor(connect(str(path)))
-    run(ex, f'source "Nouvelle" repository "{AD67}"')
+    run(ex, f'new source "Nouvelle" repository "{AD67}"')
     rows = ex.conn.execute("SELECT code, repository FROM source ORDER BY 1").fetchall()
     assert [tuple(r) for r in rows] == [("S1", None), ("S2", AD67)]
 
@@ -62,5 +62,5 @@ def test_old_base_gets_the_column(tmp_path):
 def test_repository_is_highlighted_as_keyword():
     from pygments.token import Keyword
     from genealocli.highlight import GenealogyDslLexer
-    toks = [(t, v) for t, v in GenealogyDslLexer().get_tokens('source "x" repo "y" repository "z"')]
+    toks = [(t, v) for t, v in GenealogyDslLexer().get_tokens('new source "x" repo "y" repository "z"')]
     assert (Keyword, "repo") in toks and (Keyword, "repository") in toks

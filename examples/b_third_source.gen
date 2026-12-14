@@ -1,13 +1,13 @@
-source "Family bible (example)" classification derivative:
-    citation:
+new source "Family bible (example)" classification derivative:
+    new citation:
         mentions @m_bible
         @m_bible:
             @e_bible = born on 1986-05-30 written "30 mai 1986" primary direct
 
-identify @m_bible as P1 proposed possible "Same name; the date differs by one day."
+identify mention @m_bible as P1 proposed possible "Same name; the date differs by one day."
 
 from Q2:
-    conclude proposed possible
+    new conclusion proposed possible
         P1 as Child, on 1986-05-30
         supported by @e_bible
         because "Derivative source; contradicts K1."

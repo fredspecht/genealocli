@@ -32,7 +32,7 @@ def test_full_example_runs_on_an_empty_base():
     ex = Executor(conn)
     for example in TOPIC_BY_NAME["example"].examples:
         list(ex.run(example + "\n"))
-    (d,) = ex.run("show P1")
+    (d,) = ex.run("show person P1")
     assert d.name == "Frédéric Specht"
     assert "K1" in [k["code"] for q in d.questions for k in q["conclusions"]]
 
@@ -50,7 +50,7 @@ def test_topics_are_consistent():
     ("citation", "citation"), ("personne", "person"), ("créer une personne", "person"),
     ("comment créer une citation", "citation"), ("Preuve", "verbs"), ("buried", "verbs"), ("lieu", "place"),
     ("date", "dates"), ("reject", "retain"), ("prénom", "attributes"), ("exemple", "example"),
-    ("supported", "conclude"), ("confiance", "values"),
+    ("supported", "conclusion"), ("new", "new"), ("confiance", "values"),
 ])
 def test_find(query, name):
     assert find(query).name == name
@@ -59,7 +59,7 @@ def test_find(query, name):
 def test_help_command_forms():
     for line in ("help", "  help citation", ".help", ".help person", "aide personne", "? dates"):
         assert is_help_command(line), line
-    for line in ('help = source "x"', "list sources", "from S1:\n    help"):
+    for line in ('help = new source "x"', "list sources", "from S1:\n    help"):
         assert not is_help_command(line), line
     assert help_for("help").kind == "index"
     assert help_for("aide créer une citation").topic.name == "citation"
@@ -69,7 +69,7 @@ def test_help_command_forms():
 
 def test_topic_and_index_data_for_the_web():
     data = help_for("help citation").to_data()
-    assert data["kind"] == "topic" and any("citation of S1" in e for e in data["examples"])
+    assert data["kind"] == "topic" and any("new citation of S1" in e for e in data["examples"])
     index = help_for("help").to_data()
     assert "Couche preuve" in str(index) and "verbs" in str(index)
 
@@ -82,7 +82,9 @@ def test_current_statement_and_signature():
     assert signature(block)["topic"] == "verbs"
     assert current_statement("from C1:\n    ") == "from"
     assert current_statement("") is None
-    assert current_statement('K1 = conclude Q1 proved', 16) == "conclude"
+    assert current_statement('K1 = new conclusion for Q1 proved') == "conclusion"
+    assert signature('new person from M1')["topic"] == "person"
+    assert signature('new ')["topic"] == "new"
     sig = signature("list ci")
     assert sig["topic"] == "list" and "citations" in sig["signature"]
     assert "list questions [of PERSONNE]" in signature("list q")["signature"]
@@ -107,23 +109,31 @@ def test_completion_follows_the_grammar(base):
     assert sorted(_texts("list evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
     assert _texts("list citations of ", base) == ["S1", "S2"]
     assert _texts("list questions of ", base) == ["P1"]
-    assert _texts("show ", base) == ["S1", "S2", "C1", "C2", "M1", "M2",
-                                       "E1", "E2", "E3", "E4", "E5", "P1", "Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]
-    assert _texts("K9 = conclude Q1 retained ", base) == [
+    assert _texts("show ", base) == ["citation", "evidence", "hypothesis", "mention", "note",
+                                     "person", "question", "search", "source"]
+    assert _texts("show person ", base) == ["P1"]
+    assert _texts("show source ", base) == ["S1", "S2"]
+    assert _texts("retain ", base) == ["conclusion", "mention"]
+    assert _texts("retain mention ", base) == ["M1", "M2"]
+    assert _texts("new ", base) == ["citation", "conclusion", "hypothesis", "note", "person",
+                                    "place", "question", "search", "source"]
+    assert _texts("K9 = new conclusion for Q1 retained ", base) == [
         "improbable", "possible", "probable", "proved"]
-    assert "replaces" in _texts("link K1 ", base)
-    assert "derives from" in _texts("link K1 ", base)
-    assert _texts('source "x" ', base) == ["classif", "classification", "ref", "reference", "repo", "repository", "type", "url"]
-    assert _texts('source "x', base) == []          # inside a string
+    assert "replaces" in _texts("link conclusion K1 ", base)
+    assert "derives from" in _texts("link conclusion K1 ", base)
+    assert _texts('new source "x" ', base) == ["classif", "classification", "ref", "reference", "repo", "repository", "type", "url"]
+    assert _texts('new source "x', base) == []          # inside a string
 
 
 def test_completion_in_blocks(base):
-    assert _texts("from S1:\n    ", base) == ["citation", "from"]
+    assert _texts("from S1:\n    ", base) == ["from", "new"]
+    assert _texts("from S1:\n    new ", base) == ["citation"]
     assert _texts("from C1:\n    ", base) == ["M1:", "mentions"]
     assert _texts("from C2:\n    ", base) == ["M2:", "mentions"]
-    assert _texts("from Q1:\n    ", base) == ["conclude", "hypothesize", "log", "search"]
+    assert _texts("from Q1:\n    ", base) == ["new"]
+    assert _texts("from Q1:\n    new ", base) == ["conclusion", "hypothesis", "note", "search"]
     verbs = _texts("from C1:\n    M1:\n        ", base)
-    assert verbs == ["baptized", "born", "buried", "died", "judged", "lived", "married",
+    assert verbs == ["baptized", "born", "buried", "died", "is", "judged", "lived", "married",
                      "named", "sued", "testified", "worked"]
     assert _texts("from C1:\n    M1:\n        bu", base) == ["buried"]
     roles = _texts("from C1:\n    M1:\n        E9 = born M2 as ", base, kind="rôle")
@@ -134,9 +144,9 @@ def test_completion_in_blocks(base):
 
 
 def test_completion_of_code_lists(base):
-    text = "K9 = conclude Q1 proved P1 as Child supported by "
+    text = "K9 = new conclusion for Q1 proved P1 as Child supported by "
     assert _texts(text, base) == ["E1", "E2", "E3", "E4", "E5"]
-    assert _texts('Q9 = question Birth "x" about P1, ', base) == ["P1"]
+    assert _texts('Q9 = new question Birth "x" about P1, ', base) == ["P1"]
 
 
 def test_completion_falls_back_after_an_error(base):
@@ -153,7 +163,7 @@ def _error(conn, text):
 
 def test_hint_for_a_misspelled_statement(base):
     exc = _error(base, 'citaton of S1')
-    assert "Vouliez-vous dire « citation » ?" in exc.hint
+    assert "Vouliez-vous dire « new citation » ?" in exc.hint
     assert "Aide : help citation" in exc.hint
     assert "help citation" in exc.pretty()
 
@@ -167,7 +177,7 @@ def test_hint_for_a_misspelled_clause_and_value(base):
 
 
 def test_hint_for_an_unknown_code(base):
-    exc = _error(base, "show P9")
+    exc = _error(base, "show person P9")
     assert "« P1 »" in exc.hint and "help show" in exc.hint
 
 
@@ -180,29 +190,31 @@ def test_web_help_and_error_hint(base):
 
 
 def test_completion_of_local_names_and_creation_blocks(base):
-    assert _texts('source "x":\n    ', base) == ["citation", "from"]
-    assert _texts('source "x":\n    citation:\n        ', base) == ["mentions"]
-    assert _texts('source "x":\n    citation:\n        mentions @a\n        ', base) == [
+    assert _texts('new source "x":\n    ', base) == ["from", "new"]
+    assert _texts('new source "x":\n    new citation:\n        ', base) == ["mentions"]
+    assert _texts('new source "x":\n    new citation:\n        mentions @a\n        ', base) == [
         "@a:", "mentions"]
-    assert _texts('question Birth "x" about P1:\n    ', base) == ["conclude", "hypothesize", "log", "search"]
+    assert _texts('new question Birth "x" about P1:\n    ', base) == ["new"]
     # a name defined earlier in the text being typed
     assert "@z" in _texts("from C1:\n    mentions @z\n    M1:\n        born @", base)
     # names of the session, offered where their kind is expected
     names = {"@fred": "P1", "@m": "M1"}
-    texts = [i["text"] for i in complete("show @", 6, base, names=names)["items"]]
-    assert texts == ["@fred", "@m"]
+    texts = [i["text"] for i in complete("show person @", 13, base, names=names)["items"]]
+    assert texts == ["@fred"]
+    texts = [i["text"] for i in complete("show mention @", 14, base, names=names)["items"]]
+    assert texts == ["@m"]
     texts = [i["text"] for i in complete("list questions of @", 19, base, names=names)["items"]]
     assert texts == ["@fred"]
 
 
 def test_signature_with_a_local_name():
-    sig = signature('@acte = source "a"', 18)
+    sig = signature('@acte = new source "a"', 18)
     assert sig["topic"] == "source" and sig["signature"].startswith("[@nom =]")
 
 
 def test_web_shows_the_given_code_and_name():
     console = Console(connect(":memory:"), ":memory:")
-    res = console.run('@acte = source "A":\n    citation locator "p. 1"\n')
+    res = console.run('@acte = new source "A":\n    new citation locator "p. 1"\n')
     assert [(r["kind"], r["code"], r["name"]) for r in res["results"]] == [
         ("source", "S1", "@acte"), ("citation", "C1", None)]
     items = console.complete("from @", 6)["items"]

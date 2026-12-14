@@ -9,8 +9,8 @@ from genealocli.executor import Executor
 from genealocli.results import DslError
 
 BASE = """\
-source "Kirchenbuch Heiligenstein":
-    citation locator "f. 12":
+new source "Kirchenbuch Heiligenstein":
+    new citation locator "f. 12":
         mentions @peter, @anna, @hans
 """
 # Codes: S1 C1 M1 (@peter) M2 (@anna) M3 (@hans).
@@ -98,7 +98,7 @@ def test_block_by_code_at_top_level(ex):
     ("from S1:\n    M1:\n        born", "only in a citation block"),
     ("M9:\n    born", "unknown code M9"),
     ("C1:\n    born", "C1 is a citation, expected a mention"),
-    ('source "Autre":\n    citation:\n        @peter:\n            born',
+    ('new source "Autre":\n    new citation:\n        @peter:\n            born',
      "belongs to citation C1, not C2"),
     ("from C1:\n    @peter:\n        born @x as Father", "unknown name @x"),
     ("from C1:\n    @peter:\n        baptized @anna as Declarant", "not allowed for Baptism"),

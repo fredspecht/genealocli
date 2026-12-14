@@ -78,7 +78,7 @@ function codeLink(code, text) {
 }
 
 function clickCommand(code, kind) {
-  if (["person", "source", "citation", "mention", "evidence", "question", "hypothesis", "search", "note"].includes(kind)) return `show ${code}`;
+  if (["person", "source", "citation", "mention", "evidence", "question", "hypothesis", "search", "note"].includes(kind)) return `show ${kind} ${code}`;
   return null;
 }
 
@@ -206,7 +206,7 @@ function showSignature(text, sig) {
   }
   if (/^\s*(help|aide|\?|\.help)\b/i.test(text)) {
     sigBar.replaceChildren(el("span", { class: "dim" },
-      "help SUJET : source, citation, evidence, person, conclude, dates, example…"));
+      "help SUJET : new, source, citation, verbs, person, conclusion, dates, example…"));
     return;
   }
   if (!sig) {
@@ -718,7 +718,7 @@ function renderCreated(list) {
 
 /** Card under `created person P3`: the mentions linked to its mention in the
  *  evidences (father, mother...) that no person stands for yet, all ticked.
- *  It sends ordinary `person from M… proved` statements. */
+ *  It sends ordinary `new person from M… proved` statements. */
 function renderLinked(linked) {
   const boxes = linked.mentions.map((m) => el("input", {
     type: "checkbox", "data-mention": m.mention, checked: "", onchange: refresh }));
@@ -734,7 +734,7 @@ function renderLinked(linked) {
   const card = el("div", { class: "offer linked" },
     el("div", { class: "title" }, `Personnes liées à ${linked.person}`),
     el("div", { class: "dim" }, "Mentions liées dans les preuves, sans personne encore. "
-      + "Une personne par mention cochée (person from … proved)."),
+      + "Une personne par mention cochée (new person from … proved)."),
     opts,
     el("div", { class: "offer-acts" }, go, later));
   const chosen = () => boxes.filter((b) => b.checked).map((b) => b.dataset.mention);
@@ -750,7 +750,7 @@ function renderLinked(linked) {
     const codes = chosen();
     if (!codes.length) return;
     close(`${codes.length} personne${codes.length > 1 ? "s" : ""} demandée${codes.length > 1 ? "s" : ""} (${codes.join(", ")}).`);
-    run(codes.map((c) => `person from ${c} proved`).join("\n"));
+    run(codes.map((c) => `new person from ${c} proved`).join("\n"));
   }
   refresh();
   return card;
@@ -1000,8 +1000,8 @@ function lifeLines(d) {
     // a relative read in an evidence that no person stands for yet (its code
     // M says so): the button that creates the person, in place of its line
     if (!self && person.mention) return [el("span", { class: "ll-text none" },
-      el("button", { type: "button", class: "fam-create", title: `person from ${person.code} proved`,
-        onclick: (e) => { e.currentTarget.disabled = true; run(`person from ${person.code} proved`); } }, "Créer la personne"))];
+      el("button", { type: "button", class: "fam-create", title: `new person from ${person.code} proved`,
+        onclick: (e) => { e.currentTarget.disabled = true; run(`new person from ${person.code} proved`); } }, "Créer la personne"))];
     const p = self ? person : lineOf(person);
     const bs = p.birth && dateSpan(p.birth.date), ds = p.death && dateSpan(p.death.date);
     if (!bs && !ds) return [el("span", { class: "ll-text none" }, "aucune date")];
@@ -1445,7 +1445,7 @@ function famLink(code, name) {
   if (!kind) return [el("span", { class: "t-code" }, code), el("span", {}, name)];
   return el("span", {
     class: "fam-link", tabindex: "0", role: "button", "data-code": code,
-    title: `${code} · ${kind} · click: show ${code}`,
+    title: `${code} · ${kind} · click: show ${kind} ${code}`,
     onclick: () => onCode(code),
     onkeydown: (e) => { if (e.key === "Enter") onCode(code); },
   }, el("span", { class: "fam-code" }, code), el("span", { class: "fam-name" }, name));

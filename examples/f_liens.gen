@@ -1,13 +1,13 @@
-@itt = place "Ittenheim" type municipality
-@src = source "Registre paroissial d'Ittenheim, 1750-1815" type "parish register" classification original repository "AD Bas-Rhin, 3 E 215/4"
+@itt = new place "Ittenheim" type municipality
+@src = new source "Registre paroissial d'Ittenheim, 1750-1815" type "parish register" classification original repository "AD Bas-Rhin, 3 E 215/4"
 from @src:
-    citation locator "f° 4 r°, acte n° 12" text "Baptême de Marie, fille de Pierre Specht et Anne Muller":
+    new citation locator "f° 4 r°, acte n° 12" text "Baptême de Marie, fille de Pierre Specht et Anne Muller":
         mentions @b_marie, @b_pierre, @b_anne
         @b_marie:
             @eb = baptized on 1760-03-12, at "Ittenheim" primary direct
                 @b_pierre as Father, @b_anne as Mother
             @nb = named given "Marie", family "Specht" primary direct
-    citation locator "f° 9 v°, acte n° 3" text "Baptême de Joseph, fils de Pierre Specht et Anne Muller, parrain Jean Specht oncle de l'enfant":
+    new citation locator "f° 9 v°, acte n° 3" text "Baptême de Joseph, fils de Pierre Specht et Anne Muller, parrain Jean Specht oncle de l'enfant":
         mentions @j_joseph, @j_pierre, @j_anne, @j_jean
         @j_joseph:
             @ej = baptized on 1763-07-02, at "Ittenheim" primary direct
@@ -15,7 +15,7 @@ from @src:
             @nj = named given "Joseph", family "Specht" primary direct
         @j_jean:
             @nj2 = named given "Jean", family "Specht" primary direct
-    citation locator "f° 41 r°, acte n° 7" text "Décès de Pierre Specht, époux d'Anne Muller ; déclaré par Marie Specht, sa fille, et Jean Specht, son frère":
+    new citation locator "f° 41 r°, acte n° 7" text "Décès de Pierre Specht, époux d'Anne Muller ; déclaré par Marie Specht, sa fille, et Jean Specht, son frère":
         mentions @d_pierre, @d_anne, @d_marie, @d_jean
         @d_pierre:
             @ed = died on 1802-01-04, at "Ittenheim" primary direct
@@ -27,30 +27,30 @@ from @src:
             @nd3 = named given "Anne", family "Muller" primary direct
         @d_jean:
             @nd4 = named given "Jean", family "Specht" primary direct
-@pierre = person from @b_pierre proved
-@anne = person from @b_anne proved
-@marie = person from @b_marie proved
-@joseph = person from @j_joseph proved
-@jean = person from @j_jean proved
-identify @j_pierre as @pierre retained probable
-identify @j_anne as @anne retained probable
-identify @d_pierre as @pierre retained probable
-identify @d_anne as @anne retained probable
-identify @d_marie as @marie retained probable
-identify @d_jean as @jean retained probable
+@pierre = new person from @b_pierre proved
+@anne = new person from @b_anne proved
+@marie = new person from @b_marie proved
+@joseph = new person from @j_joseph proved
+@jean = new person from @j_jean proved
+identify mention @j_pierre as @pierre retained probable
+identify mention @j_anne as @anne retained probable
+identify mention @d_pierre as @pierre retained probable
+identify mention @d_anne as @anne retained probable
+identify mention @d_marie as @marie retained probable
+identify mention @d_jean as @jean retained probable
 from @pierre_name:
-    conclude retained proved supported by @nd1
+    new conclusion retained proved supported by @nd1
 from @marie_name:
-    conclude retained proved supported by @nb
+    new conclusion retained proved supported by @nb
 from @joseph_name:
-    conclude retained proved supported by @nj
+    new conclusion retained proved supported by @nj
 from @jean_name:
-    conclude retained proved supported by @nj2
+    new conclusion retained proved supported by @nj2
 from @anne_name:
-    conclude retained proved supported by @nd3
-question Baptism "Baptême de Marie" about @marie:
-    conclude retained proved supported by @eb
-question Baptism "Baptême de Joseph" about @joseph:
-    conclude retained proved supported by @ej
+    new conclusion retained proved supported by @nd3
+new question Baptism "Baptême de Marie" about @marie:
+    new conclusion retained proved supported by @eb
+new question Baptism "Baptême de Joseph" about @joseph:
+    new conclusion retained proved supported by @ej
 from @pierre_death:
-    conclude retained proved supported by @ed
+    new conclusion retained proved supported by @ed

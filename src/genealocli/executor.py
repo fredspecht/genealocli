@@ -664,7 +664,7 @@ class Executor:
             if written:
                 seen.add(kid)
                 lines.append({"kind": "skip", "text": f"{title} non complétée : "
-                                                     "participants écrits dans conclude"})
+                                                     "participants écrits dans la conclusion"})
                 continue
             allowed = {r[0]: (r[1], r[2]) for r in self.conn.execute(
                 "SELECT r.id_role, r.label, r.kinship FROM fact_type_role f"
@@ -700,7 +700,7 @@ class Executor:
             title = f"{kid} · {qlabel}" if qlabel else kid
             if links_written:
                 lines.append({"kind": "skip", "text": f"{title} : liens non complétés, "
-                                                     "liens écrits dans conclude"})
+                                                     "liens écrits dans la conclusion"})
                 continue
             for a, label, b in conclusion_links.take(self.conn, kid, evidence)["taken"]:
                 lines.append({"kind": "ok", "text": f"complété {title} : lien {self._who(a)} "
@@ -910,7 +910,7 @@ class Executor:
             other = self._retained_identification(mid, except_person=pid)
             if other:
                 self._error(f"mention {n.mention} is already identified as {other[0]} "
-                            f"(retained); first write: reject {n.mention} as {other[0]}", n.line)
+                            f"(retained); first write: reject mention {n.mention} as {other[0]}", n.line)
         exists = self._one("SELECT 1 FROM identification WHERE id_mention = ? AND id_person = ?",
                            (mid, pid))
         with self._tx(n.line):
@@ -1097,7 +1097,7 @@ class Executor:
             lines = [f"lien écrit : {self._who(a)} {RELATIONS[label][2]} {self._who(b)}"
                      for a, _, label, b in written]
             if self._one("SELECT 1 FROM mention_relation WHERE id_evidence = ?", (evidence,)):
-                lines.append(f"liens de {evidence} non repris : liens écrits dans conclude")
+                lines.append(f"liens de {evidence} non repris : liens écrits dans la conclusion")
             return lines
         got = conclusion_links.take(self.conn, kid, evidence)
         for frm, label, to, missing in got["waiting"]:
@@ -1195,7 +1195,7 @@ class Executor:
             if person is None:
                 if strict and target_label in OWN_ROLES:
                     self._error(f"mention {mention} ({label}) of evidence {evidence} has no "
-                                f"retained identification: first write 'identify {mention} as "
+                                f"retained identification: first write 'identify mention {mention} as "
                                 f"PERSON retained ...', or write the participants "
                                 f"('PERSON as {target_label}')", line)
                 out["skipped"].append(f"{mention} ({fr(label).lower()}) non repris : "
@@ -1283,7 +1283,7 @@ class Executor:
             self._error(f"hypothesis {hid} is already confirmed"
                         f"{f' by {k}' if k else ''}", n.line)
         if status == "abandoned":
-            self._error(f"hypothesis {hid} is abandoned; first write: reopen {hid}", n.line)
+            self._error(f"hypothesis {hid} is abandoned; first write: reopen hypothesis {hid}", n.line)
         with self._tx(n.line):
             created = self._conclude(n, ("question", qid, qid))
             self.conn.execute("UPDATE hypothesis SET status = 'confirmed', id_conclusion = ?"
@@ -1302,6 +1302,7 @@ class Executor:
         return created
 
     def _hypothesischange(self, n: HypothesisChange, owner):
+        self._ref(n.target, n.kind, n.line)
         found = resolve(self.conn, n.target)
         if n.verb == "reopen" and found is not None and found[0] == "question":
             return self._reopen_question(found[1], n.line)
@@ -1376,12 +1377,10 @@ class Executor:
         if owner is not None:
             questions = list(dict.fromkeys([owner[1], *questions]))
         source = rid = None
-        if n.target is not None:
-            ident = self._ref(n.target, ("source", "research"), n.line)
-            if resolve(self.conn, ident)[0] == "research":
-                rid = ident
-            else:
-                source = ident
+        if n.complete:
+            rid = self._ref(n.target, "research", n.line)
+        elif n.target is not None:
+            source = self._ref(n.target, "source", n.line)
         citations = [self._ref(c, "citation", n.line) for c in n.found]
         check_source = source or (self._one("SELECT id_source FROM research WHERE code = ?",
                                             (rid,))[0] if rid else None)
@@ -1393,8 +1392,8 @@ class Executor:
         if rid is not None:
             return self._complete_search(n, rid, questions, hypotheses, citations)
         if not questions:
-            self._error("a search is made for a question: write 'search … for Q…' (or H…), "
-                        "or put it in a 'from Q…:' block", n.line)
+            self._error("a search is made for a question: write 'new search in … for Q…' "
+                        "(or H…), or put it in a 'from Q…:' block", n.line)
         done_on = self._day(n.dated, n.line) if n.result else None
         code, gen = self._new_code("research", n.code, n.line)
         with self._tx(n.line):
@@ -1415,7 +1414,7 @@ class Executor:
             self.conn.execute("INSERT OR IGNORE INTO research_citation VALUES (?,?)", (rid, cid))
 
     def _complete_search(self, n: Search, rid: str, questions, hypotheses, citations):
-        """`search R5 <result>`: the result of a search to do or pending."""
+        """`complete search R5 <result>`: the result of a search to do or pending."""
         result, done_on = self._one("SELECT result, done_on FROM research WHERE code = ?", (rid,))
         if n.code is not None:
             self._error(f"search {rid} exists already: it cannot be given a code", n.line)
@@ -1465,7 +1464,7 @@ class Executor:
             self._error(f"question {qid} is already {new}", n.line)
         if new == "closed" and not self._retained_conclusion(qid):
             self._error(f"question {qid} has no retained conclusion: retain one first "
-                        f"(retain K…), or write 'suspend {qid} because \"…\"'", n.line)
+                        f"(retain conclusion K…), or write 'suspend question {qid} because \"…\"'", n.line)
         with self._tx(n.line):
             self.conn.execute("UPDATE question SET state = ?, state_reason = ?, state_on = ?"
                               " WHERE code = ?", (new, n.because, research_log.today(), qid))
@@ -1483,6 +1482,7 @@ class Executor:
 
     def _statuschange(self, n: StatusChange, owner):
         status = {"retain": "retained", "reject": "rejected", "propose": "proposed"}[n.verb]
+        self._ref(n.target, n.kind, n.line)
         table = resolve(self.conn, n.target)
         if table is None:
             self._error(f"unknown code {n.target}", n.line)
@@ -1497,14 +1497,14 @@ class Executor:
                 other = self._retained_conclusion(qid, except_id=kid)
                 if other:
                     self._error(f"{other[0]} is already retained for the same question; "
-                                f"first write: reject {other[0]}", n.line)
+                                f"first write: reject conclusion {other[0]}", n.line)
             with self._tx(n.line):
                 self.conn.execute("UPDATE conclusion SET status = ? WHERE code = ?",
                                   (status, kid))
             return Changed(f"conclusion {n.target} is now {status}", n.line)
         if table[0] == "mention":
             if not n.person:
-                self._error(f"for a mention, write '{n.verb} {n.target} as PERSON'", n.line)
+                self._error(f"for a mention, write '{n.verb} mention {n.target} as PERSON'", n.line)
             mid, pid = table[1], self._ref(n.person, "person", n.line)
             if not self._one("SELECT 1 FROM identification WHERE id_mention = ? AND id_person = ?",
                              (mid, pid)):
@@ -1514,7 +1514,7 @@ class Executor:
                 other = self._retained_identification(mid, except_person=pid)
                 if other:
                     self._error(f"{n.target} is already identified as {other[0]} (retained); "
-                                f"first write: reject {n.target} as {other[0]}", n.line)
+                                f"first write: reject mention {n.target} as {other[0]}", n.line)
             with self._tx(n.line):
                 self.conn.execute(
                     "UPDATE identification SET status = ? WHERE id_mention = ? AND id_person = ?",
@@ -1568,6 +1568,7 @@ class Executor:
         return queries.list_query(self.conn, n.what, of_id, of_id, n.line)
 
     def _show(self, n: Show, owner):
+        self._ref(n.code, _KIND_TABLE.get(n.kind, n.kind), n.line)
         found = resolve(self.conn, n.code)
         if found is None:
             self._error(f"unknown code {n.code}", n.line)
@@ -1604,6 +1605,9 @@ class Executor:
 __all__ = ["Executor", "DslError", "DslSyntaxError"]
 
 
+_KIND_TABLE = {"search": "research", "note": "research_note"}
+
+
 def statement_keyword(node) -> str:
     """The DSL keyword of a statement node (for help and error hints)."""
     if isinstance(node, (StatusChange, HypothesisChange, QuestionState)):
@@ -1614,4 +1618,10 @@ def statement_keyword(node) -> str:
         return "set"
     if isinstance(node, Evidence):
         return node.verb or "evidence"
-    return type(node).__name__.lower()
+    if isinstance(node, Search) and node.complete:
+        return "complete"
+    return _NODE_KEYWORD.get(type(node).__name__.lower(), type(node).__name__.lower())
+
+
+# Statement nodes whose keyword is not their class name (`new conclusion`).
+_NODE_KEYWORD = {"conclude": "conclusion", "hypothesize": "hypothesis", "log": "note"}

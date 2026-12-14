@@ -32,7 +32,7 @@ On tape des instructions du DSL en bas de page ; chaque résultat s'affiche comm
 - coloration syntaxique pendant la saisie ;
 - complétion par Tab des mots-clés et des codes existants (menu quand il y a plusieurs choix, avec le type de chaque code) ;
 - historique gardé dans `~/.genealocli_history` (même fichier qu'avant : l'historique de l'ancienne console du terminal est conservé) ;
-- résultats dessinés, en français : tableaux pour `list`, fiches pour `show P1` (naissance et décès sur la ligne du nom, chronologie de la famille en lignes de vie aux noms cliquables, mentions en tableau, questions en tableau question, conclusion, évaluation (icône statut et confiance), preuves, toutes les conclusions de chaque question une ligne chacune, retenue puis proposées puis écartées), `show S1`, `show C1` et `show M1` (enchaînement source → citations → mentions → personnes dessiné en arbre, l'élément affiché mis en valeur par une pilule (code et libellé), les branches hors de son chemin repliées), `show Q1` (cheminement d'une question en colonnes : conclusions concurrentes, preuves pour et contre, citations et sources, mentions et personnes, liens entre conclusions) ;
+- résultats dessinés, en français : tableaux pour `list`, fiches pour `show person P1` (naissance et décès sur la ligne du nom, chronologie de la famille en lignes de vie aux noms cliquables, mentions en tableau, questions en tableau question, conclusion, évaluation (icône statut et confiance), preuves, toutes les conclusions de chaque question une ligne chacune, retenue puis proposées puis écartées), `show source S1`, `show citation C1` et `show mention M1` (enchaînement source → citations → mentions → personnes dessiné en arbre, l'élément affiché mis en valeur par une pilule (code et libellé), les branches hors de son chemin repliées), `show question Q1` (cheminement d'une question en colonnes : conclusions concurrentes, preuves pour et contre, citations et sources, mentions et personnes, liens entre conclusions) ;
 - questions d'une nouvelle personne : toute création de personne crée aussitôt les questions des types par défaut (réglés par `set default questions`), affichées sous `created person P3` ;
 - codes cliquables : une personne, une source, une citation, une mention, une preuve ou une question lance `show`, les autres codes s'insèrent dans la saisie ;
 - glisser-déposer d'un fichier `.gen` pour l'exécuter, `.load FICHIER`, `.json` (vue JSON brute), `.clear` ou Ctrl+L ;
@@ -51,7 +51,7 @@ Le serveur écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes ve
 
 - **Syntaxe de l'instruction en cours** : la ligne sous la saisie rappelle la forme de l'instruction que l'on tape, avec un lien vers son aide.
 - **Complétion selon la position** : Tab ne propose que ce que la grammaire accepte à cet endroit (après `conclude Q1 retained`, les niveaux de confiance ; après `supported by`, les codes de preuves ; après `evidence`, les types de faits ; après `as`, les rôles, et dans une preuve les liens `Daughter`, `Brother`… à faire suivre de `of MENTION`), avec le sens de chaque mot-clé.
-- **Erreurs avec suggestion** : « Vouliez-vous dire « citation » ? », la syntaxe attendue et le sujet d'aide à consulter. Fonctionne pour les mots-clés mal orthographiés, les codes inconnus (`show P9`) et les valeurs de la base (`bron` pour `born`).
+- **Erreurs avec suggestion** : « Vouliez-vous dire « citation » ? », la syntaxe attendue et le sujet d'aide à consulter. Fonctionne pour les mots-clés mal orthographiés, les codes inconnus (`show person P9`) et les valeurs de la base (`bron` pour `born`).
 - Sujets et liens « voir aussi » cliquables, exemples cliquables pour les insérer dans la saisie (ou les copier).
 
 ### Dans la console
@@ -67,27 +67,28 @@ Le serveur écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes ve
 Exemple : aucun code n'est saisi, l'application les attribue et les affiche.
 
 ```
-source "Acte de naissance" classification original:
-    citation locator "acte n° 1234":
+new source "Acte de naissance" classification original:
+    new citation locator "acte n° 1234":
         mentions @fred
         @fred:
             born on 31/05/1986 at "Strasbourg" primary direct
 
 → created source S1, created citation C1, created mention M1 (@fred), created evidence E1
 
-person from @fred proved
+new person from @fred proved
 → created person P1
 
 list sources
 list citations of S1
-show P1
+show person P1
 ```
 
 ## Ce qui est implémenté
 
 - **Toute la grammaire 0.10** : sources, citations, lieux, mentions (`mentions @jean, @marie`, seule forme de création), preuves, personnes (avec leurs questions par défaut, réglage `set default questions`), identifications, questions, conclusions, `retain` / `reject` / `propose`, `link`, blocs `from` imbriqués.
 - **Codes attribués automatiquement** : on crée un objet sans code, l'application attribue le suivant (`S`, `C`, `M`, `E`, `P`, `Q`, `K`, `L` + numéro libre) et l'affiche dans le message de création. Une création de source, de citation ou de question terminée par `:` ouvre son bloc ; `@nom = …` donne un nom local, utilisable à la place d'un code pendant le script ou la session.
-- **Requêtes de lecture** : `list sources`, `list places`, `list citations [of S]`, `list questions [of P]`, `list evidences [of C|S|P]`, `show P|S|C|M|E|Q` (dossier complet d'une personne : identifications, questions, conclusions et preuves avec citation et source ; fiche d'une source, d'une citation, d'une mention, d'une preuve ; cheminement d'une question). Le résultat des requêtes est en français, les mots-clés restent en anglais.
+- **Grammaire 0.32 : verbe + objet + compléments** : toute création commence par `new TYPE` (`new source`, `new person from M1`, `new conclusion for Q1`…), les autres verbes nomment le type de leur objet (`show person P1`, `retain conclusion K4`, `identify mention M2 as P1`).
+- **Requêtes de lecture** : `list sources`, `list places`, `list citations [of S]`, `list questions [of P]`, `list evidences [of C|S|P]`, `show person|source|citation|mention|evidence|question|hypothesis|search|note CODE` (dossier complet d'une personne : identifications, questions, conclusions et preuves avec citation et source ; fiche d'une source, d'une citation, d'une mention, d'une preuve ; cheminement d'une question). Le résultat des requêtes est en français, les mots-clés restent en anglais.
 - **Règles sémantiques** de la grammaire : code unique dans toute la base, type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.
 - **Exécution** : chaque instruction est atomique et écrite immédiatement ; un script s'arrête à la première erreur, avec son numéro de ligne.
 - **Dates** : grégorien, julien et républicain (mois 13 = jours complémentaires), fourchette en jours juliens. `about` élargit l'intervalle de 5 ans de chaque côté (choix à valider).
