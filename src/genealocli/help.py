@@ -776,6 +776,29 @@ TOPICS = (
        see=("list", "person", "source", "citation", "search"),
        aliases=("afficher", "dossier", "fiche", "voir")),
 
+    _T("find", "find : chercher en direct une personne, une mention, une source ou une citation", "Requêtes",
+       "recherche en direct dans le menu de la complétion, résultats groupés par type",
+       signature="find MOTS   (choisir un résultat dans le menu)",
+       syntax="find MOTS",
+       text="find cherche pendant la frappe : dès les premières lettres, le menu de la "
+            "complétion propose les résultats, groupés par type : Personnes, Mentions, "
+            "Sources, Citations. Un résultat est proposé quand il contient tous les mots "
+            "tapés, dans n'importe quel ordre et même partiellement, sans tenir compte des "
+            "majuscules ni des accents (muller trouve Müller). Une personne est cherchée "
+            "par ses noms conclus et les noms écrits dans les mentions identifiées à elle ; "
+            "une mention par le nom écrit ; une source par son titre, sa référence et son "
+            "dépôt ; une citation par sa référence et sa transcription. Chaque ligne donne "
+            "le code et le libellé, puis : pour une personne sa naissance et son décès, "
+            "pour une mention sa citation, sa source et ses personnes, pour une source sa "
+            "référence et son dépôt, pour une citation sa source et le passage trouvé. "
+            "Haut et Bas choisissent, Entrée ou un clic ouvre la fiche (see person P1, "
+            "see mention M3…), Échap ferme le menu. Au plus 20 résultats par groupe. "
+            "Envoyée telle quelle, find dit seulement combien de résultats il y a. "
+            "see person suivi d'un nom fait la même recherche, limitée aux personnes.",
+       examples=("find specht", "find jean mul", "find ittenheim"),
+       see=("see", "console", "list"),
+       aliases=("chercher", "recherche", "rechercher", "trouver")),
+
     # ------------------------------------------------------------- shared
     _T("dates", "dates : écrire une date", "Éléments communs",
        "dates exactes, approximatives, intervalles, calendriers julien et républicain",
@@ -1004,7 +1027,7 @@ TOPICS = (
             "insère une ligne de continuation. Tab complète selon la position : "
             "mots-clés valides à cet endroit, codes et noms @ du bon type, types de faits et "
             "rôles. La ligne sous la saisie rappelle la syntaxe de l'instruction en cours. "
-            "Recherche d'une personne par son nom : en tapant see person suivi d'un prénom, d'un nom ou d'un morceau (see person jean mul), la console propose aussitôt, dans le menu de la complétion, les personnes dont un nom contient tous les mots tapés, dans n'importe quel ordre, sans tenir compte des majuscules ni des accents (muller trouve Müller) : code, nom, naissance et décès, autres graphies. Les noms cherchés sont les noms conclus et les noms écrits dans les mentions identifiées à la personne. Haut et Bas choisissent, Entrée ou un clic affiche la fiche de la personne choisie, Échap ferme le menu. "
+            "Recherche d'une personne par son nom : en tapant see person suivi d'un prénom, d'un nom ou d'un morceau (see person jean mul), la console propose aussitôt, dans le menu de la complétion, les personnes dont un nom contient tous les mots tapés, dans n'importe quel ordre, sans tenir compte des majuscules ni des accents (muller trouve Müller) : code, nom, naissance et décès, autres graphies. Les noms cherchés sont les noms conclus et les noms écrits dans les mentions identifiées à la personne. Haut et Bas choisissent, Entrée ou un clic affiche la fiche de la personne choisie, Échap ferme le menu. find fait la même recherche dans les personnes, les mentions, les sources et les citations, résultats groupés par type (help find). "
             "Haut et Bas parcourent l'historique. Les codes sont "
             "cliquables, comme les exemples de l'aide, et on peut déposer un fichier "
             ".gen sur la page. pin déplace le résultat de la dernière commande dans le "
@@ -1034,7 +1057,7 @@ STATEMENT_TOPIC = {
     "search": "search", "note": "search", "complete": "search", "close": "search",
     "suspend": "search", "is": "relations",
     "retain": "retain", "reject": "retain", "propose": "retain", "link": "link",
-    "list": "list", "see": "see", "set": "set", "verbs": "verbs",
+    "list": "list", "see": "see", "find": "find", "set": "set", "verbs": "verbs",
     "undo": "undo", "redo": "undo",
     **{verb: "verbs" for verb in ("born", "baptized", "married", "died", "buried", "named",
                                   "worked", "lived", "testified", "sued", "judged")},
@@ -1077,7 +1100,7 @@ KEYWORD_DOC = {
     "suspend": "question en sommeil (because obligatoire)",
     "searches": "démarches de recherche", "todo": "démarches à faire et en attente",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
-    "link": "relier deux conclusions", "list": "lister", "see": "fiche d'une personne, d'une source, d'une citation, d'une mention, d'une preuve, d'une question ou d'une hypothèse",
+    "link": "relier deux conclusions", "list": "lister", "find": "chercher une personne, une mention, une source ou une citation, en direct", "see": "fiche d'une personne, d'une source, d'une citation, d'une mention, d'une preuve, d'une question ou d'une hypothèse",
     "of": "de (citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
     "classif": "classification (abréviation)",
     "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",
@@ -1210,6 +1233,7 @@ TIPS = [
     "help example : un scénario complet, d'une source à une conclusion",
     "Tab : complète selon la position (mots-clés, codes, types de faits, rôles)",
     "see person jean mul : choisir une personne par son nom, proposée en direct",
+    "find mots : chercher en direct personnes, mentions, sources et citations",
     "la barre du bas rappelle la syntaxe de l'instruction en cours",
 ]
 

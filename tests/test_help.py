@@ -8,7 +8,7 @@ from genealocli.dsl.syntax import DslSyntaxError, parse
 from genealocli.executor import DslError, Executor
 from genealocli.help import (GROUPS, STATEMENT_TOPIC, TOPIC_BY_NAME, TOPICS, find, help_for,
                              is_help_command)
-from genealocli.web.server import Console
+from genealocli.web.server import Console, find_command
 
 CLAUSE_STARTS = ("on ", "occupation ")
 
@@ -23,7 +23,7 @@ def _as_statement(example: str) -> str:
 @pytest.mark.parametrize("topic", TOPICS, ids=lambda t: t.name)
 def test_examples_parse(topic):
     for example in topic.examples:
-        if not is_help_command(example):
+        if not is_help_command(example) and find_command(example) is None:   # find: console only
             parse(_as_statement(example))
 
 
