@@ -103,7 +103,7 @@ def test_log_and_note_code():
     conn, ex = make()
     (n,) = run(ex, 'from Q3:\n    new note "Veuve en 1811 : borne haute." dated 07/12/2026')
     assert (n.kind, n.code) == ("note", "N1") and n.inherited == "note · Q3 Décès de Jean Specht"
-    (s,) = run(ex, "show note N1")
+    (s,) = run(ex, "see note N1")
     assert s.code == "Q3"
 
 
@@ -183,7 +183,7 @@ def test_refuted_by_a_negative_search_only():
     assert [(e["code"], e.get("search", False)) for e in h1["refuted_by"]] == \
         [(conn.execute("SELECT id_evidence FROM hypothesis_evidence").fetchone()[0], False),
          ("R2", True)]
-    # the search does not join the flow of show Q
+    # the search does not join the flow of see Q
     assert "R2" not in [e["code"] for e in question_sheet(conn, "Q3", "Q3").evidences]
 
 
@@ -213,7 +213,7 @@ def test_show_p_journal_and_show_r():
     q3 = next(q for q in person_dossier(conn, "P1", "P1").questions if q["code"] == "Q3")
     assert [s["code"] for s in q3["journal"]["todo"]] == ["R1"]
     assert [e["type"] for e in q3["journal"]["entries"]] == ["note", "event"]
-    (s,) = run(ex, "show search R1")
+    (s,) = run(ex, "see search R1")
     assert s.code == "Q3" and s.journal["state"]["todo"] == 1
 
 

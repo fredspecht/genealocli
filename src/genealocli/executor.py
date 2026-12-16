@@ -20,7 +20,7 @@ from .database import CODED_TABLES, next_code, resolve
 from .dates import DateError, jdn_gregorian, to_stored
 from .dsl.syntax import (
     Citation, Conclude, Confirm, DslSyntaxError, Hypothesize, HypothesisChange, Log, QuestionState, Search, Evidence, FromBlock, MentionBlock, Identify, Link,
-    ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, Show,
+    ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, See,
     Redo, Source, StatusChange, Undo,
     parse,
 )
@@ -163,7 +163,7 @@ class Executor:
             return node
         changes = {}
         for f in dataclasses.fields(node):
-            if f.name not in _REF_FIELDS and not (f.name == "code" and isinstance(node, Show)):
+            if f.name not in _REF_FIELDS and not (f.name == "code" and isinstance(node, See)):
                 continue
             value = getattr(node, f.name)
             if isinstance(value, str):
@@ -636,7 +636,7 @@ class Executor:
         5 ter). Returns the French lines of the message, {kind, text}:
         ok (completed), skip (not completed, why). A rejected conclusion is
         left untouched and unnamed: rejected conclusions show only in the
-        Questions of show P (and in show Q)."""
+        Questions of see P (and in see Q)."""
         found = self.conn.execute(
             "SELECT k.code, k.status, k.participants_written, q.label, q.id_fact_type,"
             " e.code, e.id_fact_type, k.relations_written FROM conclusion k"
@@ -1567,7 +1567,7 @@ class Executor:
         of_id = self._ref(n.of, table, n.line) if n.of else None
         return queries.list_query(self.conn, n.what, of_id, of_id, n.line)
 
-    def _show(self, n: Show, owner):
+    def _see(self, n: See, owner):
         self._ref(n.code, _KIND_TABLE.get(n.kind, n.kind), n.line)
         found = resolve(self.conn, n.code)
         if found is None:
@@ -1596,7 +1596,7 @@ class Executor:
             qid = self._one(sql, (found[1],))[0]
             return queries.question_sheet(self.conn, qid, qid, n.line)
         if found[0] != "person":
-            self._error(f"show is not yet supported for a {CODED_TABLES[found[0]][1]} "
+            self._error(f"see is not yet supported for a {CODED_TABLES[found[0]][1]} "
                         "(only persons, sources, citations, mentions, evidences, questions and "
                         "hypotheses for now)", n.line)
         return queries.person_dossier(self.conn, found[1], n.code, n.line)

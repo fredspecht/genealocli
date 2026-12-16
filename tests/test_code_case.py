@@ -1,4 +1,4 @@
-"""Codes are case-insensitive: `show c1` is `show C1`. They are stored in
+"""Codes are case-insensitive: `see c1` is `see C1`. They are stored in
 upper case; local names (@nom) and keywords are not affected."""
 
 from pathlib import Path
@@ -27,9 +27,9 @@ def loaded():
 
 
 def test_parser_upper_cases_codes_but_not_local_names():
-    (show,) = parse("show citation c1").statements
+    (show,) = parse("see citation c1").statements
     assert show.code == "C1"
-    (show,) = parse("show person @Jean").statements
+    (show,) = parse("see person @Jean").statements
     assert show.code == "@Jean"
     (lst,) = parse("LIST citations OF s1").statements
     assert lst.of == "S1"
@@ -38,12 +38,12 @@ def test_parser_upper_cases_codes_but_not_local_names():
 
 
 def test_show_lower_case_code(loaded):
-    (lower,) = run(loaded, "show citation c1")
-    (upper,) = run(loaded, "show citation C1")
+    (lower,) = run(loaded, "see citation c1")
+    (upper,) = run(loaded, "see citation C1")
     assert isinstance(lower, CitationSheet)
     assert lower == upper
-    assert isinstance(run(loaded, "show person p1")[0], Dossier)
-    assert isinstance(run(loaded, "show source s1")[0], SourceSheet)
+    assert isinstance(run(loaded, "see person p1")[0], Dossier)
+    assert isinstance(run(loaded, "see source s1")[0], SourceSheet)
 
 
 def test_list_of_lower_case_code(loaded):
@@ -71,11 +71,11 @@ def test_existing_lower_case_code_is_still_found():
     """A base written before this change may hold a code in lower case."""
     ex = Executor(connect(":memory:"))
     ex.conn.execute("INSERT INTO source (code, title) VALUES ('moi', 'Ancienne')")
-    (sheet,) = run(ex, "show source moi")
+    (sheet,) = run(ex, "see source moi")
     assert isinstance(sheet, SourceSheet)
     assert sheet.code == "moi"
 
 
 def test_completion_ignores_case(loaded):
-    items = [i["text"] for i in complete("show person p", 13, loaded.conn)["items"]]
+    items = [i["text"] for i in complete("see person p", 12, loaded.conn)["items"]]
     assert "P1" in items

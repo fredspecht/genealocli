@@ -1,5 +1,5 @@
 """Relatives read in the evidences that no person stands for yet: shown in the
-family of `show P` and offered under a new person in the web console."""
+family of `see P` and offered under a new person in the web console."""
 
 from genealocli.database import connect
 from genealocli.executor import Executor

@@ -232,7 +232,7 @@ td.wide { max-width: 46ch; }
 .sex-icon.F { color: #d6458f; }
 .sex-icon.conflict { color: var(--t-confidence); font-size: var(--fs-base); }
 
-/* show P: life lines of the person and their family on one time axis */
+/* see P: life lines of the person and their family on one time axis */
 .lifelines { position: relative; margin: .5rem 0 .2rem; --who: 15rem; --bt: .7rem; --bar: #c9c5bb; }
 .ll-row { display: flex; align-items: flex-start; height: 2.45rem; }
 .ll-row.group { height: 1.35rem; margin-top: .2rem; }
@@ -298,7 +298,7 @@ a.ext-button .ext-arrow { font-size: var(--fs-sm); }
 .transcription::after { content: "”"; }
 .evidence-item .label { font-weight: 600; }
 .excerpt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70ch; }
-/* questions of a person (show P): one row per question, question | conclusion | evidences
+/* questions of a person (see P): one row per question, question | conclusion | evidences
    (grouped by stance) and, under them, the other conclusions */
 table.pq { width: 100%; margin-top: .3rem; }
 table.pq th { text-align: left; font-weight: normal; color: var(--dim-soft); font-size: var(--fs-sm); padding: .2rem .8rem .2rem 0; border-bottom: 1px solid var(--rule); }
@@ -482,7 +482,7 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: var(--fs-ba
   border-top: 1px solid var(--rule); margin-top: .7rem; padding-top: .7rem;
 }
 
-/* show S/C/M: chain source -> citations -> mentions -> persons, as a tree with grey lines */
+/* see S/C/M: chain source -> citations -> mentions -> persons, as a tree with grey lines */
 .chain-tree, .chain-tree ul { list-style: none; margin: 0; padding: 0; }
 .chain-tree ul { margin-left: .9rem; }
 .chain-tree ul > li { position: relative; padding: .1rem 0 .1rem 1.3rem; }
@@ -507,7 +507,7 @@ details.script pre { margin: .3rem 0 0; white-space: pre-wrap; font: var(--fs-ba
 .sex { color: var(--dim-soft); font-size: var(--fs-sm); }
 table.rels td { padding: .25rem .9rem .25rem 0; vertical-align: middle; }
 
-/* show Q: the path of a research as a flow in five columns, joined by curves */
+/* see Q: the path of a research as a flow in five columns, joined by curves */
 .person.question-sheet { max-width: none; }
 .flow-wrap { overflow-x: auto; padding-bottom: .3rem; }
 .flow {
@@ -550,7 +550,7 @@ table.rels td { padding: .25rem .9rem .25rem 0; vertical-align: middle; }
 .fl-key.refutes { border-color: var(--err); border-top-style: dashed; }
 .fl-key.link { border-color: var(--t-meta); }
 
-/* Relatives read in an evidence that no person stands for yet (show P,
+/* Relatives read in an evidence that no person stands for yet (see P,
    Famille) and the card that offers to create them under a new person. */
 
 .fam-create {
@@ -563,7 +563,7 @@ table.rels td { padding: .25rem .9rem .25rem 0; vertical-align: middle; }
 .linked-opts .code { font-family: var(--mono, monospace); color: var(--accent); }
 .badge.mention-only { color: var(--dim); font-style: italic; }
 
-/* show P, Mentions : une ligne par mention (mention, rôle, preuve, citation, identification, justification) */
+/* see P, Mentions : une ligne par mention (mention, rôle, preuve, citation, identification, justification) */
 table.pm { width: 100%; }
 table.pm th { text-align: left; font-weight: normal; color: var(--dim-soft); font-size: var(--fs-sm); padding: .2rem .9rem .2rem 0; border-bottom: 1px solid var(--rule); }
 table.pm td { padding: .28rem .9rem .28rem 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; white-space: nowrap; }
@@ -576,7 +576,7 @@ table.pm td.pm-role, table.pm td.pm-ev, table.pm td.pm-cit { white-space: normal
 table.pm tr.off td { opacity: .6; }
 .pm-sep { color: var(--dim-soft); }
 
-/* show P, Famille : code et nom en une seule pilule cliquable */
+/* see P, Famille : code et nom en une seule pilule cliquable */
 .fam-link {
   display: inline-flex; gap: .45em; align-items: baseline;
   border: 1px solid var(--faint); border-radius: .7em; padding: 0 .55em; line-height: 1.45;
@@ -595,7 +595,7 @@ table.pq tr:not(.pq-first) td { padding-top: .3rem; }
 /* only the retained conclusion stands out: proposed and rejected ones in light grey */
 table.pq tr.off td:not(.pq-q) { opacity: .5; }
 /* a rejected conclusion is struck through, text, codes and names included,
- *  in the Questions of show P and in show Q, the only places it is shown; !important wins over the
+ *  in the Questions of see P and in see Q, the only places it is shown; !important wins over the
  *  underlines of the links in the serif style */
 .k-rejected:not(tr), .k-rejected * {
   text-decoration: line-through !important; text-decoration-color: currentColor !important; }
@@ -603,7 +603,7 @@ table.pq tr.off td:not(.pq-q) { opacity: .5; }
 table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decoration: none !important; }
 .fl-q .fl-l2 { margin-top: .25rem; }
 
-/* show P: birth and death on the line of the name */
+/* see P: birth and death on the line of the name */
 .lifespan { display: inline-flex; gap: 1.1rem; margin-left: .4rem; font-size: var(--fs-base); font-weight: 400; color: var(--dim); }
 .lifespan .ls-sign { color: var(--accent); }
 .lifespan .t-date { color: var(--fg); }
@@ -613,7 +613,7 @@ table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decorati
 .ll-row.mention .ll-who { color: var(--dim); }
 .ll-text .fam-create { margin-left: 0; }
 .ll-marriage.left { left: 0; transform: none; color: var(--dim); font-style: italic; }
-/* show P chronology: a group title folds its rows (the person's row stays) */
+/* see P chronology: a group title folds its rows (the person's row stays) */
 .ll-row.group { cursor: pointer; user-select: none; }
 .ll-row.group:hover .ll-who, .ll-row.group:focus-visible .ll-who { color: var(--accent); }
 .ll-chev { display: inline-block; width: 1.1em; font-size: var(--fs-xs); }
@@ -656,7 +656,7 @@ a.free-link { color: var(--t-keyword); text-decoration: underline 1px; text-unde
 a.free-link:hover { color: var(--accent); }
 
 /* Research log (grammar 0.31): state of a question, searches (R), notes (N)
-   and the foldable Journal of each question in show P, show Q and show S. */
+   and the foldable Journal of each question in see P, see Q and see S. */
 .qs { margin-top: .25rem; }
 .qs-chip { display: inline-block; font-size: var(--fs-xs); border: 1px solid currentColor; border-radius: 999px;
   padding: 0 .5em; line-height: 1.6; white-space: nowrap; }

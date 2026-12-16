@@ -157,7 +157,7 @@ def test_version_2_base_is_migrated(tmp_path):
         for q in out.get("questions", []):      # a version 2 base had no research log
             q.pop("journal", None)
         return out
-    for query in ("show person P1", "show source S1", "show citation C1", "list evidences of P1", "list questions"):
+    for query in ("see person P1", "see source S1", "see citation C1", "list evidences of P1", "list questions"):
         assert data(ex, query) == data(expected, query), query
     created = run(ex, 'new source "Après migration"')[0]
     assert created.code == run(expected, 'new source "Après migration"')[0].code

@@ -1,4 +1,4 @@
-"""Read-only queries: `list ...` and `show ...` (grammar rules 13 to 15).
+"""Read-only queries: `list ...` and `see ...` (grammar rules 13 to 15).
 
 Their output (titles, columns, values) is in French; the DSL keywords stay
 in English."""
@@ -16,7 +16,7 @@ from .relations import FAMILY_KINDS, INVERSE, RELATIONS, kind_label
 from .roles import OWN_ROLES, PARENT_KINSHIPS, SPOUSE_KINSHIPS
 
 
-# Questions of a person (shared by `list questions of P` and `show P`): the
+# Questions of a person (shared by `list questions of P` and `see P`): the
 # questions about the person, and those of which a conclusion gives the
 # person a role that makes the fact their own (OWN_ROLES: the child of a
 # birth, the spouses of a marriage, the holder of a name...). A question where
@@ -38,7 +38,7 @@ _PERSON_QUESTIONS = (
     f"                      AND ro.label IN ({_OWN_ROLE_LABELS}))")
 
 
-# Order of the questions of a person (show P, list questions of P): by
+# Order of the questions of a person (see P, list questions of P): by
 # priority of their fact type, then in creation order. Other types come last.
 QUESTION_PRIORITY = ("Name", "Birth", "Baptism", "Marriage", "Death", "Burial", "Relationship")
 _QUESTION_ORDER = (
@@ -170,7 +170,7 @@ def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Opti
 
 
 # ---------------------------------------------------------------------------
-# show PERSON
+# see PERSON
 # ---------------------------------------------------------------------------
 
 def _dates(conn, column: str, ident: str, lang: str = "en") -> dict:
@@ -286,7 +286,7 @@ PARENT_SIDES = ("Father", "Mother", "Parent")
 # A conclusion is a fact of a person when the person has the principal role
 # in it, or when it has no principal at all and its question is about the
 # person (a death concluded from evidences of other types, whose participants
-# could not be inherited): show P lists it the same way.
+# could not be inherited): see P lists it the same way.
 _OWN_FACT = ("(EXISTS (SELECT 1 FROM participation pa JOIN role ro USING (id_role)"
              " WHERE pa.id_conclusion = k.code AND pa.id_person = :p AND ro.kinship = 'principal')"
              " OR (NOT EXISTS (SELECT 1 FROM participation pa JOIN role ro USING (id_role)"
@@ -316,7 +316,7 @@ def _life(conn, person_id: str) -> dict:
 
 
 def _line(conn, person_id: str) -> dict:
-    """Ends of a person's life line in the Chronologie of show P: the birth,
+    """Ends of a person's life line in the Chronologie of see P: the birth,
     else the baptism, and the death, else the burial, taken from the best
     dated source: a retained conclusion (birth before baptism), then a
     proposed one, then an evidence where a mention identified with the person
@@ -678,7 +678,7 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
 
 
 # ---------------------------------------------------------------------------
-# show CITATION
+# see CITATION
 # ---------------------------------------------------------------------------
 
 def citation_sheet(conn: sqlite3.Connection, citation_id: str, code: str,
@@ -758,7 +758,7 @@ def _evidences(conn, where: str, value: str) -> list:
 
 
 # ---------------------------------------------------------------------------
-# show EVIDENCE
+# see EVIDENCE
 # ---------------------------------------------------------------------------
 
 def evidence_sheet(conn: sqlite3.Connection, evidence_id: str, code: str,
@@ -781,7 +781,7 @@ def evidence_sheet(conn: sqlite3.Connection, evidence_id: str, code: str,
 
 
 # ---------------------------------------------------------------------------
-# show MENTION
+# see MENTION
 # ---------------------------------------------------------------------------
 
 def _mention_name(conn, mention_id: str) -> Optional[str]:
@@ -921,7 +921,7 @@ def _chain(conn, source_code: str) -> dict:
     return {"source": {"code": source_code, "title": title}, "citations": cits}
 
 # ---------------------------------------------------------------------------
-# show QUESTION
+# see QUESTION
 # ---------------------------------------------------------------------------
 
 _STATUS_ORDER = {"retained": 0, "proposed": 1, "rejected": 2}
@@ -1032,7 +1032,7 @@ def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
 
 # ---------------------------------------------------------------------------
 # Hypotheses (grammar 0.30): answers that no evidence supports. Only the
-# Questions of show P, show Q and `list hypotheses` read them.
+# Questions of see P, see Q and `list hypotheses` read them.
 # ---------------------------------------------------------------------------
 
 _HYPOTHESIS_ORDER = {"open": 0, "confirmed": 1, "abandoned": 2}
@@ -1139,7 +1139,7 @@ _HYPOTHESIS_STATUS = {"open": "ouverte", "confirmed": "confirmée", "abandoned":
 def list_hypotheses(conn: sqlite3.Connection, person_id: Optional[str],
                     person_code: Optional[str], line: int = 0) -> Table:
     """`list hypotheses [of P]`: the research to do, open first, with where
-    to look; those of the questions of a person (as in show P)."""
+    to look; those of the questions of a person (as in see P)."""
     sql = ("SELECT h.code FROM hypothesis h JOIN question q ON q.code = h.id_question"
            " JOIN fact_type ft USING (id_fact_type)")
     args: tuple = ()
@@ -1167,7 +1167,7 @@ def list_hypotheses(conn: sqlite3.Connection, person_id: Optional[str],
 
 
 # ---------------------------------------------------------------------------
-# show SOURCE
+# see SOURCE
 # ---------------------------------------------------------------------------
 
 def source_sheet(conn: sqlite3.Connection, source_id: str, code: str,
@@ -1266,8 +1266,8 @@ def linked_mentions(conn: sqlite3.Connection, person_id: str) -> list:
 
 # ---------------------------------------------------------------------------
 # Research log (grammar 0.31): searches (R), notes (N), events, state of a
-# question. Read by the Questions of show P (the Journal of each question),
-# show Q, show S, `list searches` and `list todo`.
+# question. Read by the Questions of see P (the Journal of each question),
+# see Q, see S, `list searches` and `list todo`.
 # ---------------------------------------------------------------------------
 
 SEARCH_RESULT = {"found": "trouvé", "nothing": "néant", "pending": "en attente",
@@ -1463,7 +1463,7 @@ def list_searches(conn: sqlite3.Connection, of: Optional[tuple], todo_only: bool
 
 
 def source_searches(conn, source_id: str) -> list:
-    """The searches made in a source (show S), with their questions."""
+    """The searches made in a source (see S), with their questions."""
     out = []
     for (rid,) in conn.execute("SELECT code FROM research WHERE id_source = ?", (source_id,)):
         s = _search_row(conn, rid)

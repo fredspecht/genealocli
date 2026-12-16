@@ -32,7 +32,7 @@ def test_full_example_runs_on_an_empty_base():
     ex = Executor(conn)
     for example in TOPIC_BY_NAME["example"].examples:
         list(ex.run(example + "\n"))
-    (d,) = ex.run("show person P1")
+    (d,) = ex.run("see person P1")
     assert d.name == "Frédéric Specht"
     assert "K1" in [k["code"] for q in d.questions for k in q["conclusions"]]
 
@@ -109,10 +109,10 @@ def test_completion_follows_the_grammar(base):
     assert sorted(_texts("list evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
     assert _texts("list citations of ", base) == ["S1", "S2"]
     assert _texts("list questions of ", base) == ["P1"]
-    assert _texts("show ", base) == ["citation", "evidence", "hypothesis", "mention", "note",
+    assert _texts("see ", base) == ["citation", "evidence", "hypothesis", "mention", "note",
                                      "person", "question", "search", "source"]
-    assert _texts("show person ", base) == ["P1"]
-    assert _texts("show source ", base) == ["S1", "S2"]
+    assert _texts("see person ", base) == ["P1"]
+    assert _texts("see source ", base) == ["S1", "S2"]
     assert _texts("retain ", base) == ["conclusion", "mention"]
     assert _texts("retain mention ", base) == ["M1", "M2"]
     assert _texts("new ", base) == ["citation", "conclusion", "hypothesis", "note", "person",
@@ -177,8 +177,8 @@ def test_hint_for_a_misspelled_clause_and_value(base):
 
 
 def test_hint_for_an_unknown_code(base):
-    exc = _error(base, "show person P9")
-    assert "« P1 »" in exc.hint and "help show" in exc.hint
+    exc = _error(base, "see person P9")
+    assert "« P1 »" in exc.hint and "help see" in exc.hint
 
 
 def test_web_help_and_error_hint(base):
@@ -199,9 +199,9 @@ def test_completion_of_local_names_and_creation_blocks(base):
     assert "@z" in _texts("from C1:\n    mentions @z\n    M1:\n        born @", base)
     # names of the session, offered where their kind is expected
     names = {"@fred": "P1", "@m": "M1"}
-    texts = [i["text"] for i in complete("show person @", 13, base, names=names)["items"]]
+    texts = [i["text"] for i in complete("see person @", 12, base, names=names)["items"]]
     assert texts == ["@fred"]
-    texts = [i["text"] for i in complete("show mention @", 14, base, names=names)["items"]]
+    texts = [i["text"] for i in complete("see mention @", 13, base, names=names)["items"]]
     assert texts == ["@m"]
     texts = [i["text"] for i in complete("list questions of @", 19, base, names=names)["items"]]
     assert texts == ["@fred"]
@@ -224,3 +224,9 @@ def test_web_shows_the_given_code_and_name():
 def test_completion_after_a_mentions_line(base):
     text = "from C1:\n    mentions @jean, @paul\n    @jean:\n        married @"
     assert _texts(text, base) == ["@jean", "@paul"]
+
+
+def test_show_gets_no_hint_towards_see(base):
+    """No backward compatibility: `show` does not point to `see`."""
+    exc = _error(base, "show person P1")
+    assert "see" not in (exc.hint or "")

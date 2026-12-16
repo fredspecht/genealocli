@@ -104,7 +104,7 @@ from Q2:
     assert of_dad.title == "Questions de P2"
     assert [r[0] for r in of_dad.rows] == ["Q7", "Q8", "Q9", "Q10", "Q11"]
     # Same definition as the Questions section of show.
-    dossier = run(loaded, "show person P2")[0]
+    dossier = run(loaded, "see person P2")[0]
     assert [q["code"] for q in dossier.questions] == ["Q7", "Q8", "Q9", "Q10", "Q11"]
     assert dossier.family["parents"] or dossier.family["unions"]
 
@@ -135,7 +135,7 @@ from Q2:
 
 def test_show_person(loaded):
     run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
-    (d,) = run(loaded, "show person P1")
+    (d,) = run(loaded, "see person P1")
     assert isinstance(d, Dossier)
     assert d.name == "Frédéric Specht"
     assert [i["mention"] for i in d.identifications] == ["M1", "M2", "M3"]
@@ -153,7 +153,7 @@ def test_show_person(loaded):
 
 
 def test_show_identifications_give_locator_and_source_title(loaded):
-    (d,) = run(loaded, "show person P1")
+    (d,) = run(loaded, "see person P1")
     i = d.identifications[0]
     assert (i["mention"], i["locator"], i["title"], i["status"], i["confidence"]) == (
         "M1", "birth record (example)", "Civil birth record (example)", "retained", "proved")
@@ -161,7 +161,7 @@ def test_show_identifications_give_locator_and_source_title(loaded):
     run(loaded, 'from S1:\n    new citation:\n        mentions @m\n'
                 '        @m:\n            born primary direct\n'
                 'identify mention @m as P1 proposed possible "test"')
-    (d,) = run(loaded, "show person P1")
+    (d,) = run(loaded, "see person P1")
     i = d.identifications[-1]
     assert i["locator"] is None and re.fullmatch(r"C\d+", i["citation"])
     assert (i["title"], i["status"], i["confidence"]) == (
@@ -176,7 +176,7 @@ def test_questions_of_a_person_are_sorted_by_fact_type(loaded):
     expected = ["Nom", "Naissance", "Baptême", "Mariage", "Décès", "Inhumation",
                 "Relation", "Relation",      # father, mother
                 "Profession", "Résidence"]   # other types last, in creation order
-    (d,) = run(loaded, "show person P1")
+    (d,) = run(loaded, "see person P1")
     assert [fr(q["fact_type"]) for q in d.questions] == expected
     (t,) = run(loaded, "list questions of P1")
     assert [r[1] for r in t.rows] == expected
@@ -186,7 +186,7 @@ def test_questions_of_a_person_are_sorted_by_fact_type(loaded):
 
 def test_show_citation(loaded):
     run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
-    (c,) = run(loaded, "show citation C1")
+    (c,) = run(loaded, "see citation C1")
     assert isinstance(c, CitationSheet) and c.source["code"] == "S1"
     assert [m["code"] for m in c.mentions] == ["M1"]
     assert c.mentions[0]["name"] == "Frédéric Specht"
@@ -200,7 +200,7 @@ def test_show_citation(loaded):
 
 def test_show_evidence(loaded):
     run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
-    (e,) = run(loaded, "show evidence E1")
+    (e,) = run(loaded, "see evidence E1")
     assert isinstance(e, EvidenceSheet) and e.citation["code"] == "C1" and e.source["code"] == "S1"
     assert e.date == "31/05/1986" and e.written == "31 May 1986"
     assert e.roles == [{"mention": "M1", "role": "Child"}]
@@ -212,7 +212,7 @@ def test_show_question(loaded):
     run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
     run(loaded, "from Q2:\n    new conclusion proposed possible P1 as Child, on 1986-05-29 supported by E1 refuted by E6\n"
                 "link conclusion K5 derives from K3")
-    (q,) = run(loaded, "show question q2")
+    (q,) = run(loaded, "see question q2")
     assert isinstance(q, QuestionSheet) and q.code == "Q2" and q.fact_type == "Birth"
     assert q.persons == [{"code": "P1", "name": "Frédéric Specht"}]
     # retained, then proposed, then rejected; code order within a status
@@ -236,7 +236,7 @@ def test_show_question(loaded):
 
 
 def test_show_source(loaded):
-    (s,) = run(loaded, "show source S1")
+    (s,) = run(loaded, "see source S1")
     assert isinstance(s, SourceSheet) and s.title == "Civil birth record (example)"
     assert s.classification == "original" and s.source_type == "civil registration"
     assert s.citations == [{"code": "C1", "locator": "birth record (example)",
@@ -247,7 +247,7 @@ def test_show_source(loaded):
 
 def test_show_mention(loaded):
     run(loaded, (EXAMPLES / "b_revision.gen").read_text(encoding="utf-8"))
-    (m,) = run(loaded, "show mention M2")
+    (m,) = run(loaded, "see mention M2")
     assert isinstance(m, MentionSheet)
     assert m.citation == {"code": "C2", "locator": "baptism record (example)"}
     assert m.source == {"code": "S2", "title": "Baptism record (example)"}
@@ -263,13 +263,13 @@ def test_show_mention(loaded):
 
 def test_show_mention_without_name_or_identification(loaded):
     run(loaded, 'from C3:\n    mentions @x\n')
-    (m,) = run(loaded, "show mention @x")
+    (m,) = run(loaded, "see mention @x")
     assert m.code == "M4" and m.name is None and m.local_names == ["@x"]
     assert m.citation["code"] == "C3"
     assert m.evidences == [] and m.identifications == []
     # in another session the mention has no local name
     other = Executor(loaded.conn)
-    assert run(other, "show mention M4")[0].local_names == []
+    assert run(other, "see mention M4")[0].local_names == []
 
 
 def test_generated_codes_continue_numbering(loaded):
@@ -286,8 +286,8 @@ def test_generated_codes_continue_numbering(loaded):
     ("list questions of S1", "S1 is a source, expected a person"),
     ("list questions of P9", "unknown code P9"),
     ("list evidences of Q1", "Q1 is a question, expected a citation or source or person"),
-    ("show person S1", "S1 is a source, expected a person"),
-    ("show person P9", "unknown code P9"),
+    ("see person S1", "S1 is a source, expected a person"),
+    ("see person P9", "unknown code P9"),
     ("from P1:\n    mentions @x", "needs a source, citation or question"),
     ("from C1:\n    new citation", "not allowed in 'from C1:'"),
     ("from S1:\n    from C2:\n        mentions @x", "does not belong to source S1"),
@@ -361,7 +361,7 @@ def test_creation_without_code_and_local_names(ex):
                       '        mentions @fred\n'
                       '        @fred:\n            born on 1986-05-31 primary direct\n'
                       '@p = new person from @fred proved\n'
-                      'show person @p')
+                      'see person @p')
     created = [r for r in results if isinstance(r, Created)]
     assert [(r.kind, r.code, r.name) for r in created] == [
         ("source", "S1", None), ("citation", "C1", None), ("mention", "M1", "@fred"),
@@ -398,7 +398,7 @@ def test_block_of_a_new_question(ex):
 
 
 @pytest.mark.parametrize("text, fragment", [
-    ("show person @nobody", "unknown name @nobody"),
+    ("see person @nobody", "unknown name @nobody"),
 ])
 def test_local_name_errors(ex, text, fragment):
     with pytest.raises(DslError) as e:
@@ -432,19 +432,19 @@ def test_mentions_only_in_a_citation_block(ex):
 
 def test_show_source_gives_its_url(loaded):
     run(loaded, 'S8 = new source "Registre" type "parish register" url "https://archives.example/r?id=1"')
-    (s,) = run(loaded, "show source S8")
+    (s,) = run(loaded, "see source S8")
     assert s.url == "https://archives.example/r?id=1"
     assert s.to_data()["url"] == s.url
-    (s,) = run(loaded, "show source S1")
+    (s,) = run(loaded, "see source S1")
     assert s.url is None
 
 
 def test_show_citation_gives_the_source_url(ex):
     run(ex, 'new source "Register" url "https://archives.example/r1":\n'
             '    new citation locator "f. 12"\n')
-    (c,) = run(ex, "show citation C1")
+    (c,) = run(ex, "see citation C1")
     assert c.source == {"code": "S1", "title": "Register", "url": "https://archives.example/r1"}
-    (c,) = run(ex, 'new source "No url":\n    new citation locator "p. 1"\n') and run(ex, "show citation C2")
+    (c,) = run(ex, 'new source "No url":\n    new citation locator "p. 1"\n') and run(ex, "see citation C2")
     assert c.source["url"] is None
 
 
@@ -459,13 +459,13 @@ def test_show_sheets_carry_the_chain_of_their_source(loaded):
                  {"code": "M4", "name": None, "sex": None, "persons": []}]}]}
     for code in ("S3", "C3", "M3"):
         kind = {"S": "source", "C": "citation", "M": "mention"}[code[0]]
-        (sheet,) = run(loaded, f"show {kind} {code}")
+        (sheet,) = run(loaded, f"see {kind} {code}")
         assert sheet.chain == chain and sheet.to_data()["chain"] == chain
 
 
 def test_show_person_gives_the_family(ex):
     run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
-    (d,) = run(ex, "show person P1")
+    (d,) = run(ex, "see person P1")
     f = d.family
     # the parents: relationship evidences of the baptism, concluded
     # automatically (proposed, probable) once the mentions have their persons
@@ -485,18 +485,18 @@ def test_show_person_gives_the_family(ex):
     assert proposed["confidence"] == "probable"
     assert d.to_data()["family"] == f
     run(ex, "retain conclusion K30")
-    (d,) = run(ex, "show person P1")
+    (d,) = run(ex, "see person P1")
     assert d.family["unions"][1]["children"][1]["status"] == "retained"
 
 
 def test_family_of_a_parent_without_marriage_and_of_a_child(ex):
     run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
-    (michel,) = run(ex, "show person P2")
+    (michel,) = run(ex, "see person P2")
     (u,) = michel.family["unions"]
     assert michel.family["parents"] == []
     assert u["marriage"] is None and u["spouse"]["code"] == "P3"
     assert [c["code"] for c in u["children"]] == ["P1"]
-    (child,) = run(ex, "show person P5")
+    (child,) = run(ex, "see person P5")
     assert [p["code"] for p in child.family["parents"]] == ["P1", "P4"]
     assert child.family["unions"] == []
 
@@ -504,7 +504,7 @@ def test_family_of_a_parent_without_marriage_and_of_a_child(ex):
 def test_rejected_conclusions_give_no_family_link(ex):
     run(ex, (EXAMPLES / "e_famille.gen").read_text(encoding="utf-8"))
     run(ex, "reject conclusion K24")
-    (d,) = run(ex, "show person P1")
+    (d,) = run(ex, "see person P1")
     second = d.family["unions"][1]
     # the conclusion is rejected, the evidence still states the marriage
     assert second["marriage"]["from"] == "evidence" and second["marriage"]["status"] is None
@@ -516,11 +516,11 @@ def test_family_links_read_in_evidence_without_conclusion(ex):
     # the automatic conclusions of Thérèse's parents are rejected: the links
     # rest on the evidences of relationship only
     run(ex, "reject conclusion K34\nreject conclusion K35")
-    (therese,) = run(ex, "show person P11")
+    (therese,) = run(ex, "see person P11")
     assert [(p["role"], p["code"], p["conclusions"], p["evidence"], p["status"])
             for p in therese.family["parents"]] == [
         ("Father", "P1", [], ["E33"], None), ("Mother", "P8", [], ["E34"], None)]
-    (jean,) = run(ex, "show person P1")
+    (jean,) = run(ex, "see person P1")
     last = jean.family["unions"][1]["children"][-1]
     assert (last["code"], last["conclusions"], last["evidence"]) == ("P11", [], ["E33"])
     # a link also concluded lists its evidence, its status comes from the conclusions
@@ -530,6 +530,6 @@ def test_family_links_read_in_evidence_without_conclusion(ex):
     # a rejected identification links no person: the mention, with no person
     # left, stands for itself
     run(ex, "identify mention M25 as P1 rejected possible")
-    (therese,) = run(ex, "show person P11")
+    (therese,) = run(ex, "see person P11")
     assert [(p["code"], p.get("mention")) for p in therese.family["parents"]] == \
         [("M25", True), ("P8", None)]
