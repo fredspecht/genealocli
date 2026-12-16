@@ -11,7 +11,7 @@ from typing import Optional
 
 from .dates import format_stored
 from .fr import age_text, fr
-from .results import (CitationSheet, PersonMatches, Dossier, EvidenceSheet, MentionSheet, QuestionSheet,
+from .results import (CitationSheet, Dossier, EvidenceSheet, MentionSheet, QuestionSheet,
                       SourceSheet, Table)
 from .relations import FAMILY_KINDS, INVERSE, RELATIONS, kind_label
 from .roles import OWN_ROLES, PARENT_KINSHIPS, SPOUSE_KINSHIPS
@@ -270,13 +270,17 @@ def fold(text: str) -> str:
                    if not unicodedata.combining(c)).casefold()
 
 
-def find_persons(conn: sqlite3.Connection, query: str, line: int = 0) -> PersonMatches:
-    """`see person "Jean Muller"`: the persons with a name that holds every
-    word of the query, in any order, case and accents ignored. The names are
-    those concluded (conclusion of a Name question not rejected) and those
-    written in the mentions identified with the person (identification not
-    rejected), so that a person is found under every spelling."""
+def find_persons(conn: sqlite3.Connection, query: str) -> list:
+    """Persons with a name that holds every word of the query, in any order,
+    case and accents ignored, in code order: the live search of the console
+    (`see person jean mul`). The names are those concluded (conclusion of a
+    Name question not rejected) and those written in the mentions identified
+    with the person (identification not rejected), so that a person is found
+    under every spelling. [{code, name, line, also}]: `line` the birth and
+    death (see P), `also` the other spellings found."""
     words = fold(query).split()
+    if not words:
+        return []
     names: dict = {}
     for person, given, family in conn.execute(
             "SELECT id_person, given_name, family_name FROM v_person_name WHERE status <> 'rejected'"
@@ -285,15 +289,14 @@ def find_persons(conn: sqlite3.Connection, query: str, line: int = 0) -> PersonM
         full = " ".join(x for x in (given, family) if x)
         if full and full not in names.setdefault(person, []):
             names[person].append(full)
-    result = PersonMatches(query, line=line)
+    out = []
     for person in sorted(names, key=_code_key):
         found = [n for n in names[person] if all(w in fold(n) for w in words)]
-        if not found:
-            continue
-        shown = _person_name(conn, person) or mention_name_of(conn, person)
-        result.persons.append({"code": person, "name": shown, "line": _line(conn, person),
-                               "also": [n for n in found if n != shown]})
-    return result
+        if found:
+            shown = _person_name(conn, person) or mention_name_of(conn, person)
+            out.append({"code": person, "name": shown, "line": _line(conn, person),
+                        "also": [n for n in found if n != shown]})
+    return out
 
 
 def _person_name(conn, person_id: str) -> Optional[str]:

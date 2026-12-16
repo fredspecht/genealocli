@@ -105,19 +105,6 @@ class Dossier:
 
 
 @dataclass
-class PersonMatches:
-    """`see person "Jean Muller"`: the persons whose name holds every word
-    looked for (case and accents ignored), with their life span and the
-    other names they were found under."""
-    query: str
-    persons: list = field(default_factory=list)   # code, name, line, also
-    line: int = 0
-
-    def to_data(self) -> dict:
-        return {"result": "persons", "query": self.query, "persons": self.persons}
-
-
-@dataclass
 class CitationSheet:
     """Tree returned by `see C1`: a citation, its mentions and its evidences."""
     code: str

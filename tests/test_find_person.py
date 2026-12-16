@@ -1,13 +1,14 @@
-"""Grammar 0.34: `see person "Jean Muller"` looks for persons by their name."""
+"""Live search of a person by name in the console: `see person jean mul`
+offers the persons found in the completion menu (no new syntax)."""
 
 from pathlib import Path
 
 import pytest
 
+from genealocli.assist import complete
 from genealocli.database import connect
-from genealocli.dsl.syntax import DslSyntaxError, See, parse
 from genealocli.executor import Executor
-from genealocli.results import Dossier, PersonMatches
+from genealocli.queries import find_persons
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
@@ -24,50 +25,49 @@ def loaded():
     return ex
 
 
-def test_parse_a_name_instead_of_a_code():
-    assert parse('see person "Jean Muller"').statements == (See(1, "", "person", "Jean Muller"),)
-    assert parse("see person P1").statements == (See(1, "P1", "person"),)
+def codes(ex, text):
+    res = complete(text, len(text), ex.conn, names=ex.names)
+    return res, [i["text"] for i in res["items"]]
 
 
-def test_empty_name_and_other_types_are_refused():
-    with pytest.raises(DslSyntaxError) as info:
-        parse('see person "  "')
-    assert "empty name" in info.value.message
-    with pytest.raises(DslSyntaxError):
-        parse('see source "Registre"')
-
-
-def test_several_persons_are_listed_in_code_order(loaded):
-    (res,) = run(loaded, 'see person "specht"')
-    assert isinstance(res, PersonMatches)
-    codes = [p["code"] for p in res.persons]
-    assert codes[:2] == ["P1", "P2"] and len(codes) > 2
-    p1 = res.persons[0]
-    assert p1["name"] == "Frédéric Specht"
-    assert p1["line"]["birth"]["date"] == "31/05/1986"
-    data = res.to_data()
-    assert data["result"] == "persons" and data["query"] == "specht"
+def test_persons_found_in_code_order(loaded):
+    res, found = codes(loaded, "see person spe")
+    assert res["search"] and found[:2] == ["P1", "P2"] and len(found) > 2
+    assert res["start"] == len("see person ")
+    first = res["items"][0]
+    assert first["name"] == "Frédéric Specht" and first["run"]
+    assert "° 31/05/1986, Strasbourg" in first["meta"]
 
 
 def test_case_accents_and_word_order_are_ignored(loaded):
-    for query in ("FRED", "frederic", "specht fréd"):
-        (res,) = run(loaded, f'see person "{query}"')
-        assert isinstance(res, Dossier) and res.code == "P1", query
+    for query in ("FRED", "frederic", "specht fréd", '"specht fred'):
+        assert codes(loaded, f"see person {query}")[1] == ["P1"], query
 
 
-def test_a_single_match_shows_the_dossier(loaded):
-    (res,) = run(loaded, 'see person "Joseph Specht"')
-    assert isinstance(res, Dossier) and res.name == "Joseph Specht"
+def test_quotes_after_the_cursor_are_replaced(loaded):
+    text = 'see person "fred"'
+    res = complete(text, len(text) - 1, loaded.conn, names=loaded.names)
+    assert res["end"] == len(text) and res["start"] == len("see person ")
+
+
+def test_a_code_keeps_the_code_completion(loaded):
+    for text in ("see person p", "see person P1", "see person "):
+        res, found = codes(loaded, text)
+        assert not res.get("search") and found and all(i["kind"] == "person" for i in res["items"])
 
 
 def test_no_match(loaded):
-    (res,) = run(loaded, 'see person "Dupont"')
-    assert isinstance(res, PersonMatches) and res.persons == []
+    res, found = codes(loaded, "see person dupont")
+    assert res["search"] and found == []
+
+
+def test_other_statements_are_not_searched(loaded):
+    res, _ = codes(loaded, "see source spe")
+    assert not res.get("search")
 
 
 def test_mention_names_are_searched_too():
-    """A person with no name concluded is found under the name of its mention,
-    and a person is found under every spelling."""
+    """A person is found under every spelling of its mentions."""
     ex = Executor(connect(":memory:"))
     run(ex, 'new source "Registre":\n'
             '  new citation locator "f. 1":\n'
@@ -78,12 +78,6 @@ def test_mention_names_are_searched_too():
             '      named given "Jean", family "Muller" primary direct\n')
     run(ex, "@pa = new person from @a probable")
     run(ex, "identify mention @b as @pa proposed possible")
-    (res,) = run(ex, 'see person "muller"')
-    assert isinstance(res, Dossier)
-    run(ex, "@pb = new person from @b probable")
-    (res,) = run(ex, 'see person "muller"')
-    assert isinstance(res, PersonMatches) and len(res.persons) == 2
-    first = res.persons[0]
-    assert "Jean Muller" in first["also"] or first["name"] == "Jean Muller"
-    (res,) = run(ex, 'see person "jean"')
-    assert isinstance(res, PersonMatches) and len(res.persons) == 2
+    (p,) = find_persons(ex.conn, "jean muller")
+    assert p["name"] == "Hans Müller" and p["also"] == ["Jean Muller"]
+    assert find_persons(ex.conn, "  ") == []

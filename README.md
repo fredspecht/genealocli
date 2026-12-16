@@ -62,6 +62,7 @@ Le serveur écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes ve
 | `source "…":` ou `from S1:` puis Entrée | ouvre un bloc, indenté automatiquement ; une ligne vide l'exécute |
 | Maj+Entrée | nouvelle ligne dans une instruction (ligne de continuation) |
 | Tab | complète selon la position : mots-clés valides, codes et noms `@` du bon type, types de faits, rôles |
+| `see person jean mul` | recherche en direct par nom ou prénom (sans majuscules ni accents) : les personnes trouvées s'affichent dans le menu de complétion, Entrée ou un clic ouvre la fiche de celle choisie |
 | Haut / Bas | historique |
 
 Exemple : aucun code n'est saisi, l'application les attribue et les affiche.
@@ -89,7 +90,6 @@ see person P1
 - **Codes attribués automatiquement** : on crée un objet sans code, l'application attribue le suivant (`S`, `C`, `M`, `E`, `P`, `Q`, `K`, `L` + numéro libre) et l'affiche dans le message de création. Une création de source, de citation ou de question terminée par `:` ouvre son bloc ; `@nom = …` donne un nom local, utilisable à la place d'un code pendant le script ou la session.
 - **Grammaire 0.32 : verbe + objet + compléments** : toute création commence par `new TYPE` (`new source`, `new person from M1`, `new conclusion for Q1`…), les autres verbes nomment le type de leur objet (`see person P1`, `retain conclusion K4`, `identify mention M2 as P1`).
 - **Grammaire 0.33 : `see` remplace `show`** : `see person P1`, `see source S1`… ; `show` n'est plus un mot-clé (simple erreur de syntaxe).
-- **Grammaire 0.34 : recherche par nom** : `see person "Jean Muller"` liste les personnes dont un nom (conclu ou écrit dans une mention identifiée) contient tous les mots, sans tenir compte des majuscules ni des accents ; une seule personne trouvée : son dossier s'affiche directement.
 - **Requêtes de lecture** : `list sources`, `list places`, `list citations [of S]`, `list questions [of P]`, `list evidences [of C|S|P]`, `see person|source|citation|mention|evidence|question|hypothesis|search|note CODE` (dossier complet d'une personne : identifications, questions, conclusions et preuves avec citation et source ; fiche d'une source, d'une citation, d'une mention, d'une preuve ; cheminement d'une question). Le résultat des requêtes est en français, les mots-clés restent en anglais.
 - **Règles sémantiques** de la grammaire : code unique dans toute la base, type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.
 - **Exécution** : chaque instruction est atomique et écrite immédiatement ; un script s'arrête à la première erreur, avec son numéro de ligne.

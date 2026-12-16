@@ -410,6 +410,11 @@ kbd {
 #completions li .k { color: var(--dim); font-size: var(--fs-xs); }
 #completions li[aria-selected="true"] { background: var(--link-bg); }
 #completions li[aria-selected="true"] .t { color: var(--accent); }
+#completions.below { bottom: auto; top: calc(100% + .5rem); }
+/* live search of `see person NAME`: code, name, then birth and death */
+#completions li.person-hit { justify-content: flex-start; gap: .6rem; align-items: baseline; }
+#completions li.person-hit .t { min-width: 2.6rem; color: var(--t-code, inherit); }
+#completions li.person-hit .k { margin-left: auto; padding-left: 1.5rem; }
 
 /* syntax colours (token classes of highlight.py) */
 .t-keyword { color: var(--t-keyword); font-weight: 600; }
@@ -693,9 +698,3 @@ table.jl td.jr { white-space: nowrap; width: 8em; }
 table.jl tr.j-sep td { border-top: 1px dotted var(--faint); padding: 0; height: .3rem; }
 table.pq table.jl td { border-bottom: none !important; padding-top: .2rem !important; }
 table.jl td:last-child { width: 100%; }
-
-/* see person "Jean Muller": the persons found by their name */
-.pf-list { list-style: none; margin: .5rem 0 0; padding: 0; }
-.pf-list li { padding: .3rem 0; border-top: 1px solid var(--faint); display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem; }
-.pf-list li:first-child { border-top: none; }
-.pf-also { color: var(--dim); font-style: italic; margin-left: .8rem; }
