@@ -91,6 +91,43 @@ _HEAD_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?new\s+(source|c
 _QUESTION_LIST = re.compile(r"\b(default)\s+questions\b((?:\s*,?\s*(?:\w+|\"[^\"]*\"))*)\s*,?\s*$",
                             re.I)
 
+# `see person jean mul`: the live search of a person by name, everything
+# after `see person` up to the cursor (quotes allowed), unless it is a code.
+_SEE_PERSON = re.compile(r'^(\s*see\s+person\s+)("?)([^"\n]*[^\W\d_][^"\n]*)$', re.I)
+_CODE_LIKE = re.compile(r"@?[A-Za-z]+\d+|@[A-Za-z][A-Za-z0-9_-]*")
+_LIFE_SIGN = {"Birth": "°", "Baptism": "b.", "Death": "†", "Burial": "(†)"}
+SEARCH_LIMIT = 50
+
+
+def person_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Optional[dict]:
+    """The persons offered while `see person NAME` is typed: {'start', 'end',
+    'word', 'items'}, the items replacing the name by the code of the
+    person; None when the line is not such a search."""
+    before = text[:pos]
+    line_start = before.rfind("\n") + 1
+    m = _SEE_PERSON.match(before[line_start:])
+    if m is None or conn is None or _CODE_LIKE.fullmatch(m.group(3).strip()):
+        return None
+    query = m.group(3).strip()
+    if not m.group(2) and " " not in query and conn.execute(
+            "SELECT 1 FROM person WHERE code LIKE ? || '%'", (query,)).fetchone():
+        return None    # `see person p`: the beginning of a code (P1, P2…)
+    from .queries import find_persons     # late import: queries is heavy
+    rest = text[pos:]
+    end = pos + (len(rest) - len(rest.lstrip('"'))) if rest.startswith('"') else pos
+    items = []
+    for p in find_persons(conn, m.group(3))[:SEARCH_LIMIT]:
+        life = [f"{_LIFE_SIGN.get(x['type'], '')} {x['date']}" + (f", {x['place']}" if x["place"] else "")
+                for x in (p["line"]["birth"], p["line"]["death"]) if x]
+        meta = " · ".join(life)
+        if p["also"]:
+            meta += (" · " if meta else "") + "aussi écrit " + ", ".join(p["also"])
+        items.append({"text": p["code"], "kind": "person", "name": p["name"] or "(aucun nom conclu)",
+                      "meta": meta, "run": True})
+    start = line_start + len(m.group(1))
+    return {"start": start, "end": end, "word": text[start:pos], "items": items, "search": True}
+
+
 _MULTI = {"supported": "supported by", "refuted": "refuted by", "derives": "derives from"}
 
 
@@ -208,6 +245,9 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     cursor has an error of its own.
     """
     before = text[:pos]
+    found = person_search(text, pos, conn)
+    if found is not None:
+        return found
     m = _WORD_BEFORE.search(before)
     word = m.group(0) if m else ""
     start = pos - len(word)

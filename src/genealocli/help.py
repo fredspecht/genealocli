@@ -730,7 +730,9 @@ TOPICS = (
               "see mention MENTION\nsee evidence PREUVE\nsee question QUESTION\n"
               "see hypothesis HYPOTHÈSE\nsee search DÉMARCHE\nsee note NOTE",
        text="Le type écrit après see doit être celui du code : see person S1 est une "
-            "erreur. see person P1 affiche le dossier d'une personne : son nom retenu en titre (dans la console "
+            "erreur. Dans la console, see person suivi d'un nom ou d'un prénom au lieu "
+            "du code (see person jean mul) propose aussitôt les personnes qui portent ce "
+            "nom ; on choisit celle à afficher (help console). see person P1 affiche le dossier d'une personne : son nom retenu en titre (dans la console "
             "web, suivi sur la même ligne de sa naissance, à défaut son baptême, et de son décès, "
             "à défaut son inhumation, puis la chronologie de sa famille en lignes de vie), chaque question qui "
             "la concerne (dont ses questions de nom) avec ses conclusions et les preuves "
@@ -1002,6 +1004,7 @@ TOPICS = (
             "insère une ligne de continuation. Tab complète selon la position : "
             "mots-clés valides à cet endroit, codes et noms @ du bon type, types de faits et "
             "rôles. La ligne sous la saisie rappelle la syntaxe de l'instruction en cours. "
+            "Recherche d'une personne par son nom : en tapant see person suivi d'un prénom, d'un nom ou d'un morceau (see person jean mul), la console propose aussitôt, dans le menu de la complétion, les personnes dont un nom contient tous les mots tapés, dans n'importe quel ordre, sans tenir compte des majuscules ni des accents (muller trouve Müller) : code, nom, naissance et décès, autres graphies. Les noms cherchés sont les noms conclus et les noms écrits dans les mentions identifiées à la personne. Haut et Bas choisissent, Entrée ou un clic affiche la fiche de la personne choisie, Échap ferme le menu. "
             "Haut et Bas parcourent l'historique. Les codes sont "
             "cliquables, comme les exemples de l'aide, et on peut déposer un fichier "
             ".gen sur la page. pin déplace le résultat de la dernière commande dans le "
@@ -1206,6 +1209,7 @@ INTRO = ("Les mots-clés du DSL sont en anglais. Tapez help SUJET pour la syntax
 TIPS = [
     "help example : un scénario complet, d'une source à une conclusion",
     "Tab : complète selon la position (mots-clés, codes, types de faits, rôles)",
+    "see person jean mul : choisir une personne par son nom, proposée en direct",
     "la barre du bas rappelle la syntaxe de l'instruction en cours",
 ]
 

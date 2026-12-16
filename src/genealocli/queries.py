@@ -6,6 +6,7 @@ in English."""
 from __future__ import annotations
 
 import sqlite3
+import unicodedata
 from typing import Optional
 
 from .dates import format_stored
@@ -260,6 +261,41 @@ def _conclusions_for(conn, question_id: str) -> list:
             "links": links,
             "evidence": _evidence_for(conn, kid),
         })
+    return out
+
+
+def fold(text: str) -> str:
+    """Text without case nor accents, to compare names: « Müller » -> « muller »."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text)
+                   if not unicodedata.combining(c)).casefold()
+
+
+def find_persons(conn: sqlite3.Connection, query: str) -> list:
+    """Persons with a name that holds every word of the query, in any order,
+    case and accents ignored, in code order: the live search of the console
+    (`see person jean mul`). The names are those concluded (conclusion of a
+    Name question not rejected) and those written in the mentions identified
+    with the person (identification not rejected), so that a person is found
+    under every spelling. [{code, name, line, also}]: `line` the birth and
+    death (see P), `also` the other spellings found."""
+    words = fold(query).split()
+    if not words:
+        return []
+    names: dict = {}
+    for person, given, family in conn.execute(
+            "SELECT id_person, given_name, family_name FROM v_person_name WHERE status <> 'rejected'"
+            " UNION ALL SELECT i.id_person, n.given_name, n.family_name FROM identification i"
+            " JOIN v_mention_name n USING (id_mention) WHERE i.status <> 'rejected'"):
+        full = " ".join(x for x in (given, family) if x)
+        if full and full not in names.setdefault(person, []):
+            names[person].append(full)
+    out = []
+    for person in sorted(names, key=_code_key):
+        found = [n for n in names[person] if all(w in fold(n) for w in words)]
+        if found:
+            shown = _person_name(conn, person) or mention_name_of(conn, person)
+            out.append({"code": person, "name": shown, "line": _line(conn, person),
+                        "also": [n for n in found if n != shown]})
     return out
 
 

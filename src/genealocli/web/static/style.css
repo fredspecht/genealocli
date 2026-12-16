@@ -410,6 +410,11 @@ kbd {
 #completions li .k { color: var(--dim); font-size: var(--fs-xs); }
 #completions li[aria-selected="true"] { background: var(--link-bg); }
 #completions li[aria-selected="true"] .t { color: var(--accent); }
+#completions.below { bottom: auto; top: calc(100% + .5rem); }
+/* live search of `see person NAME`: code, name, then birth and death */
+#completions li.person-hit { justify-content: flex-start; gap: .6rem; align-items: baseline; }
+#completions li.person-hit .t { min-width: 2.6rem; color: var(--t-code, inherit); }
+#completions li.person-hit .k { margin-left: auto; padding-left: 1.5rem; }
 
 /* syntax colours (token classes of highlight.py) */
 .t-keyword { color: var(--t-keyword); font-weight: 600; }

@@ -313,6 +313,7 @@ async function complete() {
   if (input.value !== text) return;
   const items = res.items;
   if (!items.length) return;
+  if (res.search) { openMenu(items, res.start, res.end); return; }
   if (items.length === 1) {
     replaceWord(res.start, pos, items[0].text + " ");
     return;
@@ -335,15 +336,21 @@ function replaceWord(start, end, text) {
   setInput(v.slice(0, start) + text + v.slice(end), start + text.length);
 }
 
-function openMenu(items, start) {
+function openMenu(items, start, end) {
   state.menuItems = items;
   state.menuSel = 0;
   state.menuStart = start;
+  state.menuEnd = end;
   menu.replaceChildren(...items.map((it, i) => el("li", {
-    role: "option",
+    role: "option", class: it.name ? "person-hit" : null,
     onmousedown: (e) => { e.preventDefault(); state.menuSel = i; acceptMenu(); },
-  }, el("span", { class: "t" }, it.text), el("span", { class: "k" }, it.meta || it.kind))));
+  }, el("span", { class: "t" }, it.text), it.name ? el("span", { class: "n" }, it.name) : null,
+     el("span", { class: "k" }, it.name ? it.meta : it.meta || it.kind))));
+  menu.classList.remove("below");
   menu.hidden = false;
+  // open below the prompt when the space above it is too short (fresh console)
+  const bar = document.querySelector("header");
+  if (menu.getBoundingClientRect().top < (bar ? bar.getBoundingClientRect().bottom : 0)) menu.classList.add("below");
   selectMenu(0);
 }
 
@@ -361,8 +368,38 @@ function closeMenu() {
 
 function acceptMenu() {
   const it = state.menuItems[state.menuSel];
+  const end = Math.max(state.menuEnd ?? 0, input.selectionStart);
   closeMenu();
-  if (it) replaceWord(state.menuStart, input.selectionStart, it.text + " ");
+  if (!it) return;
+  if (it.run) {
+    // a person chosen in the live search of `see person NAME`: its sheet
+    replaceWord(state.menuStart, end, it.text);
+    submit();
+    return;
+  }
+  replaceWord(state.menuStart, input.selectionStart, it.text + " ");
+}
+
+// `see person jean mul`: the persons found are offered while typing, in the
+// completion menu; choosing one shows its sheet.
+const LIVE_SEARCH = /^\s*see\s+person\s+"?[^"\n]*[^\W\d_]/iu;
+let liveTimer = null;
+function liveSearch() {
+  clearTimeout(liveTimer);
+  const before = input.value.slice(0, input.selectionStart);
+  if (!LIVE_SEARCH.test(before.slice(before.lastIndexOf("\n") + 1))) {
+    if (state.menuItems.some((it) => it.run)) closeMenu();
+    return;
+  }
+  liveTimer = setTimeout(async () => {
+    const text = input.value;
+    const pos = input.selectionStart;
+    let res;
+    try { res = await api("/api/complete", { text, pos }); } catch (_) { return; }
+    if (input.value !== text || input.selectionStart !== pos) return;
+    if (res.search && res.items.length) openMenu(res.items, res.start, res.end);
+    else closeMenu();
+  }, 120);
 }
 
 // ------------------------------------------------------------------ keys
@@ -378,7 +415,8 @@ input.addEventListener("keydown", (e) => {
     }
     if (e.key === "Enter") { e.preventDefault(); acceptMenu(); return; }
     if (e.key === "Escape") { e.preventDefault(); closeMenu(); return; }
-    closeMenu();
+    // the live search of a person stays open while typing: liveSearch refreshes it
+    if (!state.menuItems.some((it) => it.run)) closeMenu();
   }
   if (e.key === "Enter") {
     e.preventDefault();
@@ -412,6 +450,7 @@ input.addEventListener("keydown", (e) => {
 input.addEventListener("input", () => {
   state.histPos = null;
   paintInput();
+  liveSearch();
 });
 input.addEventListener("blur", () => setTimeout(closeMenu, 100));
 input.addEventListener("click", caretMoved);
