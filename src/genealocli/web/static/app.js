@@ -10,7 +10,7 @@ const menu = $("#completions");
 
 const state = {
   codes: {},          // code -> kind (source, person...)
-  labels: {},         // French labels of the values shown by show
+  labels: {},         // French labels of the values shown by see
   history: [],        // oldest first
   histPos: null,      // index while browsing, null otherwise
   draft: "",
@@ -78,7 +78,7 @@ function codeLink(code, text) {
 }
 
 function clickCommand(code, kind) {
-  if (["person", "source", "citation", "mention", "evidence", "question", "hypothesis", "search", "note"].includes(kind)) return `show ${kind} ${code}`;
+  if (["person", "source", "citation", "mention", "evidence", "question", "hypothesis", "search", "note"].includes(kind)) return `see ${kind} ${code}`;
   return null;
 }
 
@@ -838,7 +838,7 @@ function renderTable(t) {
   return wrap;
 }
 
-// The output of show is in French; the DSL keywords stay in English.
+// The output of see is in French; the DSL keywords stay in English.
 const fr = (v) => (v === null || v === undefined ? v : state.labels[v] ?? v);
 const NONE = "(aucune)";
 const period = (start, end) => (start && end ? `${start} jusqu'à ${end}` : start || "");
@@ -877,7 +877,7 @@ const extButton = (url) => el("a", { class: "ext-button", href: url, target: "_b
   "consulter", el("span", { class: "ext-arrow", "aria-hidden": "true" }, "↗"));
 
 const CONFIDENCE_ORDER = ["proved", "probable", "possible", "improbable"];
-// a rejected conclusion is shown only in the Questions of show P (and in show Q)
+// a rejected conclusion is shown only in the Questions of see P (and in see Q)
 const STATUS_ORDER = ["retained", "proposed"];
 
 /** The key conclusion of a fact type for a person, with its question ({k, q}): the retained one, else the most
@@ -1320,9 +1320,9 @@ function hypothesisRow(h, q, extra) {
 
 /** The research log of a question (grammar 0.31): its state under its
  *  label, then a foldable « Journal » row that closes the question in the
- *  Questions of show P: the searches to do first, then the dated entries,
+ *  Questions of see P: the searches to do first, then the dated entries,
  *  newest first (searches done or pending, notes, what happened to the
- *  conclusions, hypotheses and the question). Show Q draws the same table. */
+ *  conclusions, hypotheses and the question). See Q draws the same table. */
 const SEARCH_RESULT = { found: "trouvé", nothing: "néant", pending: "en attente", unavailable: "lacune" };
 const rCode = (code) => el("span", { class: "r-code" }, codeLink(code));
 const rRes = (result) => el("span", { class: `r-res r-${result || "todo"}` }, result ? SEARCH_RESULT[result] : "à faire");
@@ -1402,7 +1402,7 @@ function journalSummary(j) {
   return parts.join(" · ");
 }
 
-/** The foldable « Journal » row of a question in show P, or null. Unfolded
+/** The foldable « Journal » row of a question in see P, or null. Unfolded
  *  when the question is in progress and has searches to do. */
 function journalRow(j) {
   if (!j || (!j.todo.length && !j.entries.length)) return null;
@@ -1439,13 +1439,13 @@ const famName = (x) => x.name || (x.mention ? "(sans nom)" : "(aucun nom conclu)
 
 /** A person (or a mention with no person yet) of the family tree, or the
  *  item of a sheet in a chain tree: code and name in one pill, clickable as a
- *  whole (show). */
+ *  whole (see). */
 function famLink(code, name) {
   const kind = state.codes[code];
   if (!kind) return [el("span", { class: "t-code" }, code), el("span", {}, name)];
   return el("span", {
     class: "fam-link", tabindex: "0", role: "button", "data-code": code,
-    title: `${code} · ${kind} · click: show ${kind} ${code}`,
+    title: `${code} · ${kind} · click: see ${kind} ${code}`,
     onclick: () => onCode(code),
     onkeydown: (e) => { if (e.key === "Enter") onCode(code); },
   }, el("span", { class: "fam-code" }, code), el("span", { class: "fam-name" }, name));
@@ -1508,12 +1508,12 @@ function chainEvidences(mention, evidences) {
 const NO_CITATION = "Aucune citation liée à cette source.";
 
 function renderChain(chain, focus, evidences) {
-  // show S: the tree stops at the citations (no mentions, no counts) and its
+  // see S: the tree stops at the citations (no mentions, no counts) and its
   // section is titled "Citations".
   const onSource = focus.kind === "source";
   const citations = el("ul", {});
   for (const c of chain.citations) {
-    // show C: only the current citation under its source, no sister citations.
+    // see C: only the current citation under its source, no sister citations.
     if (focus.kind === "citation" && c.code !== focus.code) continue;
     const onPath = onSource || c.code === focus.code || c.code === focus.citation;
     const li = el("li", {}, chainNode(c.code, c.locator,
@@ -1529,7 +1529,7 @@ function renderChain(chain, focus, evidences) {
     citations.append(li);
   }
   const title = onSource ? "Citations" : focus.kind === "citation" ? "Mentions & preuves" : "Enchaînement";
-  // show S of a source without citations: a message, not a tree reduced to
+  // see S of a source without citations: a message, not a tree reduced to
   // the source line.
   if (onSource && !chain.citations.length)
     return [el("h4", {}, title), el("div", { class: "empty" }, NO_CITATION)];
@@ -1578,7 +1578,7 @@ function renderCitation(c) {
  *  title, grey fields), then the chain source -> citation -> evidences of the
  *  citation, the mentions of this one with their role and persons; then the
  *  transcription of the citation and the conclusions (not the rejected ones,
- *  shown only in the Questions of show P and in show Q). */
+ *  shown only in the Questions of see P and in see Q). */
 function renderEvidence(e) {
   const date = evidenceFacts({ ...e, place: null, attributes: [] });
   const fields = [["date", date.textContent ? date : null], ["lieu", e.place],

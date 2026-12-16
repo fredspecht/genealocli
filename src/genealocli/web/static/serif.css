@@ -171,14 +171,14 @@ html.serif th, html.serif table.pq th, html.serif table.pm th {
 html.serif table.pq td, html.serif table.pm td { border-bottom: 1px solid var(--rule); }
 
 
-/* show P life lines: small caps group titles, warmer bars, italic places */
+/* see P life lines: small caps group titles, warmer bars, italic places */
 html.serif .lifelines { --bar: #cfc6b4; }
 html.serif .ll-row.group .ll-who { text-transform: none; font-variant-caps: all-small-caps; letter-spacing: .06em; font-size: var(--fs-sm); }
 html.serif .ll-life { background: rgba(178, 58, 31, .05); }
 html.serif .ll-pl { font-style: italic; }
 html.serif .ll-axis span { font-variant-numeric: oldstyle-nums; }
 
-/* show Q */
+/* see Q */
 html.serif .fl-node { border-radius: 2px; border-color: var(--rule); font-size: var(--fs-sm); }
 html.serif .fl-l2, html.serif .fl-why { font-size: var(--fs-xs); }
 html.serif .fl-title { font-weight: 400; text-transform: none; font-variant-caps: all-small-caps; letter-spacing: .1em; font-size: var(--fs-sm); }

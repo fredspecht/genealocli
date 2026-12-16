@@ -1,4 +1,4 @@
-"""Syntax layer of the genealogy DSL (grammar version 0.6).
+"""Syntax layer of the genealogy DSL (grammar version 0.33).
 
 Turns DSL text into an AST made of frozen dataclasses. Hand-written lexer and
 recursive-descent parser, no third-party dependency (Python >= 3.9).
@@ -41,7 +41,7 @@ __all__ = [
     "parse", "DslSyntaxError", "KEYWORDS", "CONSOLE_COMMANDS", "console_command",
     "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence", "MentionBlock", "VERBS",
     "Person", "SetDefaultQuestions", "Undo", "Redo", "Identify", "Question", "Conclude", "Confirm", "Hypothesize", "HypothesisChange", "Search", "Log", "QuestionState", "StatusChange", "Link",
-    "ListQuery", "Show", "RoleRef", "Attribute", "DateSpec", "IsoDate", "MentionAge",
+    "ListQuery", "See", "RoleRef", "Attribute", "DateSpec", "IsoDate", "MentionAge",
 ]
 
 
@@ -385,10 +385,10 @@ class ListQuery:
 
 
 @dataclass(frozen=True)
-class Show:
+class See:
     line: int
     code: str
-    kind: str = "person"                # the type written: show person P1
+    kind: str = "person"                # the type written: see person P1
 
 
 @dataclass(frozen=True)
@@ -424,7 +424,7 @@ QUALIFIERS = ("about", "before", "after")
 KEYWORDS = frozenset("""
     new source citation place from mention mentions person question conclusion
     evidence hypothesis complete is
-    identify retain reject propose link list show
+    identify retain reject propose link list see
     of type classification classif reference ref url repository repo locator text in coords
     as on until at age note given family nickname occupation attribute
     primary secondary direct indirect
@@ -468,7 +468,7 @@ CONSOLE_COMMANDS = ("pin", "unpin", "unpin all")
 
 
 def normalize_code(word: str) -> str:
-    """Codes are case-insensitive: `show c1` is `show C1`. They are stored
+    """Codes are case-insensitive: `see c1` is `see C1`. They are stored
     and compared in upper case. Local names (`@fred`) are left as typed."""
     return word if word.startswith("@") else word.upper()
 
@@ -484,7 +484,7 @@ _TOP = {
     "new": "_new",
     "identify": "_identify", "retain": "_status_change",
     "reject": "_status_change", "propose": "_status_change",
-    "link": "_link", "list": "_list", "show": "_show",
+    "link": "_link", "list": "_list", "see": "_see",
     "set": "_set",
     "undo": "_undo", "redo": "_undo",
     "confirm": "_confirm",
@@ -508,7 +508,7 @@ _BLOCK_ALLOWED = ("new citation, mentions, a mention block (@nom:), new conclusi
                   "new hypothesis, new search, new note, from")
 
 # Type written after a verb that acts on an existing object (grammar 0.32):
-# `show person P1`, `retain conclusion K4`. The code must be of that type.
+# `see person P1`, `retain conclusion K4`. The code must be of that type.
 _OBJECT_TYPES = {
     "identify": ("mention",),
     "retain": ("conclusion", "mention"), "reject": ("conclusion", "mention"),
@@ -518,7 +518,7 @@ _OBJECT_TYPES = {
     "reopen": ("hypothesis", "question"),
     "close": ("question",), "suspend": ("question",),
     "complete": ("search",),
-    "show": ("person", "source", "citation", "mention", "evidence", "question",
+    "see": ("person", "source", "citation", "mention", "evidence", "question",
              "hypothesis", "search", "note"),
 }
 
@@ -930,7 +930,7 @@ class _Parser:
         return getattr(self, method)(cur, tok, code, in_block)
 
     def _object(self, cur: _Cursor, kw: _Token) -> str:
-        """The type written after a verb on an existing object (`show person P1`)."""
+        """The type written after a verb on an existing object (`see person P1`)."""
         verb = kw.value.lower()
         kinds = _OBJECT_TYPES[verb]
         tok = cur.peek()
@@ -1685,9 +1685,9 @@ class _Parser:
             of = cur.code("a person, question or source code")
         return ListQuery(kw.line, what, of)
 
-    def _show(self, cur, kw, code, in_block):
+    def _see(self, cur, kw, code, in_block):
         kind = self._object(cur, kw)
-        return Show(kw.line, cur.code(f"a {kind} code"), kind)
+        return See(kw.line, cur.code(f"a {kind} code"), kind)
 
 
 # --------------------------------------------------------------------------

@@ -153,8 +153,8 @@ def test_show_p_and_show_q():
     # the evidence that refutes an hypothesis joins the flow
     assert [e["code"] for e in sheet.evidences] == [conn.execute(
         "SELECT id_evidence FROM hypothesis_evidence").fetchone()[0]]
-    # show H1 is the path of its question
-    (s,) = run(ex, "show hypothesis H1")
+    # see H1 is the path of its question
+    (s,) = run(ex, "see hypothesis H1")
     assert s.code == "Q3"
 
 

@@ -1,6 +1,6 @@
-"""French labels for the output of `show`.
+"""French labels for the output of `see`.
 
-The DSL keywords stay in English; `show` displays the values that are also
+The DSL keywords stay in English; `see` displays the values that are also
 DSL keywords (statuses, confidence levels, quality, kind...) and the fact
 types and roles of the reference tables in French. A value without a
 translation (a fact type or a role added by the user) is shown as stored.

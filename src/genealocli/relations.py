@@ -8,7 +8,7 @@ read, from the kind of the link.
 
 Each link has a kind and, when the word gives it, a sex (M or F) for the
 mention it describes. Only the kinds parent, child, spouse and sibling make
-the family tree of `show P`; the others are listed apart ("autres liens").
+the family tree of `see P`; the others are listed apart ("autres liens").
 
 This module is the only source of the list: `sync` writes it into the
 reference table `relation_type` each time a base is opened.
@@ -97,7 +97,7 @@ KIND_LABELS = {
     "ward": ("pupille de", "pupille de", "pupille de"),
 }
 
-# Kinds that make the family tree of `show P`.
+# Kinds that make the family tree of `see P`.
 FAMILY_KINDS = frozenset({"parent", "child", "spouse", "sibling"})
 
 SEX_LABELS = {"M": "masculin", "F": "féminin"}

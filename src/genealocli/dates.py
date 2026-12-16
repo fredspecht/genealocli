@@ -221,7 +221,7 @@ def format_stored(year, month, day, qualifier, calendar_label, jd_max=None,
                   lang: str = "en") -> str:
     """Readable form of a stored date, day first: '31/05/1986', 'about 1850',
     'between 05/1850 and 08/1850', '11/02/1700 (julian)', '12/01/an II'.
-    With lang="fr" (used by `show`): 'vers 1850', 'entre 05/1850 et 08/1850',
+    With lang="fr" (used by `see`): 'vers 1850', 'entre 05/1850 et 08/1850',
     '11/02/1700 (julien)'.
 
     For 'between', the end date comes from jd_max, given with the same

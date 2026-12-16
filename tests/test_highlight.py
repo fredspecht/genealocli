@@ -39,8 +39,8 @@ def test_history_file_keeps_its_format(tmp_path):
     # an entry written by the former terminal console (prompt_toolkit)
     path.write_text("\n# 2026-12-01 10:00:00.000000\n+list sources\n", encoding="utf-8")
     append_history(path, 'from S1:\n    new citation locator "f. 12"')
-    append_history(path, "show person P1")
-    assert read_history(path) == ["list sources", 'from S1:\n    new citation locator "f. 12"', "show person P1"]
+    append_history(path, "see person P1")
+    assert read_history(path) == ["list sources", 'from S1:\n    new citation locator "f. 12"', "see person P1"]
 
 
 def test_launch_options():

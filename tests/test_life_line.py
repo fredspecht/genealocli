@@ -1,4 +1,4 @@
-"""Ends of the life lines of show P (Chronologie): birth else baptism, death
+"""Ends of the life lines of see P (Chronologie): birth else baptism, death
 else burial, from a retained conclusion, a proposed one, then an evidence."""
 from genealocli.database import connect
 from genealocli.executor import Executor

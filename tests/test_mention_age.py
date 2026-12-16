@@ -101,11 +101,11 @@ def test_french_text():
 
 
 def test_show_evidence_and_mention_give_the_age(ex):
-    (e,) = run(ex, "show evidence E1")
+    (e,) = run(ex, "see evidence E1")
     assert e.ages == {"M1": "60 ans", "M2": "57 ans 10 mois 5 jours"}
-    (m,) = run(ex, "show mention M1")
+    (m,) = run(ex, "see mention M1")
     assert [(x["code"], x["age"]) for x in m.evidences] == [("E1", "60 ans"), ("E2", None), ("E3", None)]
-    (c,) = run(ex, "show citation C1")
+    (c,) = run(ex, "see citation C1")
     assert c.evidences[0]["ages"]["M1"] == "60 ans"
 
 
@@ -155,7 +155,7 @@ def test_birth_interval():
 
 
 def conclusions(ex, question):
-    (q,) = run(ex, f"show question {question}")
+    (q,) = run(ex, f"see question {question}")
     return [(k["code"], k["status"], k["confidence"], k["start"], k["because"],
              [p["person"] for p in k["participants"]]) for k in q.conclusions]
 

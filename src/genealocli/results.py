@@ -89,7 +89,7 @@ class Table:
 
 @dataclass
 class Dossier:
-    """Tree returned by `show P1`."""
+    """Tree returned by `see P1`."""
     code: str
     name: Optional[str] = None  # retained name, shown next to the code
     identifications: list = field(default_factory=list)
@@ -106,7 +106,7 @@ class Dossier:
 
 @dataclass
 class CitationSheet:
-    """Tree returned by `show C1`: a citation, its mentions and its evidences."""
+    """Tree returned by `see C1`: a citation, its mentions and its evidences."""
     code: str
     source: dict = field(default_factory=dict)      # code, title, url
     locator: Optional[str] = None
@@ -124,7 +124,7 @@ class CitationSheet:
 
 @dataclass
 class SourceSheet:
-    """Sheet returned by `show S1`: a source, its citations and the chain tree."""
+    """Sheet returned by `see S1`: a source, its citations and the chain tree."""
     code: str
     title: str
     source_type: Optional[str] = None
@@ -145,7 +145,7 @@ class SourceSheet:
 
 @dataclass
 class MentionSheet:
-    """Tree returned by `show M1`: a mention, where it comes from, the
+    """Tree returned by `see M1`: a mention, where it comes from, the
     evidences it takes part in and the persons it is identified with."""
     code: str
     citation: dict = field(default_factory=dict)    # code, locator
@@ -167,7 +167,7 @@ class MentionSheet:
 
 @dataclass
 class EvidenceSheet:
-    """Tree returned by `show E1`: an evidence, its citation and source,
+    """Tree returned by `see E1`: an evidence, its citation and source,
     the mentions taking part in it (with their role and persons) and the
     conclusions it supports or refutes."""
     code: str
@@ -197,7 +197,7 @@ class EvidenceSheet:
 
 @dataclass
 class QuestionSheet:
-    """Sheet returned by `show Q1`: the path of a research, drawn as a flow
+    """Sheet returned by `see Q1`: the path of a research, drawn as a flow
     question -> conclusions -> evidences -> citations -> mentions -> persons."""
     code: str
     label: str = ""
