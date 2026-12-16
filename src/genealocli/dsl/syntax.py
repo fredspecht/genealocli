@@ -1,4 +1,4 @@
-"""Syntax layer of the genealogy DSL (grammar version 0.33).
+"""Syntax layer of the genealogy DSL (grammar version 0.34).
 
 Turns DSL text into an AST made of frozen dataclasses. Hand-written lexer and
 recursive-descent parser, no third-party dependency (Python >= 3.9).
@@ -389,6 +389,7 @@ class See:
     line: int
     code: str
     kind: str = "person"                # the type written: see person P1
+    name: Optional[str] = None          # see person "Jean Muller": a search by name
 
 
 @dataclass(frozen=True)
@@ -1687,7 +1688,14 @@ class _Parser:
 
     def _see(self, cur, kw, code, in_block):
         kind = self._object(cur, kw)
-        return See(kw.line, cur.code(f"a {kind} code"), kind)
+        tok = cur.peek()
+        if kind == "person" and tok is not None and tok.kind == "STRING":
+            cur.next()
+            if not tok.value.strip():
+                self.err("empty name; expected a person code or a name to look for", tok)
+            return See(kw.line, "", kind, tok.value.strip())
+        return See(kw.line, cur.code(f"a {kind} code or a name in quotes" if kind == "person"
+                                     else f"a {kind} code"), kind)
 
 
 # --------------------------------------------------------------------------

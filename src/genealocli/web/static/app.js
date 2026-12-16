@@ -574,6 +574,7 @@ function renderOne(r) {
       return el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "), linkify(r.message));
     case "table": return renderTable(r);
     case "person": return renderPerson(r);
+    case "persons": return renderPersons(r);
     case "citation": return renderCitation(r);
     case "source": return renderSource(r);
     case "mention": return renderMention(r);
@@ -1156,6 +1157,23 @@ function lifeSpan(d) {
     UNSURE[x.status] ? el("span", { class: "ll-unsure" }, ` (${UNSURE[x.status]})`) : null) : null;
   const ends = [one(line.birth), one(line.death)].filter(Boolean);
   return ends.length ? el("span", { class: "lifespan" }, ends) : null;
+}
+
+/** `see person "Jean Muller"`: the persons found by their name, one per
+ *  line: the person (a click opens its dossier), its birth and death, and
+ *  the other spellings it was found under. */
+function renderPersons(r) {
+  const wrap = el("div", { class: "persons-found" },
+    el("div", { class: "title" }, `Personnes dont le nom contient « ${r.query} »`, " ",
+      el("span", { class: "count" }, `(${r.persons.length})`)));
+  if (!r.persons.length) {
+    wrap.append(el("div", { class: "empty" }, "(aucune personne)"));
+    return wrap;
+  }
+  wrap.append(el("ul", { class: "pf-list" }, r.persons.map((p) => el("li", {},
+    personLink(p.code, p.name), lifeSpan({ family: { line: p.line } }),
+    p.also.length ? el("span", { class: "pf-also" }, ` aussi écrit : ${p.also.join(", ")}`) : null))));
+  return wrap;
 }
 
 function renderPerson(d) {

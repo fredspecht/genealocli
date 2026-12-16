@@ -66,7 +66,8 @@ check("B2 revision", [type(x).__name__ for x in b2.statements] == ["StatusChange
 d = parse(D)
 check("D queries", d.statements == (ListQuery(1, "sources"), ListQuery(2, "places"),
       ListQuery(3, "citations", "S1"), ListQuery(4, "questions", "P1"), ListQuery(5, "evidences", "P1"),
-      See(6, "P1", "person"), See(7, "S1", "source"), See(8, "C1", "citation")))
+      See(6, "P1", "person"), See(7, "", "person", "Jean Muller"), See(8, "S1", "source"),
+      See(9, "C1", "citation")))
 check("list evidences", parse("list evidences of C1").statements[0] == ListQuery(1, "evidences", "C1"))
 check("list questions", parse("list questions").statements[0] == ListQuery(1, "questions"))
 check("explicit code still accepted", parse('S9 = new source "x"').statements[0].code == "S9")

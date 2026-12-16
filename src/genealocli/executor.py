@@ -163,7 +163,7 @@ class Executor:
             return node
         changes = {}
         for f in dataclasses.fields(node):
-            if f.name not in _REF_FIELDS and not (f.name == "code" and isinstance(node, See)):
+            if f.name not in _REF_FIELDS and not (f.name == "code" and isinstance(node, See) and node.name is None):
                 continue
             value = getattr(node, f.name)
             if isinstance(value, str):
@@ -1568,6 +1568,14 @@ class Executor:
         return queries.list_query(self.conn, n.what, of_id, of_id, n.line)
 
     def _see(self, n: See, owner):
+        if n.name is not None:
+            # a search by name: the list of the persons found, or the
+            # dossier itself when only one person has that name
+            found = queries.find_persons(self.conn, n.name, n.line)
+            if len(found.persons) == 1:
+                code = found.persons[0]["code"]
+                return queries.person_dossier(self.conn, code, code, n.line)
+            return found
         self._ref(n.code, _KIND_TABLE.get(n.kind, n.kind), n.line)
         found = resolve(self.conn, n.code)
         if found is None:
