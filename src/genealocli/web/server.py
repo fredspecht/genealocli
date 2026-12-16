@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 import sqlite3
 import threading
 import webbrowser
@@ -67,6 +68,15 @@ def highlight_tokens(text: str) -> list:
         else:
             out.append([cls, value])
     return out
+
+
+_FIND_LINE = re.compile(r"find(?:\s+(.*))?", re.I | re.S)
+
+
+def find_command(text: str) -> Optional[str]:
+    """The words of `find WORDS` (quotes dropped), or None."""
+    m = _FIND_LINE.fullmatch(text.strip())
+    return None if m is None else (m.group(1) or "").strip().strip('"').strip()
 
 
 def is_complete(text: str) -> bool:
@@ -179,9 +189,25 @@ class Console:
             return {"results": [help_data(stripped)]}
         if console_command(stripped):
             return {"results": [], "client": console_command(stripped)}
+        if find_command(stripped) is not None:
+            return self.find(find_command(stripped))
         if stripped.startswith("."):
             return self.command(stripped)
         return self.execute(text)
+
+    def find(self, query: str) -> dict:
+        """`find WORDS` sent as is: its results are offered in the completion
+        menu while typing; sent, it only says so (and how many there are)."""
+        from ..queries import find_all
+        if not query:
+            return {"results": [], "error": {"message": "find : tapez quelques lettres d'un nom, "
+                                                        "d'un titre ou d'un texte après find"}}
+        n = sum(len(v) for v in find_all(self.conn, query).values())
+        if not n:
+            return {"results": [], "error": {"message": f"find : aucun résultat pour « {query} »"}}
+        return {"results": [], "error": {"message": (
+            f"find : {n} résultat{'s' if n > 1 else ''} pour « {query} » ; choisissez-en un "
+            "dans le menu qui s'ouvre pendant la saisie (Haut / Bas, puis Entrée)")}}
 
     def command(self, line: str) -> dict:
         name, _, arg = line.partition(" ")

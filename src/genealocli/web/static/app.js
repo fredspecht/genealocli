@@ -341,13 +341,26 @@ function openMenu(items, start, end) {
   state.menuSel = 0;
   state.menuStart = start;
   state.menuEnd = end;
-  menu.replaceChildren(...items.map((it, i) => el("li", {
-    role: "option", class: it.name ? "person-hit" : null,
-    onmousedown: (e) => { e.preventDefault(); state.menuSel = i; acceptMenu(); },
-  }, el("span", { class: "t" }, it.text), it.name ? el("span", { class: "n" }, it.name) : null,
-     el("span", { class: "k" }, it.name ? it.meta : it.meta || it.kind))));
+  // `find`: a heading before the items of each group (Personnes, Mentions…)
+  const rows = [];
+  state.menuEls = items.map((it, i) => {
+    if (it.group && it.group !== items[i - 1]?.group) {
+      const n = items.filter((x) => x.group === it.group).length;
+      rows.push(el("li", { class: "group", role: "presentation" }, it.group, " ", el("span", { class: "count" }, `(${n})`)));
+    }
+    const li = el("li", {
+      role: "option", class: it.name ? "person-hit" : null, title: it.name && it.meta ? it.meta : null,
+      onmousedown: (e) => { e.preventDefault(); state.menuSel = i; acceptMenu(); },
+    }, el("span", { class: "t" }, it.text), it.name ? el("span", { class: "n" }, it.name) : null,
+       el("span", { class: "k" }, it.name ? it.meta : it.meta || it.kind));
+    rows.push(li);
+    return li;
+  });
+  menu.replaceChildren(...rows);
   menu.classList.remove("below");
   menu.hidden = false;
+  // never wider than the prompt: long results are cut (full text in the tooltip)
+  if (menu.offsetParent) menu.style.maxWidth = `${menu.offsetParent.clientWidth - menu.offsetLeft}px`;
   // open below the prompt when the space above it is too short (fresh console)
   const bar = document.querySelector("header");
   if (menu.getBoundingClientRect().top < (bar ? bar.getBoundingClientRect().bottom : 0)) menu.classList.add("below");
@@ -357,8 +370,12 @@ function openMenu(items, start, end) {
 function selectMenu(i) {
   const n = state.menuItems.length;
   state.menuSel = (i + n) % n;
-  [...menu.children].forEach((li, j) => li.setAttribute("aria-selected", j === state.menuSel));
-  menu.children[state.menuSel]?.scrollIntoView({ block: "nearest" });
+  state.menuEls.forEach((li, j) => li.setAttribute("aria-selected", j === state.menuSel));
+  const li = state.menuEls[state.menuSel];
+  // the heading of the first item of a group stays in view
+  const head = li?.previousElementSibling;
+  (head && head.classList.contains("group") ? head : li)?.scrollIntoView({ block: "nearest" });
+  li?.scrollIntoView({ block: "nearest" });
 }
 
 function closeMenu() {
@@ -371,6 +388,12 @@ function acceptMenu() {
   const end = Math.max(state.menuEnd ?? 0, input.selectionStart);
   closeMenu();
   if (!it) return;
+  if (it.command) {
+    // a result of `find`: its sheet (see person P1, see source S2…)
+    setInput(it.command);
+    submit();
+    return;
+  }
   if (it.run) {
     // a person chosen in the live search of `see person NAME`: its sheet
     replaceWord(state.menuStart, end, it.text);
@@ -382,7 +405,7 @@ function acceptMenu() {
 
 // `see person jean mul`: the persons found are offered while typing, in the
 // completion menu; choosing one shows its sheet.
-const LIVE_SEARCH = /^\s*see\s+person\s+"?[^"\n]*[^\W\d_]/iu;
+const LIVE_SEARCH = /^\s*(?:see\s+person\s+"?[^"\n]*[^\W\d_]|find\s+\S)/iu;
 let liveTimer = null;
 function liveSearch() {
   clearTimeout(liveTimer);

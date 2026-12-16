@@ -62,6 +62,7 @@ Le serveur écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes ve
 | `source "…":` ou `from S1:` puis Entrée | ouvre un bloc, indenté automatiquement ; une ligne vide l'exécute |
 | Maj+Entrée | nouvelle ligne dans une instruction (ligne de continuation) |
 | Tab | complète selon la position : mots-clés valides, codes et noms `@` du bon type, types de faits, rôles |
+| `find jean mul` | recherche en direct dans les personnes, mentions, sources et citations ; résultats groupés par type dans le menu de complétion, Entrée ou un clic ouvre la fiche choisie |
 | `see person jean mul` | recherche en direct par nom ou prénom (sans majuscules ni accents) : les personnes trouvées s'affichent dans le menu de complétion, Entrée ou un clic ouvre la fiche de celle choisie |
 | Haut / Bas | historique |
 

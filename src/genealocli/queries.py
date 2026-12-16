@@ -299,6 +299,66 @@ def find_persons(conn: sqlite3.Connection, query: str) -> list:
     return out
 
 
+def _matches(words: list, *fields) -> bool:
+    text = fold(" ".join(f for f in fields if f))
+    return all(w in text for w in words)
+
+
+def _excerpt(text: Optional[str], words: list, width: int = 70) -> Optional[str]:
+    """The part of a text around the first word found, on one line."""
+    if not text:
+        return None
+    flat = " ".join(text.split())
+    folded = fold(flat)
+    at = min((folded.find(w) for w in words if folded.find(w) >= 0), default=0)
+    start = max(0, at - width // 3)
+    part = flat[start:start + width]
+    return ("…" if start else "") + part + ("…" if start + width < len(flat) else "")
+
+
+def find_all(conn: sqlite3.Connection, query: str) -> dict:
+    """`find jean mul`: the persons (find_persons), mentions, sources and
+    citations that hold every word of the query, case and accents ignored, in
+    code order. A mention by its name as written; a source by its title,
+    reference and repository; a citation by its reference (locator) and its
+    transcription."""
+    words = fold(query).split()
+    out = {"persons": find_persons(conn, query), "mentions": [], "sources": [], "citations": []}
+    if not words:
+        return out
+    names: dict = {}
+    for mention, given, family in conn.execute(
+            "SELECT id_mention, given_name, family_name FROM v_mention_name"):
+        full = " ".join(x for x in (given, family) if x)
+        if full and full not in names.setdefault(mention, []):
+            names[mention].append(full)
+    for mention in sorted(names, key=_code_key):
+        found = [n for n in names[mention] if _matches(words, n)]
+        if not found:
+            continue
+        r = conn.execute(
+            "SELECT c.code, c.locator, s.title FROM mention m JOIN citation c ON c.code = m.id_citation"
+            " JOIN source s ON s.code = c.id_source WHERE m.code = ?", (mention,)).fetchone()
+        persons = [{"code": p, "name": _person_name(conn, p) or mention_name_of(conn, p)}
+                   for (p,) in conn.execute(
+                       "SELECT id_person FROM identification WHERE id_mention = ? AND status <> 'rejected'"
+                       " ORDER BY id_person COLLATE code_order", (mention,))]
+        out["mentions"].append({"code": mention, "name": found[0], "citation": r[0],
+                                "locator": r[1], "source": r[2], "persons": persons})
+    for code, title, reference, repository in conn.execute(
+            "SELECT code, title, reference, repository FROM source ORDER BY code COLLATE code_order"):
+        if _matches(words, title, reference, repository):
+            out["sources"].append({"code": code, "title": title, "reference": reference,
+                                   "repository": repository})
+    for code, locator, text, source in conn.execute(
+            "SELECT c.code, c.locator, c.transcription, s.title FROM citation c"
+            " JOIN source s ON s.code = c.id_source ORDER BY c.code COLLATE code_order"):
+        if _matches(words, locator, text):
+            out["citations"].append({"code": code, "locator": locator, "source": source,
+                                     "text": None if _matches(words, locator) else _excerpt(text, words)})
+    return out
+
+
 def _person_name(conn, person_id: str) -> Optional[str]:
     """Retained name of a person, or else the first concluded one."""
     r = conn.execute(

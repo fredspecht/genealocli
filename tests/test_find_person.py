@@ -81,3 +81,41 @@ def test_mention_names_are_searched_too():
     (p,) = find_persons(ex.conn, "jean muller")
     assert p["name"] == "Hans Müller" and p["also"] == ["Jean Muller"]
     assert find_persons(ex.conn, "  ") == []
+
+
+# ---- find: persons, mentions, sources and citations, grouped by type
+
+def test_find_groups_results_by_type(loaded):
+    res, _ = codes(loaded, "find jean sp")
+    assert res["search"] and res["start"] == len("find ")
+    groups = [i["group"] for i in res["items"]]
+    assert groups == sorted(groups, key=["Personnes", "Mentions", "Sources", "Citations"].index)
+    by = {i["text"]: i for i in res["items"]}
+    assert by["P2"]["command"] == "see person P2"
+    assert by["M4"]["command"] == "see mention M4" and "P2 Jean Specht" in by["M4"]["meta"]
+    assert any(i["group"] == "Citations" for i in res["items"])
+
+
+def test_find_sources_and_citations(loaded):
+    res, _ = codes(loaded, "find ITTENHEIM")
+    kinds = {i["kind"] for i in res["items"]}
+    assert {"source", "citation"} <= kinds
+    src = next(i for i in res["items"] if i["kind"] == "source")
+    assert src["command"] == f"see source {src['text']}" and "Ittenheim" in src["name"]
+
+
+def test_find_citation_text_excerpt(loaded):
+    from genealocli.queries import find_all
+    found = find_all(loaded.conn, "ehrhart bapteme")
+    assert [c["code"] for c in found["citations"]] == ["C4"]
+    assert "Ehrhart" in found["citations"][0]["text"]
+
+
+def test_find_keyword_and_server_message(loaded):
+    from genealocli.dsl.syntax import KEYWORDS
+    from genealocli.web.server import find_command
+    assert "find" in KEYWORDS
+    assert find_command("find  jean mul ") == "jean mul" and find_command("find") == ""
+    assert find_command("finder x") is None
+    res, found = codes(loaded, "fi")
+    assert "find" in found

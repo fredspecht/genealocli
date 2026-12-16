@@ -115,17 +115,69 @@ def person_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Op
     from .queries import find_persons     # late import: queries is heavy
     rest = text[pos:]
     end = pos + (len(rest) - len(rest.lstrip('"'))) if rest.startswith('"') else pos
-    items = []
-    for p in find_persons(conn, m.group(3))[:SEARCH_LIMIT]:
-        life = [f"{_LIFE_SIGN.get(x['type'], '')} {x['date']}" + (f", {x['place']}" if x["place"] else "")
-                for x in (p["line"]["birth"], p["line"]["death"]) if x]
-        meta = " · ".join(life)
-        if p["also"]:
-            meta += (" · " if meta else "") + "aussi écrit " + ", ".join(p["also"])
-        items.append({"text": p["code"], "kind": "person", "name": p["name"] or "(aucun nom conclu)",
-                      "meta": meta, "run": True})
+    items = [_person_item(p) for p in find_persons(conn, m.group(3))[:SEARCH_LIMIT]]
     start = line_start + len(m.group(1))
     return {"start": start, "end": end, "word": text[start:pos], "items": items, "search": True}
+
+
+def _person_item(p: dict) -> dict:
+    life = [f"{_LIFE_SIGN.get(x['type'], '')} {x['date']}" + (f", {x['place']}" if x["place"] else "")
+            for x in (p["line"]["birth"], p["line"]["death"]) if x]
+    meta = " · ".join(life)
+    if p["also"]:
+        meta += (" · " if meta else "") + "aussi écrit " + ", ".join(p["also"])
+    return {"text": p["code"], "kind": "person", "name": p["name"] or "(aucun nom conclu)",
+            "meta": meta, "run": True}
+
+
+# `find jean mul`: the live search in persons, mentions, sources and citations.
+_FIND = re.compile(r"^(\s*find\s+)(.*\S.*)$", re.I)
+FIND_GROUPS = (("persons", "person", "Personnes"), ("mentions", "mention", "Mentions"),
+               ("sources", "source", "Sources"), ("citations", "citation", "Citations"))
+FIND_LIMIT = 20
+
+
+def _cut(text: Optional[str], width: int = 60) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= width else text[:width - 1] + "…"
+
+
+def find_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Optional[dict]:
+    """The results offered while `find WORDS` is typed, grouped by type:
+    {'start', 'end', 'word', 'items', 'search'}; each item carries its group
+    and the command that opens its sheet (`see person P1`). None when the
+    line is not a find."""
+    before = text[:pos]
+    line_start = before.rfind("\n") + 1
+    m = _FIND.match(before[line_start:])
+    if m is None or conn is None:
+        return None
+    from .queries import find_all     # late import: queries is heavy
+    found = find_all(conn, m.group(2).strip('"'))
+    items = []
+    for key, kind, group in FIND_GROUPS:
+        for x in found[key][:FIND_LIMIT]:
+            if kind == "person":
+                item = _person_item(x)
+            elif kind == "mention":
+                who = ", ".join(f"{p['code']} {p['name'] or ''}".strip() for p in x["persons"])
+                item = {"text": x["code"], "kind": kind, "name": x["name"],
+                        "meta": " · ".join(filter(None, (_cut(x["locator"] or x["citation"], 30),
+                                                         _cut(x["source"], 40),
+                                                         f"→ {who}" if who else None)))}
+            elif kind == "source":
+                item = {"text": x["code"], "kind": kind, "name": _cut(x["title"], 70),
+                        "meta": " · ".join(filter(None, (_cut(x["reference"], 30),
+                                                         _cut(x["repository"], 40))))}
+            else:
+                item = {"text": x["code"], "kind": kind, "name": _cut(x["locator"] or x["text"], 50),
+                        "meta": " · ".join(filter(None, (_cut(x["source"], 40),
+                                                         x["text"] and x["locator"] and _cut(x["text"], 60))))}
+            item.update(group=group, run=True, command=f"see {kind} {x['code']}")
+            items.append(item)
+    start = line_start + len(m.group(1))
+    return {"start": start, "end": len(text) if "\n" not in text[pos:] else pos,
+            "word": text[start:pos], "items": items, "search": True}
 
 
 _MULTI = {"supported": "supported by", "refuted": "refuted by", "derives": "derives from"}
@@ -245,7 +297,7 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     cursor has an error of its own.
     """
     before = text[:pos]
-    found = person_search(text, pos, conn)
+    found = find_search(text, pos, conn) or person_search(text, pos, conn)
     if found is not None:
         return found
     m = _WORD_BEFORE.search(before)
@@ -377,6 +429,8 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     if not prefix.strip():       # console commands, alone on the first line
         items += [{"text": k, "kind": "keyword", "meta": KEYWORD_DOC.get(k, "")}
                   for k in CONSOLE_COMMANDS if " " not in k and k.startswith(low) and k != low]
+        if "find".startswith(low) and low != "find" and "\n" not in prefix:
+            items.append({"text": "find", "kind": "keyword", "meta": KEYWORD_DOC.get("find", "")})
 
     out["items"] = items
     return out

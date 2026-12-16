@@ -424,7 +424,7 @@ QUALIFIERS = ("about", "before", "after")
 KEYWORDS = frozenset("""
     new source citation place from mention mentions person question conclusion
     evidence hypothesis complete is
-    identify retain reject propose link list see
+    identify retain reject propose link list see find
     of type classification classif reference ref url repository repo locator text in coords
     as on until at age note given family nickname occupation attribute
     primary secondary direct indirect
