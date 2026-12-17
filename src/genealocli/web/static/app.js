@@ -313,7 +313,7 @@ async function complete() {
   if (input.value !== text) return;
   const items = res.items;
   if (!items.length) return;
-  if (res.search) { openMenu(items, res.start, res.end); return; }
+  if (res.search) { openMenu(items, res.start); return; }
   if (items.length === 1) {
     replaceWord(res.start, pos, items[0].text + " ");
     return;
@@ -336,11 +336,10 @@ function replaceWord(start, end, text) {
   setInput(v.slice(0, start) + text + v.slice(end), start + text.length);
 }
 
-function openMenu(items, start, end) {
+function openMenu(items, start) {
   state.menuItems = items;
   state.menuSel = 0;
   state.menuStart = start;
-  state.menuEnd = end;
   // `find`: a heading before the items of each group (Personnes, Mentions…)
   const rows = [];
   state.menuEls = items.map((it, i) => {
@@ -385,7 +384,6 @@ function closeMenu() {
 
 function acceptMenu() {
   const it = state.menuItems[state.menuSel];
-  const end = Math.max(state.menuEnd ?? 0, input.selectionStart);
   closeMenu();
   if (!it) return;
   if (it.command) {
@@ -394,18 +392,12 @@ function acceptMenu() {
     submit();
     return;
   }
-  if (it.run) {
-    // a person chosen in the live search of `see person NAME`: its sheet
-    replaceWord(state.menuStart, end, it.text);
-    submit();
-    return;
-  }
   replaceWord(state.menuStart, input.selectionStart, it.text + " ");
 }
 
-// `see person jean mul`: the persons found are offered while typing, in the
+// `find jean mul`: the results found are offered while typing, in the
 // completion menu; choosing one shows its sheet.
-const LIVE_SEARCH = /^\s*(?:see\s+person\s+"?[^"\n]*[^\W\d_]|find\s+\S)/iu;
+const LIVE_SEARCH = /^\s*find\s+\S/iu;
 let liveTimer = null;
 function liveSearch() {
   clearTimeout(liveTimer);
@@ -420,7 +412,7 @@ function liveSearch() {
     let res;
     try { res = await api("/api/complete", { text, pos }); } catch (_) { return; }
     if (input.value !== text || input.selectionStart !== pos) return;
-    if (res.search && res.items.length) openMenu(res.items, res.start, res.end);
+    if (res.search && res.items.length) openMenu(res.items, res.start);
     else closeMenu();
   }, 120);
 }
@@ -438,7 +430,7 @@ input.addEventListener("keydown", (e) => {
     }
     if (e.key === "Enter") { e.preventDefault(); acceptMenu(); return; }
     if (e.key === "Escape") { e.preventDefault(); closeMenu(); return; }
-    // the live search of a person stays open while typing: liveSearch refreshes it
+    // the live search of find stays open while typing: liveSearch refreshes it
     if (!state.menuItems.some((it) => it.run)) closeMenu();
   }
   if (e.key === "Enter") {

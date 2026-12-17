@@ -272,8 +272,8 @@ def fold(text: str) -> str:
 
 def find_persons(conn: sqlite3.Connection, query: str) -> list:
     """Persons with a name that holds every word of the query, in any order,
-    case and accents ignored, in code order: the live search of the console
-    (`see person jean mul`). The names are those concluded (conclusion of a
+    case and accents ignored, in code order: the persons of the live search
+    of the console (`find jean mul`). The names are those concluded (conclusion of a
     Name question not rejected) and those written in the mentions identified
     with the person (identification not rejected), so that a person is found
     under every spelling. [{code, name, line, also}]: `line` the birth and

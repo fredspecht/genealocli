@@ -1,5 +1,5 @@
-"""Live search of a person by name in the console: `see person jean mul`
-offers the persons found in the completion menu (no new syntax)."""
+"""Live search in the console: `find jean mul` offers the persons, mentions,
+sources and citations found in the completion menu; `see` takes only a code."""
 
 from pathlib import Path
 
@@ -30,40 +30,25 @@ def codes(ex, text):
     return res, [i["text"] for i in res["items"]]
 
 
-def test_persons_found_in_code_order(loaded):
-    res, found = codes(loaded, "see person spe")
-    assert res["search"] and found[:2] == ["P1", "P2"] and len(found) > 2
-    assert res["start"] == len("see person ")
-    first = res["items"][0]
-    assert first["name"] == "Frédéric Specht" and first["run"]
-    assert "° 31/05/1986, Strasbourg" in first["meta"]
-
-
-def test_case_accents_and_word_order_are_ignored(loaded):
-    for query in ("FRED", "frederic", "specht fréd", '"specht fred'):
-        assert codes(loaded, f"see person {query}")[1] == ["P1"], query
-
-
-def test_quotes_after_the_cursor_are_replaced(loaded):
-    text = 'see person "fred"'
-    res = complete(text, len(text) - 1, loaded.conn, names=loaded.names)
-    assert res["end"] == len(text) and res["start"] == len("see person ")
-
-
-def test_a_code_keeps_the_code_completion(loaded):
+def test_see_takes_only_a_code(loaded):
+    """No search by name after `see person`: only the completion of codes."""
+    for text in ("see person spe", 'see person "fred', "see person jean mul"):
+        res, found = codes(loaded, text)
+        assert not res.get("search") and not found, text
     for text in ("see person p", "see person P1", "see person "):
         res, found = codes(loaded, text)
         assert not res.get("search") and found and all(i["kind"] == "person" for i in res["items"])
 
 
-def test_no_match(loaded):
-    res, found = codes(loaded, "see person dupont")
-    assert res["search"] and found == []
-
-
-def test_other_statements_are_not_searched(loaded):
-    res, _ = codes(loaded, "see source spe")
-    assert not res.get("search")
+def test_find_offers_persons(loaded):
+    res, _ = codes(loaded, "find frederic")
+    (first,) = [i for i in res["items"] if i["kind"] == "person"]
+    assert first["text"] == "P1" and first["name"] == "Frédéric Specht"
+    assert first["command"] == "see person P1"
+    assert "° 31/05/1986, Strasbourg" in first["meta"]
+    for query in ("FRED", "specht fréd", '"specht fred'):
+        res, _ = codes(loaded, f"find {query}")
+        assert [i["text"] for i in res["items"] if i["kind"] == "person"] == ["P1"], query
 
 
 def test_mention_names_are_searched_too():
