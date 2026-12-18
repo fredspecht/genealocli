@@ -92,6 +92,9 @@ class Dossier:
     """Tree returned by `see P1`."""
     code: str
     name: Optional[str] = None  # retained name, shown next to the code
+    # the retained names of the Name questions bounded in time (grammar
+    # 0.37): name, bound (« après 1918 »), question
+    other_names: list = field(default_factory=list)
     identifications: list = field(default_factory=list)
     questions: list = field(default_factory=list)
     family: dict = field(default_factory=dict)  # parents, unions, siblings, others
@@ -203,6 +206,8 @@ class QuestionSheet:
     label: str = ""
     fact_type: str = ""
     asks: Optional[str] = None                       # « Père »: link asked by a kinship question
+    bound: Optional[str] = None                      # « en 1785 »: bound in time (grammar 0.37)
+    group: list = field(default_factory=list)        # other questions of its group: code, label, bound
     persons: list = field(default_factory=list)      # code, name
     conclusions: list = field(default_factory=list)  # retained first; evidence with stance and main
     linked: list = field(default_factory=list)       # conclusions of other questions in the links

@@ -9,6 +9,7 @@ import sqlite3
 import unicodedata
 from typing import Optional
 
+from . import question_bounds
 from .dates import format_stored
 from .fr import age_text, fr
 from .results import (CitationSheet, Dossier, EvidenceSheet, MentionSheet, QuestionSheet,
@@ -63,8 +64,27 @@ def _list_questions(conn, person_id: Optional[str], person_code: Optional[str],
         title = f"Questions de {person_code}"
     order = _QUESTION_ORDER if person_id is not None else " ORDER BY q.code COLLATE code_order"
     rows = conn.execute(sql + order, args).fetchall()
-    return Table(title, ["code", "type", "libellé", "conclusions", "retenue"],
-                 [(r[0], fr(r[1])) + tuple(r[2:]) for r in rows], line)
+    if person_id is not None:
+        rows = group_order(conn, rows, lambda r: r[0], lambda r: r[1])
+    bounds = [question_bounds.bound_text(conn, r[0]) for r in rows]
+    if not any(bounds):
+        return Table(title, ["code", "type", "libellé", "conclusions", "retenue"],
+                     [(r[0], fr(r[1])) + tuple(r[2:]) for r in rows], line)
+    # a « période » column when a question is bounded in time (grammar 0.37)
+    return Table(title, ["code", "type", "période", "libellé", "conclusions", "retenue"],
+                 [(r[0], fr(r[1]), b) + tuple(r[2:]) for r, b in zip(rows, bounds)], line)
+
+
+def group_order(conn, items: list, code_of, type_of) -> list:
+    """The questions of a person (already in the order of their fact types)
+    with those of one fact type together, the principal one (without a
+    bound) first, then by their bound in time (grammar 0.37)."""
+    first: dict = {}
+    for i, x in enumerate(items):
+        first.setdefault(type_of(x), i)
+    return [x for _, x in sorted(
+        ((first[type_of(x)], question_bounds.bound_sort(conn, code_of(x)), i), x)
+        for i, x in enumerate(items))]
 
 
 def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[str],
@@ -521,13 +541,36 @@ def find_places(conn: sqlite3.Connection, query: str) -> list:
 
 
 def _person_name(conn, person_id: str) -> Optional[str]:
-    """Retained name of a person, or else the first concluded one."""
+    """Retained name of a person, or else the first concluded one; the
+    name of a question without a bound in time first (grammar 0.37)."""
     r = conn.execute(
         "SELECT n.given_name, n.family_name FROM v_person_name n"
+        " JOIN conclusion k ON k.code = n.id_conclusion"
         " WHERE n.id_person = ?"
-        " ORDER BY n.status = 'retained' DESC, n.id_conclusion COLLATE code_order LIMIT 1",
+        " ORDER BY n.status = 'retained' DESC,"
+        " EXISTS (SELECT 1 FROM genealogical_date d WHERE d.id_question = k.id_question),"
+        " n.id_conclusion COLLATE code_order LIMIT 1",
         (person_id,)).fetchone()
     return " ".join(x for x in (r[0], r[1]) if x) or None if r else None
+
+
+def _other_names(conn, person_id: str, name: Optional[str]) -> list:
+    """The retained names of the person's Name questions bounded in time
+    (« Jean Muller après 1918 »), in the order of their bounds; a name equal
+    to the main one is left out."""
+    out = []
+    for r in conn.execute(
+            "SELECT n.given_name, n.family_name, k.id_question FROM v_person_name n"
+            " JOIN conclusion k ON k.code = n.id_conclusion"
+            " WHERE n.id_person = ? AND n.status = 'retained'"
+            " AND EXISTS (SELECT 1 FROM genealogical_date d WHERE d.id_question = k.id_question)",
+            (person_id,)).fetchall():
+        text = " ".join(x for x in (r[0], r[1]) if x)
+        if text and text != name:
+            out.append({"name": text, "bound": question_bounds.bound_text(conn, r[2]),
+                        "question": r[2], "_sort": question_bounds.bound_sort(conn, r[2])})
+    out.sort(key=lambda x: x.pop("_sort"))
+    return out
 
 
 # Family of a person, derived from the conclusions that are not rejected,
@@ -926,6 +969,7 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
     # The names themselves are listed under the Name questions; only the
     # retained one (or else the first) labels the dossier.
     dossier.name = _person_name(conn, person_id)
+    dossier.other_names = _other_names(conn, person_id, dossier.name)
 
     for r in conn.execute(
             "SELECT m.code AS mention, c.code AS citation, c.locator, s.code AS source,"
@@ -937,13 +981,15 @@ def person_dossier(conn: sqlite3.Connection, person_id: str, code: str, line: in
         dossier.identifications.append({**dict(r), "mention_name": _mention_name(conn, r["mention"]),
                                          "roles": _mention_roles(conn, r["mention"])})
 
-    for r in conn.execute(
+    rows = conn.execute(
             "SELECT q.code, q.label, ft.label AS fact_type"
             " FROM question q JOIN fact_type ft USING (id_fact_type)"
             " WHERE " + _PERSON_QUESTIONS
-            + _QUESTION_ORDER, (person_id, person_id, person_id)):
+            + _QUESTION_ORDER, (person_id, person_id, person_id)).fetchall()
+    for r in group_order(conn, rows, lambda x: x["code"], lambda x: x["fact_type"]):
         dossier.questions.append({
             "code": r["code"], "label": r["label"], "fact_type": r["fact_type"],
+            "bound": question_bounds.bound_text(conn, r["code"]),
             "asks": _question_asks(conn, r["code"]),
             "about": _question_about(conn, r["code"]),
             "conclusions": _conclusions_for(conn, r["code"]),
@@ -1246,6 +1292,20 @@ def _question_about(conn: sqlite3.Connection, question_id: str) -> list:
         " ORDER BY id_person COLLATE code_order", (question_id,))]
 
 
+def _question_group(conn, question_id: str) -> list:
+    """(code, label) of the other questions of its group (same fact type,
+    same persons), principal first then by bound; empty when the question
+    is alone, or about nobody."""
+    fact = conn.execute("SELECT id_fact_type FROM question WHERE code = ?",
+                        (question_id,)).fetchone()[0]
+    persons = [r[0] for r in conn.execute(
+        "SELECT id_person FROM question_person WHERE id_question = ?", (question_id,))]
+    codes = question_bounds.person_group(conn, persons, fact, question_id)
+    codes.sort(key=lambda c: (question_bounds.bound_sort(conn, c), _code_key(c)))
+    return [(c, conn.execute("SELECT label FROM question WHERE code = ?", (c,)).fetchone()[0])
+            for c in codes]
+
+
 def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
                    line: int = 0) -> QuestionSheet:
     """The path of a research: the question, its competing conclusions (the
@@ -1256,6 +1316,11 @@ def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
                      " WHERE q.code = ?", (question_id,)).fetchone()
     sheet = QuestionSheet(code, r[0], r[1], line=line)
     sheet.asks = _question_asks(conn, question_id)
+    sheet.bound = question_bounds.bound_text(conn, question_id)
+    group = _question_group(conn, question_id)
+    if group:
+        sheet.group = [{"code": c, "label": l, "bound": question_bounds.bound_text(conn, c)}
+                       for c, l in group]
     sheet.persons = [{"code": p[0], "name": _person_name(conn, p[0])} for p in conn.execute(
         "SELECT id_person FROM question_person WHERE id_question = ?"
         " ORDER BY id_person COLLATE code_order", (question_id,))]

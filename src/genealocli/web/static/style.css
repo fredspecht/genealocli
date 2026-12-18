@@ -632,6 +632,20 @@ table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decorati
 .ll-chev { display: inline-block; width: 1.1em; font-size: var(--fs-xs); }
 .ll-count { text-transform: none; letter-spacing: 0; }
 .ll-row.ll-hidden { display: none; }
+/* see P questions: the questions of one fact type form a foldable group
+   (grammar 0.37), its title gives their number and the retained answers */
+table.pq tr.pq-ghead { cursor: pointer; user-select: none; }
+table.pq tr.pq-ghead td { padding: .5rem 0 .3rem; border-bottom: 1px solid var(--rule); }
+table.pq tr.pq-ghead:hover .pq-gtype, table.pq tr.pq-ghead:focus-visible .pq-gtype { color: var(--accent); }
+.pq-gtype { font-weight: 600; }
+.pq-gcount { color: var(--dim); }
+.pq-gsum { margin-left: .8rem; color: var(--dim); font-size: var(--fs-sm); }
+table.pq tbody.pq-group td.pq-q { padding-left: 1.1em; }
+table.pq tbody.pq-group td.pq-q .label { font-weight: normal; }
+table.pq tbody.pq-group .pq-principal { font-style: italic; color: var(--dim); }
+table.pq tbody.pq-group.folded tr:not(.pq-ghead) { display: none; }
+.other-names { color: var(--dim); font-size: var(--fs-sm); margin: -.2rem 0 .4rem; }
+.other-names .name { color: var(--fg, inherit); }
 
 /* Research hypotheses (grammar 0.30): no evidence supports them. Drawn apart
    from the conclusions: dashed code, hatched background, italics, ochre. */

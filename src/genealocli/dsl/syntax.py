@@ -259,6 +259,8 @@ class Question:
     fact_type: str
     label: Optional[str]                # None: generated from the type and the persons
     about: tuple = ()                   # person codes
+    start: Optional[DateSpec] = None    # bound in time (grammar 0.37): `on DATE`
+    end: Optional[DateSpec] = None      # `until DATE`
 
 
 @dataclass(frozen=True)
@@ -1467,10 +1469,23 @@ class _Parser:
         tok = cur.peek()
         if tok is not None and tok.kind == "STRING":
             label = cur.string()
-        about: tuple = ()
-        if cur.accept("about"):
-            about = self._code_list(cur, "a person code")
-        return Question(kw.line, code, fact_type, label, about)
+        got: dict = {}
+
+        def about(tok):
+            self._once(got, "about", tok)
+            got["about"] = self._code_list(cur, "a person code")
+
+        def on(tok):
+            self._once(got, "start", tok)
+            got["start"] = self._date(cur, allow_written=False)
+
+        def until(tok):
+            self._once(got, "end", tok)
+            got["end"] = self._date(cur, allow_written=False)
+
+        self._clauses(cur, {"about": about, "on": on, "until": until},
+                      "'about', 'on' or 'until'")
+        return Question(kw.line, code, fact_type, label, **got)
 
     def _conclude(self, cur, kw, code, in_block):
         tok = cur.peek()
