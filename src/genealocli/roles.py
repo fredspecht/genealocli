@@ -55,6 +55,7 @@ RELATIONSHIP = "Relationship"
 FACT_TYPE_ROLES = {
     "Birth": ("Child", "Witness", "Declarant", "Officiant"),
     "Baptism": ("Baptized", "Witness", "Officiant"),
+    "Banns": ("Husband", "Wife", "Witness", "Officiant"),
     "Marriage": ("Husband", "Wife", "Witness", "Officiant"),
     "Death": ("Deceased", "Witness", "Declarant", "Officiant"),
     "Burial": ("Deceased", "Witness", "Declarant", "Officiant"),
@@ -94,7 +95,8 @@ def sync(conn: sqlite3.Connection) -> None:
     for old, new in _RENAMED.items():
         if not conn.execute("SELECT 1 FROM role WHERE label = ?", (new,)).fetchone():
             conn.execute("UPDATE role SET label = ? WHERE label = ?", (new, old))
-    # fact types added after the creation of a base (Judgment, grammar 0.25)
+    # fact types added after the creation of a base (Judgment, grammar 0.25;
+    # Banns, grammar 0.36)
     for label in FACT_TYPE_ROLES:
         if not conn.execute("SELECT 1 FROM fact_type WHERE label = ?", (label,)).fetchone():
             conn.execute("INSERT INTO fact_type (label) VALUES (?)", (label,))

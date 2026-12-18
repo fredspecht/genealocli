@@ -156,7 +156,7 @@ def test_completion_offers_no_clause_after_person():
     assert items("set default questions ")[:1] == ["none"]
     assert "default" not in items("set default questions ")
     assert "Name" not in items("set default questions Name, ")
-    assert items("set default questions B") == ["Baptism", "Birth", "Burial"]
+    assert items("set default questions B") == ["Banns", "Baptism", "Birth", "Burial"]
 
 
 # ------------------------------------------------------------------ web console

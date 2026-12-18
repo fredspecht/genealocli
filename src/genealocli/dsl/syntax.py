@@ -432,7 +432,7 @@ KEYWORDS = frozenset("""
     sources places citations questions evidences
     set default none
     undo redo
-    born baptized married died buried named worked lived testified sued judged
+    born baptized announced married died buried named worked lived testified sued judged
     confirm abandon reopen hypotheses
     search for dated found nothing pending unavailable close suspend searches todo
 """.split())
@@ -440,12 +440,15 @@ KEYWORDS = frozenset("""
 SEARCH_RESULTS = ("found", "nothing", "pending", "unavailable")
 
 # Verbs of the evidence lines of a mention block: verb -> (fact type, role of
-# the subject, role of the object or None). `married` and `sued` take an
-# object (`married @anne`, `sued @hans`); `married @jean as Husband` gives the
-# role of the object, the subject taking the other one.
+# the subject, role of the object or None). `married`, `announced` (the
+# publication of the banns of a marriage) and `sued` take an object
+# (`married @anne`, `announced @anne`, `sued @hans`); `married @jean as
+# Husband` (or `announced @jean as Husband`) gives the role of the object,
+# the subject taking the other one.
 VERBS = {
     "born": ("Birth", "Child", None),
     "baptized": ("Baptism", "Baptized", None),
+    "announced": ("Banns", "Husband", "Wife"),
     "married": ("Marriage", "Husband", "Wife"),
     "died": ("Death", "Deceased", None),
     "buried": ("Burial", "Deceased", None),
@@ -1268,7 +1271,7 @@ class _Parser:
                 self.err(f"the subject {subject} cannot be its own '{verb}' object", kw)
             if cur.is_word(cur.peek(), "as"):
                 as_tok = cur.next()
-                if verb != "married":
+                if verb not in ("married", "announced"):
                     self.err(f"unexpected 'as' after the object of '{verb}'", as_tok)
                 role_tok = cur.peek()
                 role = cur.name("Husband or Wife")

@@ -1223,7 +1223,7 @@ class Executor:
             " ORDER BY id_person COLLATE code_order", (qid,))]
         allowed = FACT_TYPE_ROLES.get(label, ())
         out = []
-        if label == "Marriage":
+        if label in ("Marriage", "Banns"):
             for pid in persons:
                 sex = queries.person_sex(self.conn, pid)["value"]
                 role = {"M": "Husband", "F": "Wife"}.get(sex)
