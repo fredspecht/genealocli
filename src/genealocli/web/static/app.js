@@ -1030,9 +1030,9 @@ function lifeLines(d) {
     const seen = others.find((x) => x.code === o.code);
     if (seen) { seen.labels.push(o.label); seen.links.push(o); } else others.push({ ...o, labels: [o.label], links: [o] });
   }
-  // the person's own facts (the marriages come from the unions)
+  // the person's own facts (the marriages and banns come from the unions)
   const own = [...new Set(d.questions.map((q) => q.fact_type))]
-    .filter((t) => !["Name", "Marriage"].includes(t))
+    .filter((t) => !["Name", "Marriage", "Banns"].includes(t))
     .map((t) => keyFact(d.questions, t, d.code)).filter((x) => x && x.k.start && dateParts(x.k.start))
     .map(({ k, q }) => ({ type: q.fact_type, date: period(k.start, k.end), at: dateParts(k.start), place: k.place && k.place.label, status: k.status }));
   const ownOf = (types) => types.map((t) => own.find((e) => e.type === t)).find(Boolean) || null;
@@ -1042,7 +1042,15 @@ function lifeLines(d) {
   const meLine = f.line || { birth: ownOf(["Birth", "Baptism"]), death: ownOf(["Death", "Burial"]) };
   const me = { code: d.code, name: d.name, birth: withAt(meLine.birth), death: withAt(meLine.death) };
   const lineOf = (p) => p.line || p;
-  const marriages = f.unions.map((u) => u.marriage).filter((m) => m && m.date && dateParts(m.date));
+  // the date of a union: its dated marriage conclusion, else its dated
+  // banns conclusion (publication des bans), else its marriage evidence
+  const unionDate = (u) => {
+    const m = u.marriage, b = u.banns;
+    if (m && m.from === "conclusion" && m.date && dateParts(m.date)) return { ...m, type: "Marriage" };
+    if (b && b.date && dateParts(b.date)) return { ...b, type: "Banns" };
+    return m ? { ...m, type: "Marriage" } : null;
+  };
+  const marriages = f.unions.map(unionDate).filter((m) => m && m.date && dateParts(m.date));
 
   const everyone = [...f.parents, ...f.siblings, me, ...f.unions.flatMap((u) => [u.spouse, ...u.children]), ...others].filter(Boolean);
   const years = [...everyone.flatMap((p) => [lineOf(p).birth, lineOf(p).death]), ...marriages, ...own]
@@ -1120,7 +1128,7 @@ function lifeLines(d) {
   // the person's own line comes first, out of any group (never folded)
   const rows = [row(famLink(d.code, d.name || "(aucun nom conclu)"), [...bar(me, true),
     ...own.map((e) => dot(e.at, e.status !== "retained" ? "proposed" : "", `${fr(e.type)} ${e.date}`)),
-    ...marriages.map((m) => dot(dateParts(m.date), m.status && m.status !== "retained" ? "proposed" : "", `${fr("Marriage")} ${m.date}`))], "me")];
+    ...marriages.map((m) => dot(dateParts(m.date), m.status && m.status !== "retained" ? "proposed" : "", `${fr(m.type)} ${m.date}`))], "me")];
   if (f.parents.length) {
     rows.push(group("Parents"));
     f.parents.forEach((p) => rows.push(row(who(p), bar(p))));
@@ -1131,11 +1139,11 @@ function lifeLines(d) {
       const r = u.spouse ? row(who(u.spouse), bar(u.spouse))
         : row(el("span", { class: "dim" }, "autre parent inconnu"), null);
       r.classList.add("spouse");
-      const m = u.marriage;
+      const m = unionDate(u);
       const mUnsure = !m ? null : m.from === "evidence" ? "preuve seule" : m.status && m.status !== "retained" ? fr(m.status) : null;
-      if (m && m.date && dateParts(m.date)) r.lastChild.append(dot(dateParts(m.date), mUnsure ? "proposed" : "", `${fr("Marriage")} ${m.date}`),
+      if (m && m.date && dateParts(m.date)) r.lastChild.append(dot(dateParts(m.date), mUnsure ? "proposed" : "", `${fr(m.type)} ${m.date}`),
         el("span", { class: "ll-marriage", style: `left:${x(dateParts(m.date))}` },
-          "x ", el("span", { class: "ll-d" }, m.date), m.place ? el("span", { class: "ll-pl" }, `, ${m.place}`) : null,
+          m.type === "Banns" ? "bans " : "x ", el("span", { class: "ll-d" }, m.date), m.place ? el("span", { class: "ll-pl" }, `, ${m.place}`) : null,
           mUnsure ? el("span", { class: "ll-unsure" }, ` (${mUnsure})`) : null));
       else if (u.spouse) r.lastChild.append(el("span", { class: "ll-marriage left" }, "sans mariage connu"));
       rows.push(r);
