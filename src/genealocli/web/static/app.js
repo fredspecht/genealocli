@@ -1095,7 +1095,9 @@ function lifeLines(d) {
     : x.status && x.status !== "retained" ? badges(x.status, x.confidence) : null;
   const who = (p) => [famLink(p.code, famName(p)), linkMark(p)];
   // a group title folds or unfolds its rows; folded, it gives their number
-  const group = (title) => {
+  // Fratrie and Autres liens start folded (folded once the chart is measured)
+  const foldAtStart = [];
+  const group = (title, folded = false) => {
     const g = cur = title;
     const head = el("div", { class: "ll-row group", "data-head": g, role: "button", tabindex: "0", "aria-expanded": "true",
       title: "Cliquer pour plier ou déplier",
@@ -1111,6 +1113,7 @@ function lifeLines(d) {
       // the persons it hides (a spouse and their children count each)
       head.querySelector(".ll-count").textContent = folded ? ` (${hidden.length})` : "";
     };
+    if (folded) foldAtStart.push(toggle);
     return head;
   };
 
@@ -1140,12 +1143,12 @@ function lifeLines(d) {
     });
   }
   if (f.siblings.length) {
-    rows.push(group("Fratrie"));
+    rows.push(group("Fratrie", true));
     f.siblings.forEach((p) => rows.push(row(who(p), bar(p), p.mention ? "mention" : "")));
   }
   // the other links (godfather, uncle…), as seen from the person: « filleul de »
   if (others.length) {
-    rows.push(group("Autres liens"));
+    rows.push(group("Autres liens", true));
     others.forEach((o) => {
       // the mark of the best of its links
       const best = o.links.find((l) => l.status === "retained") || o.links.find((l) => l.status) || o.links[0];
@@ -1175,6 +1178,8 @@ function lifeLines(d) {
     chart.querySelectorAll(".ll-text").forEach((t) => {
       if (t.offsetLeft + t.offsetWidth > t.parentElement.clientWidth) { t.style.left = "auto"; t.style.right = "0"; }
     });
+    // folded only now, so that their names and texts were measured (before the first paint)
+    foldAtStart.forEach((toggle) => toggle());
   });
   return chart;
 }
