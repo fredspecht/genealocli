@@ -178,8 +178,8 @@ check("worked and lived", [e.fact_type for e in parse('M1:\n worked as "x"\n liv
                            .statements[0].items] == ["Occupation", "Residence"])
 check("subject age", parse("@p:\n buried age 60y on 1665").statements[0].items[0].ages
       == (MentionAge("@p", 60),))
-check("every verb", {VERBS[v][0] for v in VERBS} == {"Birth", "Baptism", "Marriage", "Death",
-      "Burial", "Name", "Occupation", "Residence", "Judgment"})
+check("every verb", {VERBS[v][0] for v in VERBS} == {"Birth", "Baptism", "Banns", "Marriage",
+      "Death", "Burial", "Name", "Occupation", "Residence", "Judgment"})
 
 
 

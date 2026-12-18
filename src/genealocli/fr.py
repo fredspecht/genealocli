@@ -25,6 +25,7 @@ LABELS = {
     "Birth": "Naissance", "Baptism": "Baptême", "Marriage": "Mariage", "Death": "Décès",
     "Burial": "Inhumation", "Name": "Nom", "Occupation": "Profession",
     "Residence": "Résidence", "Judgment": "Jugement", "Relationship": "Relation",
+    "Banns": "Publication des bans",
     # roles
     "Child": "enfant", "Father": "père", "Mother": "mère", "Husband": "époux",
     "Wife": "épouse", "Deceased": "défunt", "Witness": "témoin", "Godfather": "parrain",

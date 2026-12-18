@@ -137,7 +137,7 @@ def test_completion_in_blocks(base):
     assert _texts("from Q1:\n    ", base) == ["new"]
     assert _texts("from Q1:\n    new ", base) == ["conclusion", "hypothesis", "note", "search"]
     verbs = _texts("from C1:\n    M1:\n        ", base)
-    assert verbs == ["baptized", "born", "buried", "died", "is", "judged", "lived", "married",
+    assert verbs == ["announced", "baptized", "born", "buried", "died", "is", "judged", "lived", "married",
                      "named", "sued", "testified", "worked"]
     assert _texts("from C1:\n    M1:\n        bu", base) == ["buried"]
     roles = _texts("from C1:\n    M1:\n        E9 = born M2 as ", base, kind="rôle")

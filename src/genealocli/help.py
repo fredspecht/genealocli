@@ -283,6 +283,7 @@ TOPICS = (
               'verbe               type de fait   rôle du sujet\n'
               'born                Birth          Child\n'
               'baptized            Baptism        Baptized\n'
+              'announced MENTION   Banns          Husband (MENTION : Wife)\n'
               'married MENTION     Marriage       Husband (MENTION : Wife)\n'
               'died                Death          Deceased\n'
               'buried              Burial         Deceased\n'
@@ -297,10 +298,11 @@ TOPICS = (
             "bloc de sa citation (ou seul, par le code de la mention). Chaque ligne "
             "du bloc est une preuve et commence par un verbe, qui donne le type de "
             "fait et le rôle de la mention du bloc, le sujet : buried fait une "
-            "inhumation (Burial) dont le sujet est le défunt (Deceased). married et "
-            "sued prennent une deuxième mention : @jean: married @anne fait de Jean "
-            "l'époux et d'Anne l'épouse ; @anne: married @jean as Husband part de "
-            "l'épouse. worked as \"tisserand\" donne la profession, lived at \"Barr\" "
+            "inhumation (Burial) dont le sujet est le défunt (Deceased). married, "
+            "announced et sued prennent une deuxième mention : @jean: married @anne "
+            "fait de Jean l'époux et d'Anne l'épouse ; @anne: married @jean as Husband "
+            "part de l'épouse. announced est la publication des bans (Banns) d'un "
+            "mariage, avec les mêmes rôles : @jean: announced @anne. worked as \"tisserand\" donne la profession, lived at \"Barr\" "
             "le lieu. Les autres personnes du fait (témoin, déclarant, officiant…) "
             "s'écrivent MENTION as ROLE (help roles) ; les liens de famille (père, "
             "mère, conjoint, parrain…) s'écrivent MENTION as LIEN, vers le sujet, ou "
@@ -314,7 +316,7 @@ TOPICS = (
             "elle répond directement à la question. La date peut garder sa forme "
             "écrite (written), le lieu reste du texte libre. age donne l'âge que le "
             "document attribue à la dernière mention nommée : le sujet (ou la "
-            "mention de married et sued) juste après le verbe, sinon la mention de "
+            "mention de married, announced et sued) juste après le verbe, sinon la mention de "
             "la dernière clause MENTION as … ; en années (60y), mois (10m) et jours "
             "(5d), seuls ou combinés dans cet ordre (57y10m5d), un âge par mention "
             "et par preuve. Quand la mention a sa personne (new person from, identify … "
@@ -333,6 +335,10 @@ TOPICS = (
            '    @jean:\n'
            '        married @marie age 21y on 18/06/1955 at "Ittenheim" primary direct\n'
            '            @jean as Husband age 25y',
+           'from C4:\n'
+           '    mentions @jean, @marie\n'
+           '    @jean:\n'
+           '        announced @marie on 02/06/1955 at "Ittenheim" primary direct',
            'from C3:\n'
            '    mentions @peter, @anna, @hans\n'
            '    @peter:\n'
@@ -341,8 +347,8 @@ TOPICS = (
        ),
        see=("mention", "roles", "relations", "dates", "attributes", "values", "conclusion"),
        aliases=("verbes", "verbe", "preuve", "preuves", "fait", "faits", "naissance",
-                "baptême", "mariage", "décès", "inhumation", "primary", "secondary",
-                "direct", "indirect", "âge", "age", "born", "baptized", "married",
+                "baptême", "mariage", "bans", "publication", "décès", "inhumation", "primary", "secondary",
+                "direct", "indirect", "âge", "age", "born", "baptized", "announced", "married",
                 "died", "buried", "named", "worked", "lived", "testified", "sued",
                 "judged")),
 
@@ -761,7 +767,7 @@ TOPICS = (
             "à défaut son inhumation, puis la chronologie de sa famille en lignes de vie), chaque question qui "
             "la concerne (dont ses questions de nom) avec ses conclusions et les preuves "
             "pour et contre, puis les mentions qui lui sont rattachées (avec leur citation). Les questions sont triées par type : Name, Birth, Baptism, "
-            "Marriage, Death, Burial, puis les autres types ; à type égal, dans l'ordre "
+            "Banns, Marriage, Death, Burial, puis les autres types ; à type égal, dans l'ordre "
             "de création. see S1 affiche la fiche d'une source : son titre, son type, "
             "sa classification, son dépôt, sa référence, un bouton « consulter ↗ » en haut à droite qui ouvre son url, ses citations (référence, début du "
             "texte, nombre de mentions et de preuves), puis les personnes identifiées par "
@@ -952,8 +958,9 @@ TOPICS = (
             "n'est pas permis pour le type de fait est refusé, avec la liste des "
             "rôles permis (pour une conclusion, le type est celui de la question). "
             "Tab ne propose que les rôles du fait en cours. Le sujet d'un fait (Child, "
-            "Baptized, Deceased, Husband et Wife d'un mariage, Holder) en fait un fait "
-            "de sa vie ; Husband et Wife d'un mariage forment un couple et donnent le "
+            "Baptized, Deceased, Husband et Wife d'un mariage ou d'une publication des "
+            "bans, Holder) en fait un fait de sa vie ; Husband et Wife d'un mariage "
+            "ou d'une publication des bans (Banns) forment un couple et donnent le "
             "sexe de la mention. Witness, Declarant, Officiant et les rôles d'un "
             "jugement (Judgment : Plaintiff demandeur, Defendant défendeur, Witness "
             "témoin, Judge juge) ne créent aucun lien familial. Les liens de famille ne "
@@ -1101,7 +1108,7 @@ STATEMENT_TOPIC = {
     "retain": "retain", "reject": "retain", "propose": "retain", "link": "link",
     "list": "list", "see": "see", "find": "find", "set": "set", "verbs": "verbs",
     "undo": "undo", "redo": "undo",
-    **{verb: "verbs" for verb in ("born", "baptized", "married", "died", "buried", "named",
+    **{verb: "verbs" for verb in ("born", "baptized", "announced", "married", "died", "buried", "named",
                                   "worked", "lived", "testified", "sued", "judged")},
 }
 
@@ -1118,6 +1125,7 @@ KEYWORD_DOC = {
     "mentions": "plusieurs mentions : mentions @a, @b",
     "born": "preuve de naissance (Birth) : le sujet est l'enfant",
     "baptized": "preuve de baptême (Baptism) : le sujet est le baptisé",
+    "announced": "publication des bans (Banns) : announced @future épouse",
     "married": "preuve de mariage (Marriage) : married @épouse",
     "died": "preuve de décès (Death) : le sujet est le défunt",
     "buried": "preuve d'inhumation (Burial) : le sujet est le défunt",

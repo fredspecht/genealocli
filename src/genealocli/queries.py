@@ -41,7 +41,7 @@ _PERSON_QUESTIONS = (
 
 # Order of the questions of a person (see P, list questions of P): by
 # priority of their fact type, then in creation order. Other types come last.
-QUESTION_PRIORITY = ("Name", "Birth", "Baptism", "Marriage", "Death", "Burial", "Relationship")
+QUESTION_PRIORITY = ("Name", "Birth", "Baptism", "Banns", "Marriage", "Death", "Burial", "Relationship")
 _QUESTION_ORDER = (
     " ORDER BY CASE ft.label "
     + " ".join(f"WHEN '{t}' THEN {i}" for i, t in enumerate(QUESTION_PRIORITY, 1))
@@ -1450,7 +1450,7 @@ def source_sheet(conn: sqlite3.Connection, source_id: str, code: str,
 
 def question_fact_types(conn: sqlite3.Connection) -> list:
     """[(label, is_default)] of every fact type, in the order of the questions
-    of a person: Name, Birth, Baptism, Marriage, Death, Burial, then the others."""
+    of a person: Name, Birth, Baptism, Banns, Marriage, Death, Burial, then the others."""
     rows = conn.execute(
         "SELECT label, default_question FROM fact_type ft"
         " ORDER BY CASE ft.label "
