@@ -36,7 +36,7 @@ from ..fr import LABELS
 from ..assist import complete, hint_topic, signature
 from ..database import CODED_TABLES, resolve
 from ..queries import linked_mentions
-from ..dsl.syntax import KEYWORDS, console_command
+from ..dsl.syntax import KEYWORDS, console_command, in_triple_string, mask_triple_strings
 from ..executor import DslError, DslSyntaxError, Executor
 from ..help import help_for, is_help_command
 from ..highlight import Code, Confidence, Date, GenealogyDslLexer, Label, MetaCommand, Status
@@ -80,8 +80,11 @@ def find_command(text: str) -> Optional[str]:
 
 
 def is_complete(text: str) -> bool:
-    """A block ends with an empty line."""
-    lines = text.split("\n")
+    """A block ends with an empty line; a string between triple quotes (a
+    transcription) is not complete until its closing quotes."""
+    if in_triple_string(text):
+        return False
+    lines = mask_triple_strings(text).split("\n")
     if not any(line.rstrip().endswith(":") for line in lines):
         return True
     return len(lines) > 1 and lines[-1].strip() == ""

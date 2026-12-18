@@ -293,7 +293,7 @@ a.ext-button .ext-arrow { font-size: var(--fs-sm); }
 .because::before { content: "“"; }
 .because::after { content: "”"; }
 
-.transcription { margin: .4rem 0 0; font-style: italic; }
+.transcription { margin: .4rem 0 0; font-style: italic; white-space: pre-wrap; }
 .transcription::before { content: "“"; }
 .transcription::after { content: "”"; }
 .evidence-item .label { font-weight: 600; }

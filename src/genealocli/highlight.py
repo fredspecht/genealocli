@@ -44,6 +44,8 @@ class GenealogyDslLexer(RegexLexer):
             (r"^\.[a-z]+.*$", MetaCommand),                  # console commands (.help, .load)
             (r"(?im)^(?:pin|unpin(?:[ \t]+all)?)(?=[ \t]*$)", Keyword),  # console commands
             (r"\s+", Whitespace),
+            (r'"""[\s\S]*?"""', String),                   # transcription on several lines
+            (r'"""[\s\S]*', String),                         # ... still being typed
             (r'"(?:[^"\\\n]|\\.)*"', String),
             (r'"[^\n]*', Error),                               # unterminated string
             (r"@[A-Za-z][A-Za-z0-9_-]*", Code),                # local names (@fred)

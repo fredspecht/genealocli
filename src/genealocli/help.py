@@ -153,12 +153,25 @@ TOPICS = (
        syntax='[@nom =] new citation of SOURCE [locator "emplacement"] [text "transcription"] [:]\n'
               '\n'
               'dans le bloc d\'une source (sans of) :\n'
-              '    [@nom =] new citation [locator "emplacement"] [text "transcription"] [:]',
+              '    [@nom =] new citation [locator "emplacement"] [text "transcription"] [:]\n'
+              '\n'
+              'transcription sur plusieurs lignes, entre triples guillemets :\n'
+              '    text """\n'
+              '        première ligne\n'
+              '        deuxième ligne\n'
+              '        """',
        text="Une citation désigne un endroit précis d'une source : locator dit où "
             "(page, numéro d'acte), text recopie ce qu'on y lit. Hors bloc, of SOURCE "
             "est obligatoire. Dans le bloc d'une source, la citation lui est rattachée et "
             "s'écrit sans of. Terminée par « : », la création ouvre le bloc de la "
-            "citation, où se saisissent ses mentions et ses preuves.",
+            "citation, où se saisissent ses mentions et ses preuves. "
+            "Une transcription qui garde ses retours à la ligne s'écrit entre triples "
+            "guillemets \"\"\" … \"\"\" : le texte peut alors courir sur plusieurs lignes et "
+            "contenir des guillemets simples sans échappement. Les lignes vides juste après "
+            "les guillemets ouvrants et juste avant les fermants sont ignorées, de même que "
+            "l'indentation commune aux lignes du texte. Dans la console, Entrée passe à la "
+            "ligne tant que les guillemets ne sont pas refermés. Les triples guillemets "
+            "valent partout où une chaîne est attendue (note, because…).",
        examples=(
            'new citation of S1 locator "acte n° 1234" '
            'text "Frédéric Specht, né le 31 mai 1986 à Strasbourg"',
@@ -167,6 +180,11 @@ TOPICS = (
            '        mentions @m\n'
            '        @m:\n'
            '            baptized on 20/10/1986 primary direct',
+           'new citation of S1 locator "folio 12 v°" text """\n'
+           '    L\'an mil sept cent quatre-vingt-six, le vingt octobre,\n'
+           '    a été baptisé Jean, fils légitime de Joseph Specht\n'
+           '    et d\'Anne Roth, son épouse.\n'
+           '    """',
            'list citations of S1',
        ),
        see=("source", "from", "mention", "verbs"),
@@ -1044,7 +1062,9 @@ TOPICS = (
               'unpin all         retire toutes les épingles',
        text="Entrée exécute une instruction d'une ligne. Une ligne qui finit par : "
             "(new source \"…\": ou from S1:) ouvre un bloc : Entrée passe alors à la ligne, indentée, et "
-            "une ligne vide exécute le tout. Maj+Entrée "
+            "une ligne vide exécute le tout. Entre triples guillemets (une transcription "
+            "sur plusieurs lignes, help citation), Entrée passe à la ligne jusqu'aux "
+            "guillemets fermants. Maj+Entrée "
             "insère une ligne de continuation. Tab complète selon la position : "
             "mots-clés valides à cet endroit, codes et noms @ du bon type, types de faits et "
             "rôles. La ligne sous la saisie rappelle la syntaxe de l'instruction en cours. "
