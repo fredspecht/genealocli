@@ -180,13 +180,10 @@ TOPICS = (
             "at LIEU dans une conclusion. Une preuve garde au contraire le lieu tel "
             "qu'écrit (at \"texte\"). in rattache le lieu à un lieu parent, coords "
             "donne latitude et longitude en degrés décimaux. Code attribué : L1, L2…\n\n"
-            "Partout où un code de lieu est attendu (at LIEU d'une conclusion ou d'une "
-            "hypothèse, in LIEU_PARENT), on peut taper le nom du lieu au lieu de son code : "
-            "dès les premières lettres (at stras, at \"saint pi), le menu propose les lieux "
-            "dont le nom, avec celui des lieux qui le contiennent, a tous les mots tapés, "
-            "sans casse ni accents (at ittenheim bas-rhin). Entrée ou un clic remplace les "
-            "mots tapés par le code choisi. Un début de code (L, L1) ou un nom @ garde la "
-            "complétion des codes, qui montre aussi le nom de chaque lieu.",
+            "Là où un code de lieu est attendu (at LIEU, in LIEU_PARENT), on peut taper "
+            "le nom du lieu (at stras, at ittenheim bas-rhin) : le menu propose les lieux "
+            "dont le nom, avec celui des lieux qui le contiennent, a tous les mots tapés ; "
+            "le choix met leur code (help find).",
        examples=(
            'new place "Strasbourg" type municipality coords 48.5734 7.7521',
            '@bas_rhin = new place "Bas-Rhin" type department\n'
@@ -481,8 +478,9 @@ TOPICS = (
             "de Joseph Specht », créée si besoin), ou la preuve s'ajoute à la "
             "conclusion qui dit déjà ce lien (help relations). Le "
             "message de création dit ce qui a été repris. Ici at désigne un lieu "
-            "normalisé (code L…), pas un texte ; taper son nom après at (at stras) "
-            "propose les lieux trouvés et met le code choisi (help place).",
+            "normalisé (code L…), pas un texte. Partout, un code peut se chercher par "
+            "son nom : at stras, supported by naissance jean, P1 as Father of michel "
+            "(help find).",
        examples=(
            'from Q1:\n'
            '    new conclusion retained proved supported by E1, E3\n'
@@ -784,7 +782,7 @@ TOPICS = (
        aliases=("afficher", "dossier", "fiche", "voir")),
 
     _T("find", "find : chercher en direct une personne, une mention, une source ou une citation", "Requêtes",
-       "recherche en direct dans le menu de la complétion, résultats groupés par type",
+       "recherche en direct dans le menu de la complétion ; un code se cherche aussi par son nom",
        signature="find MOTS   (choisir un résultat dans le menu)",
        syntax="find MOTS",
        text="find cherche pendant la frappe : dès les premières lettres, le menu de la "
@@ -800,7 +798,24 @@ TOPICS = (
             "référence et son dépôt, pour une citation sa source et le passage trouvé. "
             "Haut et Bas choisissent, Entrée ou un clic ouvre la fiche (see person P1, "
             "see mention M3…), Échap ferme le menu. Au plus 20 résultats par groupe. "
-            "Envoyée telle quelle, find dit seulement combien de résultats il y a.",
+            "Envoyée telle quelle, find dit seulement combien de résultats il y a.\n\n"
+            "Un code se cherche de la même façon partout où une instruction l'attend : "
+            "au lieu du code, taper des mots (at stras, about spe, supported by naissance "
+            "jean, identify mention muller, retain mention M1 as jean mul, from naissance "
+            "jean, P1 as Father of michel). Le menu propose les objets du type attendu qui "
+            "contiennent tous les mots, groupés par type quand plusieurs sont permis ; Entrée "
+            "ou un clic remplace les mots tapés par le code choisi, et la saisie continue. "
+            "On cherche une personne par ses noms, une mention par son nom écrit, une source "
+            "par son titre, sa référence ou son dépôt, une citation par sa référence ou sa "
+            "transcription, un lieu par son nom et ceux des lieux qui le contiennent, une "
+            "question, une conclusion ou une hypothèse par le libellé de sa question (et sa "
+            "justification, sa note, son lieu), une preuve par son type de fait (en anglais "
+            "ou en français), les noms écrits de ses mentions, son lieu écrit, sa citation "
+            "et sa source, une démarche par sa source, son objet et la partie examinée, une "
+            "note par son texte. Dans un bloc from C1:, seules les mentions de la citation "
+            "sont proposées. Un début de code (P, P1) ou un nom @ garde la complétion des "
+            "codes, qui montre le nom de chacun. see n'accepte qu'un code : pour trouver une "
+            "fiche, c'est find.",
        examples=("find specht", "find jean mul", "find ittenheim"),
        see=("see", "console", "list"),
        aliases=("chercher", "recherche", "rechercher", "trouver")),
@@ -1033,7 +1048,7 @@ TOPICS = (
             "insère une ligne de continuation. Tab complète selon la position : "
             "mots-clés valides à cet endroit, codes et noms @ du bon type, types de faits et "
             "rôles. La ligne sous la saisie rappelle la syntaxe de l'instruction en cours. "
-            "Recherche : find suivi de mots (find jean mul) propose aussitôt, dans le menu de la complétion, les personnes, mentions, sources et citations qui les contiennent, groupées par type ; Haut et Bas choisissent, Entrée ou un clic affiche la fiche choisie, Échap ferme le menu (help find). De même, là où un code de lieu est attendu (at, in), taper le nom du lieu (at stras) propose les lieux trouvés ; le choix met leur code (help place). "
+            "Recherche : find suivi de mots (find jean mul) propose aussitôt, dans le menu de la complétion, les personnes, mentions, sources et citations qui les contiennent, groupées par type ; Haut et Bas choisissent, Entrée ou un clic affiche la fiche choisie, Échap ferme le menu (help find). De même, partout où un code est attendu, taper des mots à sa place (at stras, about spe, supported by naissance jean) propose aussitôt les objets du bon type trouvés ; le choix met leur code (help find). "
             "Haut et Bas parcourent l'historique. Les codes sont "
             "cliquables, comme les exemples de l'aide, et on peut déposer un fichier "
             ".gen sur la page. pin déplace le résultat de la dernière commande dans le "

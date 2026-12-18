@@ -154,45 +154,210 @@ def find_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Opti
             "word": text[start:pos], "items": items, "search": True}
 
 
-# `at saint pi`, `in bas-rhin`: a place sought by its name where a place
-# code is expected (conclusion, hypothesis, parent of a place).
-_PLACE_SEARCH = re.compile(r'(?:^|\s)(?:at|in)\s+((?:"[^"\n]*"?)|[^\s"][^"\n]*)$', re.I)
+# Where the grammar expects a code, the words typed instead are a search
+# by name (`at saint pi`, `supported by naissance jean`, `retain mention M1
+# as jean mul`); choosing a result puts its code in place of the words.
 _CODE_LIKE = re.compile(r"@|[A-Za-z]+\d+$")
+_SEARCH_GROUP = {"person": "Personnes", "mention": "Mentions", "source": "Sources",
+                 "citation": "Citations", "place": "Lieux", "question": "Questions",
+                 "evidence": "Preuves", "conclusion": "Conclusions",
+                 "hypothesis": "Hypothèses", "search": "Démarches", "note": "Notes"}
 
 
-def place_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Optional[dict]:
-    """The places offered while their name is typed after `at` or `in`, where
-    the grammar expects a place code: {'start', 'end', 'word', 'items',
-    'search'}; choosing one puts its code in place of the words typed. None
-    when the cursor is not on such a search: a code being typed (`L`, `L1`,
-    `@barr`) keeps the completion of codes."""
+def _code_kinds(prefix: str) -> Optional[tuple]:
+    """Kinds of the codes that the grammar expects right after `prefix`, or
+    None when it expects no code there. A participant (`CODE as ROLE`) is a
+    person, or a mention in an evidence."""
+    if not _valid_before(prefix):
+        return None
+    any_word = _valid(prefix, _PROBE)
+    if any_word and _valid(prefix, "sources"):
+        return None                       # a name (fact type, role…)
+    if any_word:
+        expected = _expected(prefix)
+        for needle, kinds in _EXPECTED_KINDS:
+            if needle in expected:
+                return _link_target(prefix, kinds)
+        lst = _LIST_TAIL.search(prefix)
+        if lst:
+            return ("evidence",) if lst.group(1).lower() == "by" else ("person",)
+    if (_valid(prefix + _PROBE + " as ", "Child") and not _IDENTIFICATION.search(prefix)):
+        return ("mention",) if current_statement(prefix + _PROBE) in VERBS else ("person",)
+    return None
+
+
+_LABEL_SQL = {
+    "place": "SELECT code, label FROM place",
+    "question": "SELECT code, label FROM question",
+    "source": "SELECT code, title FROM source",
+    "citation": "SELECT code, locator FROM citation WHERE locator IS NOT NULL",
+    "mention": "SELECT id_mention, TRIM(COALESCE(given_name, '') || ' ' || COALESCE(family_name, ''))"
+               " FROM v_mention_name",
+    "person": "SELECT id_person, TRIM(COALESCE(given_name, '') || ' ' || COALESCE(family_name, ''))"
+              " FROM v_person_name WHERE status <> 'rejected' ORDER BY status = 'retained'",
+}
+
+
+def _code_labels(conn, kinds) -> dict:
+    """{code: name} for the codes of these kinds, shown in the completion."""
+    out: dict = {}
+    for kind in kinds:
+        if kind in _LABEL_SQL:
+            out.update((c, _cut(n, 50)) for c, n in conn.execute(_LABEL_SQL[kind]) if n)
+    return out
+
+
+_OF_END = re.compile(r"\bof\s*$", re.I)
+
+
+def _link_target(prefix: str, kinds: tuple) -> tuple:
+    """`P1 as Father of …`: in a conclusion or an hypothesis the link joins
+    two persons (the parser says "mention code" for every link)."""
+    if kinds == ("mention",) and _OF_END.search(prefix):
+        stmt = current_statement(prefix + _PROBE)
+        if stmt not in VERBS and stmt != "is" and stmt is not None:
+            return ("person",)
+    return kinds
+
+
+def _block_citation(prefix: str, names: Optional[dict]) -> Optional[str]:
+    """The citation of the `from C1:` block that holds the cursor, if any."""
+    lines = prefix.split("\n")
+    indent = _indent(lines[-1]) if lines[-1].strip() else len(lines[-1])
+    for line in reversed(lines[:-1]):
+        if line.strip() and _indent(line) < indent:
+            m = _FROM_LINE.match(line)
+            if m:
+                return normalize_code((names or {}).get(m.group(1), m.group(1)))
+            indent = _indent(line)
+    return None
+
+
+def _found_items(conn, kind: str, query: str) -> list:
+    """The completion items of the objects of a kind found by `query`."""
+    from . import queries as q     # late import: queries is heavy
+    from .fr import fr
+    items = []
+    if kind == "person":
+        items = [_person_item(x) for x in q.find_persons(conn, query)]
+        for it in items:
+            it.pop("run", None)
+    elif kind == "mention":
+        for x in q.find_mentions(conn, query):
+            who = ", ".join(f"{p['code']} {p['name'] or ''}".strip() for p in x["persons"])
+            items.append({"text": x["code"], "kind": kind, "name": x["name"],
+                          "meta": " · ".join(filter(None, (_cut(x["locator"] or x["citation"], 30),
+                                                           _cut(x["source"], 40),
+                                                           f"→ {who}" if who else None)))})
+    elif kind == "source":
+        items = [{"text": x["code"], "kind": kind, "name": _cut(x["title"], 70),
+                  "meta": " · ".join(filter(None, (_cut(x["reference"], 30), _cut(x["repository"], 40))))}
+                 for x in q.find_sources(conn, query)]
+    elif kind == "citation":
+        items = [{"text": x["code"], "kind": kind, "name": _cut(x["locator"] or x["text"], 50),
+                  "meta": " · ".join(filter(None, (_cut(x["source"], 40),
+                                                   x["text"] and x["locator"] and _cut(x["text"], 60))))}
+                 for x in q.find_citations(conn, query)]
+    elif kind == "place":
+        items = [{"text": x["code"], "kind": kind, "name": x["label"],
+                  "meta": " · ".join(filter(None, (x["type"], ", ".join(x["path"]))))}
+                 for x in q.find_places(conn, query)]
+    elif kind == "question":
+        items = [{"text": x["code"], "kind": kind, "name": _cut(x["label"], 60),
+                  "meta": {"closed": "close", "suspended": "suspendue"}.get(x["state"], "")}
+                 for x in q.find_questions(conn, query)]
+    elif kind == "evidence":
+        items = [{"text": x["code"], "kind": kind,
+                  "name": " · ".join(filter(None, (fr(x["fact"]), _cut(", ".join(x["names"]), 40)))),
+                  "meta": " · ".join(filter(None, (x["citation"] + (f" {_cut(x['locator'], 25)}" if x["locator"] else ""),
+                                                   _cut(x["source"], 35), _cut(x["place"], 25))))}
+                 for x in q.find_evidences(conn, query)]
+    elif kind == "conclusion":
+        items = [{"text": x["code"], "kind": kind, "name": _cut(x["label"], 60),
+                  "meta": " · ".join(filter(None, (x["question"], fr(x["status"]), fr(x["confidence"]),
+                                                   x["place"])))}
+                 for x in q.find_conclusions(conn, query)]
+    elif kind == "hypothesis":
+        items = [{"text": x["code"], "kind": kind, "name": _cut(x["label"], 60),
+                  "meta": " · ".join(filter(None, (x["question"], _cut(x["because"], 50))))}
+                 for x in q.find_hypotheses(conn, query)]
+    elif kind == "search":
+        items = [{"text": x["code"], "kind": kind, "name": _cut(x["what"], 60),
+                  "meta": " · ".join(filter(None, (_cut(x["locator"], 40), x["result"])))}
+                 for x in q.find_searches(conn, query)]
+    elif kind == "note":
+        items = [{"text": x["code"], "kind": kind, "name": _cut(x["text"], 60), "meta": x["question"]}
+                 for x in q.find_notes(conn, query)]
+    return items[:FIND_LIMIT]
+
+
+def code_search(text: str, pos: int, conn: Optional[sqlite3.Connection],
+                names: Optional[dict] = None) -> Optional[dict]:
+    """The objects offered while words are typed where the grammar expects a
+    code: {'start', 'end', 'word', 'items', 'search'}; each item is `live`
+    (the menu follows the typing) and choosing one puts its code in place of
+    the words typed. None when the cursor is not on such a search: a code
+    being typed (`P`, `P1`, `@fred`) or a keyword keeps the completion, and
+    `see` takes only a code (find searches)."""
     if conn is None:
         return None
     before = text[:pos]
     line_start = before.rfind("\n") + 1
-    m = _PLACE_SEARCH.search(before[line_start:])
-    if m is None:
+    line = before[line_start:]
+    if not line.strip() or line[-1:] == '"' and line.count('"') % 2 == 0:
         return None
-    query = m.group(1)
-    if query.startswith('"'):
-        if len(query) > 1 and query.endswith('"'):
-            return None          # a closed string: the search is over
-        query = query[1:]
-    words = query.split()
-    if not words or _CODE_LIKE.match(words[0]):
+    if current_statement(before) == "see":
         return None
-    if len(words) == 1 and not query.endswith(" ") and any(
-            code.upper().startswith(words[0].upper())
-            for (code,) in conn.execute("SELECT code FROM place")):
-        return None              # the start of a place code (`L`)
-    start = line_start + m.start(1)
-    if "place code" not in _expected(text[:start]):
-        return None
-    from .queries import find_places     # late import: queries is heavy
-    items = [{"text": p["code"], "kind": "place", "name": p["label"],
-              "meta": " · ".join(filter(None, (p["type"], ", ".join(p["path"])))), "live": True}
-             for p in find_places(conn, query)[:FIND_LIMIT]]
-    return {"start": start, "end": pos, "word": text[start:pos], "items": items, "search": True}
+    # candidate starts: the words before the cursor, back to a keyword or a string
+    if line.count('"') % 2 == 1:
+        q = line.rfind('"')
+        if q > 0 and not line[q - 1].isspace():
+            return None
+        starts = [q]
+    else:
+        starts = []
+        for m in reversed(list(re.finditer(r"\S+", line))):
+            tok = m.group(0).rstrip(",")
+            if '"' in tok or tok.lower() in KEYWORDS or tok.endswith(":") or "," in m.group(0):
+                break
+            starts.append(m.start())
+    # the longest span first: in `at saint pierre`, `pierre` alone would be a
+    # participant after the place `saint`
+    for start in reversed(starts):
+        prefix = before[:line_start + start]
+        query = line[start:]
+        words = query.strip('"').split()
+        if not words or _CODE_LIKE.match(words[0]):
+            continue
+        kinds = _code_kinds(prefix)
+        if kinds is None:
+            continue
+        if len(words) == 1 and not query.endswith(" ") and not query.startswith('"'):
+            w = words[0]
+            if any(k.startswith(w.lower()) and _valid(prefix, k) for k in KEYWORDS):
+                return None          # a keyword being typed
+            if any(_code_match(code, w) or code.upper() == w.upper()
+                   for code, kind in _codes(conn).items() if kind in kinds):
+                return None          # the start of a code (`L`, `P`)
+        items = []
+        own = None
+        if "mention" in kinds:
+            cit = _block_citation(prefix, names)
+            if cit is not None:
+                own = {r[0] for r in conn.execute(
+                    "SELECT code FROM mention WHERE id_citation = ?", (cit,))} or None
+        for kind in kinds:
+            for it in _found_items(conn, kind, query.strip('"')):
+                if kind == "mention" and own is not None and it["text"] not in own:
+                    continue
+                it["live"] = True
+                if len(kinds) > 1:
+                    it["group"] = _SEARCH_GROUP[kind]
+                items.append(it)
+        start = line_start + start
+        return {"start": start, "end": pos, "word": text[start:pos], "items": items,
+                "search": True}
+    return None
 
 
 _MULTI = {"supported": "supported by", "refuted": "refuted by", "derives": "derives from"}
@@ -312,7 +477,7 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     cursor has an error of its own.
     """
     before = text[:pos]
-    found = find_search(text, pos, conn) or place_search(text, pos, conn)
+    found = find_search(text, pos, conn) or code_search(text, pos, conn, names)
     if found is not None:
         return found
     m = _WORD_BEFORE.search(before)
@@ -377,7 +542,7 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
         expected = _expected(prefix)
         for needle, ks in _EXPECTED_KINDS:
             if needle in expected:
-                kinds = ks
+                kinds = _link_target(prefix, ks)
                 break
         if kinds is None:
             lst = _LIST_TAIL.search(prefix)
@@ -388,9 +553,8 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
             stmt = current_statement(before)
             kinds = (kinds or ()) + (("mention",) if stmt in VERBS else ("person",))
         role_kinds = set(kinds[len(base_kinds):]) if role_pos and kinds else set()
-        # a place code comes with its name (`L3  Barr`)
-        places = dict(conn.execute("SELECT code, label FROM place")) \
-            if conn is not None and kinds == ("place",) else {}
+        # a code comes with its name (`L3  Barr`, `P1  Frédéric Specht`)
+        places = _code_labels(conn, kinds) if conn is not None and kinds else {}
         for code, kind in codes.items():
             if _code_match(code, word) and (kinds is None or kind in kinds):
                 meta = KIND_LABEL.get(kind, kind)

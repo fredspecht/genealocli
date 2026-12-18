@@ -322,16 +322,28 @@ def find_all(conn: sqlite3.Connection, query: str) -> dict:
     code order. A mention by its name as written; a source by its title,
     reference and repository; a citation by its reference (locator) and its
     transcription."""
-    words = fold(query).split()
-    out = {"persons": find_persons(conn, query), "mentions": [], "sources": [], "citations": []}
-    if not words:
-        return out
+    return {"persons": find_persons(conn, query), "mentions": find_mentions(conn, query),
+            "sources": find_sources(conn, query), "citations": find_citations(conn, query)}
+
+
+def _mention_names(conn) -> dict:
+    """{mention: [names as written]}."""
     names: dict = {}
     for mention, given, family in conn.execute(
             "SELECT id_mention, given_name, family_name FROM v_mention_name"):
         full = " ".join(x for x in (given, family) if x)
         if full and full not in names.setdefault(mention, []):
             names[mention].append(full)
+    return names
+
+
+def find_mentions(conn: sqlite3.Connection, query: str) -> list:
+    """Mentions with a name as written that holds every word of the query."""
+    words = fold(query).split()
+    if not words:
+        return []
+    out = []
+    names = _mention_names(conn)
     for mention in sorted(names, key=_code_key):
         found = [n for n in names[mention] if _matches(words, n)]
         if not found:
@@ -343,20 +355,137 @@ def find_all(conn: sqlite3.Connection, query: str) -> dict:
                    for (p,) in conn.execute(
                        "SELECT id_person FROM identification WHERE id_mention = ? AND status <> 'rejected'"
                        " ORDER BY id_person COLLATE code_order", (mention,))]
-        out["mentions"].append({"code": mention, "name": found[0], "citation": r[0],
-                                "locator": r[1], "source": r[2], "persons": persons})
-    for code, title, reference, repository in conn.execute(
-            "SELECT code, title, reference, repository FROM source ORDER BY code COLLATE code_order"):
-        if _matches(words, title, reference, repository):
-            out["sources"].append({"code": code, "title": title, "reference": reference,
-                                   "repository": repository})
+        out.append({"code": mention, "name": found[0], "citation": r[0],
+                    "locator": r[1], "source": r[2], "persons": persons})
+    return out
+
+
+def find_sources(conn: sqlite3.Connection, query: str) -> list:
+    """Sources whose title, reference or repository hold every word of the query."""
+    words = fold(query).split()
+    if not words:
+        return []
+    return [{"code": code, "title": title, "reference": reference, "repository": repository}
+            for code, title, reference, repository in conn.execute(
+                "SELECT code, title, reference, repository FROM source ORDER BY code COLLATE code_order")
+            if _matches(words, title, reference, repository)]
+
+
+def find_citations(conn: sqlite3.Connection, query: str) -> list:
+    """Citations whose reference (locator) or transcription hold every word."""
+    words = fold(query).split()
+    if not words:
+        return []
+    out = []
     for code, locator, text, source in conn.execute(
             "SELECT c.code, c.locator, c.transcription, s.title FROM citation c"
             " JOIN source s ON s.code = c.id_source ORDER BY c.code COLLATE code_order"):
         if _matches(words, locator, text):
-            out["citations"].append({"code": code, "locator": locator, "source": source,
-                                     "text": None if _matches(words, locator) else _excerpt(text, words)})
+            out.append({"code": code, "locator": locator, "source": source,
+                        "text": None if _matches(words, locator) else _excerpt(text, words)})
     return out
+
+
+def _fact(label: Optional[str]) -> str:
+    """A fact type, searched in English and in French (Birth, Naissance)."""
+    return f"{label} {fr(label)}" if label else ""
+
+
+def find_questions(conn: sqlite3.Connection, query: str) -> list:
+    """Questions whose label (« Naissance de Jean Muller ») or fact type hold
+    every word of the query. [{code, label, state}]"""
+    words = fold(query).split()
+    if not words:
+        return []
+    return [{"code": code, "label": label, "state": state}
+            for code, label, fact, state in conn.execute(
+                "SELECT q.code, q.label, ft.label, q.state FROM question q"
+                " JOIN fact_type ft USING (id_fact_type) ORDER BY q.code COLLATE code_order")
+            if _matches(words, label, _fact(fact))]
+
+
+def find_evidences(conn: sqlite3.Connection, query: str) -> list:
+    """Evidences found by their fact type, the names written of their
+    mentions, their place as written, values, note, the reference of their
+    citation or the title of their source. [{code, fact, names, citation,
+    locator, source, place}]"""
+    words = fold(query).split()
+    if not words:
+        return []
+    names = _mention_names(conn)
+    out = []
+    for code, fact, description, place, citation, locator, source in conn.execute(
+            "SELECT e.code, ft.label, e.description, e.place_text, c.code, c.locator, s.title"
+            " FROM evidence e JOIN fact_type ft USING (id_fact_type)"
+            " JOIN citation c ON c.code = e.id_citation JOIN source s ON s.code = c.id_source"
+            " ORDER BY e.code COLLATE code_order"):
+        who = []
+        for (m,) in conn.execute("SELECT DISTINCT id_mention FROM involvement WHERE id_evidence = ?"
+                                 " ORDER BY id_mention COLLATE code_order", (code,)):
+            who += [n for n in names.get(m, [])[:1] if n not in who]
+        values = [v for (v,) in conn.execute(
+            "SELECT value FROM evidence_attribute WHERE id_evidence = ?", (code,))]
+        if _matches(words, _fact(fact), description, place, locator, source, *who, *values):
+            out.append({"code": code, "fact": fact, "names": who, "citation": citation,
+                        "locator": locator, "source": source, "place": place})
+    return out
+
+
+def find_conclusions(conn: sqlite3.Connection, query: str) -> list:
+    """Conclusions found by their question, their place, values, note and
+    justification. [{code, question, status, confidence, place}]"""
+    words = fold(query).split()
+    if not words:
+        return []
+    out = []
+    for code, question, label, status, confidence, justification, description, place in conn.execute(
+            "SELECT k.code, q.code, q.label, k.status, k.confidence, k.justification, k.description,"
+            " l.label FROM conclusion k JOIN question q ON q.code = k.id_question"
+            " LEFT JOIN place l ON l.code = k.id_place ORDER BY k.code COLLATE code_order"):
+        values = [v for (v,) in conn.execute(
+            "SELECT value FROM conclusion_attribute WHERE id_conclusion = ?", (code,))]
+        if _matches(words, label, justification, description, place, *values):
+            out.append({"code": code, "question": question, "label": label, "status": status,
+                        "confidence": confidence, "place": place})
+    return out
+
+
+def find_hypotheses(conn: sqlite3.Connection, query: str) -> list:
+    """Hypotheses found by their question, their reasoning and note."""
+    words = fold(query).split()
+    if not words:
+        return []
+    return [{"code": code, "question": question, "label": label, "status": status,
+             "because": because}
+            for code, question, label, status, because, description in conn.execute(
+                "SELECT h.code, q.code, q.label, h.status, h.justification, h.description"
+                " FROM hypothesis h JOIN question q ON q.code = h.id_question"
+                " ORDER BY h.code COLLATE code_order")
+            if _matches(words, label, because, description)]
+
+
+def find_searches(conn: sqlite3.Connection, query: str) -> list:
+    """Searches (R) found by their source, what is searched, the part
+    examined and their note."""
+    words = fold(query).split()
+    if not words:
+        return []
+    return [{"code": code, "what": title or label, "locator": locator, "result": result}
+            for code, title, label, locator, result, description in conn.execute(
+                "SELECT r.code, s.title, r.label, r.locator, r.result, r.description FROM research r"
+                " LEFT JOIN source s ON s.code = r.id_source ORDER BY r.code COLLATE code_order")
+            if _matches(words, title, label, locator, description)]
+
+
+def find_notes(conn: sqlite3.Connection, query: str) -> list:
+    """Notes of the research log found by their text."""
+    words = fold(query).split()
+    if not words:
+        return []
+    return [{"code": code, "text": _excerpt(text, words), "question": question}
+            for code, text, question in conn.execute(
+                "SELECT code, text, id_question FROM research_note ORDER BY code COLLATE code_order")
+            if _matches(words, text)]
 
 
 def place_path(conn: sqlite3.Connection, code: str) -> list:
