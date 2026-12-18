@@ -27,7 +27,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 12;
+PRAGMA user_version = 13;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -495,6 +495,9 @@ CREATE TABLE genealogical_date (
     id_evidence     TEXT    REFERENCES evidence (code) ON DELETE CASCADE,
     id_conclusion   TEXT    REFERENCES conclusion (code) ON DELETE CASCADE,
     id_hypothesis   TEXT    REFERENCES hypothesis (code) ON DELETE CASCADE,
+    -- schema 13: the bound of a question in time (« Profession de Jean
+    -- Muller en 1785 »), grammar 0.37
+    id_question     TEXT    REFERENCES question (code) ON DELETE CASCADE,
     bound           TEXT NOT NULL DEFAULT 'start' CHECK (bound IN ('start', 'end')),
     year            INTEGER,
     month           INTEGER CHECK (month BETWEEN 1 AND 13),
@@ -505,14 +508,15 @@ CREATE TABLE genealogical_date (
     julian_day_max  INTEGER,
     original_text   TEXT,
     CHECK ((id_evidence IS NOT NULL) + (id_conclusion IS NOT NULL)
-           + (id_hypothesis IS NOT NULL) = 1),
+           + (id_hypothesis IS NOT NULL) + (id_question IS NOT NULL) = 1),
     CHECK (julian_day_min IS NULL OR julian_day_max IS NULL
            OR julian_day_min <= julian_day_max),
     CHECK (day IS NULL OR month IS NOT NULL),
     CHECK (year IS NOT NULL OR original_text IS NOT NULL),
     UNIQUE (id_evidence, bound),
     UNIQUE (id_conclusion, bound),
-    UNIQUE (id_hypothesis, bound)
+    UNIQUE (id_hypothesis, bound),
+    UNIQUE (id_question, bound)
 );
 
 -- ============================================================

@@ -27,14 +27,15 @@ CODED_TABLES = {
 }
 
 
-SCHEMA_VERSION = 12  # 3: the code is the primary key; 4: roles by fact type;
+SCHEMA_VERSION = 13  # 3: the code is the primary key; 4: roles by fact type;
                      # 5: links between mentions, sex; 6: conclusion.participants_written;
                      # 7: links between persons in the conclusions; 8: age of the mentions;
                      # 9: evidences and conclusions of relationship;
                      # 10: journal of the changes, undo / redo;
                      # 11: research hypotheses;
                      # 12: research log: searches, notes, events, state of
-                     # the questions (PRAGMA user_version)
+                     # the questions; 13: bound of a question in time
+                     # (PRAGMA user_version)
 _UPGRADED = 8        # the version _upgrade reaches; the data migration to 9 follows
 
 # Foreign key columns that hold the code of an object, and its table. Used to
@@ -191,6 +192,9 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
         _rebuild_dates(conn)
     # schema 12: research log (searches, notes, events), state of the questions
     _upgrade_research_log(conn)
+    # schema 13: a date may bound a question in time
+    if "id_question" not in [r[1] for r in conn.execute("PRAGMA table_info(genealogical_date)")]:
+        _rebuild_dates(conn)
     # schema 8: age of a mention in an evidence
     for stmt in _schema_statements():
         if stmt.startswith("CREATE TABLE mention_age"):
@@ -234,9 +238,12 @@ def _upgrade_research_log(conn: sqlite3.Connection) -> None:
 
 
 def _rebuild_dates(conn: sqlite3.Connection) -> None:
-    """Schema 11: a date may belong to an hypothesis. The CHECK of the table
-    changes, so the table is rebuilt (no other table references it)."""
+    """Schema 11: a date may belong to an hypothesis; schema 13: to a
+    question. The CHECK of the table changes, so the table is rebuilt (no
+    other table references it), with its indexes."""
     (stmt,) = [x for x in _schema_statements() if x.startswith("CREATE TABLE genealogical_date")]
+    indexes = [x for x in _schema_statements()
+               if x.startswith("CREATE INDEX") and re.search(r"\sON genealogical_date\s", x)]
     conn.execute("BEGIN")
     try:
         conn.execute("ALTER TABLE genealogical_date RENAME TO genealogical_date_v10")
@@ -244,6 +251,8 @@ def _rebuild_dates(conn: sqlite3.Connection) -> None:
         cols = ", ".join(r[1] for r in conn.execute("PRAGMA table_info(genealogical_date_v10)"))
         conn.execute(f"INSERT INTO genealogical_date ({cols}) SELECT {cols} FROM genealogical_date_v10")
         conn.execute("DROP TABLE genealogical_date_v10")
+        for index in indexes:
+            conn.execute(index.replace("CREATE INDEX", "CREATE INDEX IF NOT EXISTS", 1))
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")

@@ -1031,9 +1031,13 @@ function lifeLines(d) {
     if (seen) { seen.labels.push(o.label); seen.links.push(o); } else others.push({ ...o, labels: [o.label], links: [o] });
   }
   // the person's own facts (the marriages and banns come from the unions)
+  // (a question bounded in time gives its own fact: each occupation, grammar 0.37)
   const own = [...new Set(d.questions.map((q) => q.fact_type))]
     .filter((t) => !["Name", "Marriage", "Banns"].includes(t))
-    .map((t) => keyFact(d.questions, t, d.code)).filter((x) => x && x.k.start && dateParts(x.k.start))
+    .flatMap((t) => {
+      const qs = d.questions.filter((q) => q.fact_type === t);
+      return qs.some((q) => q.bound) ? qs.map((q) => keyFact([q], t, d.code)) : [keyFact(d.questions, t, d.code)];
+    }).filter((x) => x && x.k.start && dateParts(x.k.start))
     .map(({ k, q }) => ({ type: q.fact_type, date: period(k.start, k.end), at: dateParts(k.start), place: k.place && k.place.label, status: k.status }));
   const ownOf = (types) => types.map((t) => own.find((e) => e.type === t)).find(Boolean) || null;
   // the ends of a line: birth else baptism, death else burial, from the best
@@ -1241,7 +1245,10 @@ function renderPerson(d) {
   const card = el("div", { class: "person sectioned" },
     el("h3", {}, codeLink(d.code),
       d.name ? el("span", { class: "name" }, d.name) : el("span", { class: "dim" }, "(aucun nom conclu)"),
-      personSex(d.sex), lifeSpan(d)));
+      personSex(d.sex), lifeSpan(d)),
+    // the retained names of the Name questions bounded in time (grammar 0.37)
+    (d.other_names || []).length ? el("div", { class: "other-names" }, d.other_names.flatMap((x, i) => [
+      i ? " · " : null, "puis ", el("span", { class: "name" }, x.name), x.bound ? ` ${x.bound}` : null, " ", codeLink(x.question)])) : null);
 
   const lines = lifeLines(d);
   if (lines) card.append(el("h4", {}, "Chronologie"), lines);
@@ -1307,16 +1314,16 @@ function personQuestions(questions) {
     return lines.length ? el("td", {}, lines) : el("td", { class: "dim" }, "—");
   };
   const ORDER = { retained: 0, proposed: 1, rejected: 2 };
-  return el("table", { class: "pq" },
-    el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion"),
-      el("th", { class: "c" }, "évaluation"), el("th", {}, "preuves"))),
-    el("tbody", {}, questions.flatMap((q) => {
+  const qRows = (q, grouped) => {
       const ks = q.conclusions.map((k, i) => [k, i])
         .sort((x, y) => (ORDER[x[0].status] ?? 3) - (ORDER[y[0].status] ?? 3) || x[1] - y[1]).map(([k]) => k);
+      // a kinship question gives the link it asks for: « Père »; in a
+      // group, a question bounded in time gives its bound (« en 1785 »),
+      // the one without a bound is the principal one
+      const label = q.asks || (q.fact_type === "Relationship" ? q.label
+        : grouped ? q.bound || "principale" : q.bound ? `${fr(q.fact_type)} ${q.bound}` : fr(q.fact_type));
       const qCell = el("td", { class: "pq-q" },
-        el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: "label" },
-          // a kinship question gives the link it asks for: « Père »
-          q.asks || (q.fact_type === "Relationship" ? q.label : fr(q.fact_type)))),
+        el("span", { class: "row pq-nowrap" }, codeLink(q.code), el("span", { class: grouped && !q.bound ? "label pq-principal" : "label" }, label)),
         q.journal ? questionState(q.journal.state) : null);
       const hs = q.hypotheses || [];
       const jRow = journalRow(q.journal);
@@ -1333,7 +1340,63 @@ function personQuestions(questions) {
         conclusionCell(k, q),
         el("td", { class: "pq-st" }, badges(k.status, k.confidence)),
         evidenceCell(k))), ...hRows];
-    })));
+  };
+  // The questions of one fact type (two or more, kinship apart) form a
+  // group (grammar 0.37): a title row that folds them, with the count and
+  // the retained answers in the order of their bounds.
+  const runs = [];
+  for (const q of questions) {
+    const last = runs[runs.length - 1];
+    if (last && last.type === q.fact_type && q.fact_type !== "Relationship") last.qs.push(q);
+    else runs.push({ type: q.fact_type, qs: [q] });
+  }
+  return el("table", { class: "pq" },
+    el("thead", {}, el("tr", {}, el("th", {}, "question"), el("th", {}, "conclusion"),
+      el("th", { class: "c" }, "évaluation"), el("th", {}, "preuves"))),
+    runs.map((r) => r.qs.length < 2 ? el("tbody", {}, qRows(r.qs[0], false))
+      : questionGroup(r.type, r.qs, r.qs.flatMap((q) => qRows(q, true)))));
+}
+
+/** The retained answers of a group of questions, in the order of their
+ *  bounds: « cultivateur 1785–1790 · aubergiste 1802 ». Successive equal
+ *  answers are merged, with the span of their years. */
+function groupSummary(qs) {
+  const items = [];
+  for (const q of qs) {
+    const k = q.conclusions.find((x) => x.status === "retained");
+    if (!k) continue;
+    const value = k.attributes.length ? k.attributes.map((a) => a.value).join(" ") : k.place ? k.place.label : "";
+    // the years of the answer, else those of the bound of its question
+    const ys = `${k.start || ""} ${k.end || ""}`.match(/\d{4}/g) || (q.bound || "").match(/\d{4}/g) || [];
+    const last = items[items.length - 1];
+    if (last && last.value === value) last.years.push(...ys.map(Number));
+    else items.push({ value, years: ys.map(Number) });
+  }
+  return items.map((x) => {
+    if (!x.years.length) return x.value;
+    const a = Math.min(...x.years), b = Math.max(...x.years);
+    return [x.value, a === b ? `${a}` : `${a}–${b}`].filter(Boolean).join(" ");
+  });
+}
+
+function questionGroup(type, qs, rows) {
+  const summary = groupSummary(qs);
+  const body = el("tbody", { class: "pq-group" });
+  const toggle = () => {
+    const folded = body.classList.toggle("folded");
+    head.setAttribute("aria-expanded", String(!folded));
+    head.querySelector(".ll-chev").textContent = folded ? "▸" : "▾";
+  };
+  const head = el("tr", { class: "pq-ghead", role: "button", tabindex: "0", "aria-expanded": "true",
+    title: "Cliquer pour plier ou déplier", onclick: () => toggle(),
+    onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } } },
+    el("td", { colspan: 4 },
+      el("span", { class: "ll-chev", "aria-hidden": "true" }, "▾"),
+      el("span", { class: "pq-gtype" }, fr(type)), el("span", { class: "pq-gcount" }, ` (${qs.length})`),
+      summary.length ? el("span", { class: "pq-gsum" }, summary.join(" · "))
+        : el("span", { class: "pq-gsum dim" }, "aucune conclusion retenue")));
+  body.append(head, ...rows);
+  return body;
 }
 
 // ------------------------------------------------------------------ hypotheses
@@ -1805,6 +1868,10 @@ function renderQuestion(q) {
     el("h3", {}, codeLink(q.code), el("span", { class: "name" }, q.label)),
     el("div", { class: "fields" },
       cardField("type", fr(q.fact_type)),
+      q.bound ? cardField("période", q.bound) : null,
+      // the other questions of its group (same type, same persons, grammar 0.37)
+      (q.group || []).length ? cardField("même groupe", el("span", { class: "row" }, q.group.flatMap((g, i) => [
+        i ? el("span", { class: "dim" }, "·") : null, codeLink(g.code), el("span", {}, g.bound || "principale")]))) : null,
       q.persons.length ? cardField(q.persons.length > 1 ? "personnes" : "personne",
         q.persons.flatMap((p, i) => [i ? ", " : "", personLink(p.code, p.name)])) : null,
       cardField("réponse retenue", retained && q.asks

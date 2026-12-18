@@ -150,7 +150,7 @@ def test_completion_in_blocks(base):
 def test_completion_of_code_lists(base):
     text = "K9 = new conclusion for Q1 proved P1 as Child supported by "
     assert _texts(text, base) == ["E1", "E2", "E3", "E4", "E5"]
-    assert _texts('Q9 = new question Birth "x" about P1, ', base) == ["P1"]
+    assert _texts('Q9 = new question Birth "x" about P1, ', base) == ["P1", "on", "until"]
 
 
 def test_completion_falls_back_after_an_error(base):

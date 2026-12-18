@@ -15,13 +15,13 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
-from . import conclusion_links, journal, queries, relationships, research_log
+from . import conclusion_links, journal, queries, question_bounds, relationships, research_log
 from .database import CODED_TABLES, next_code, resolve
-from .dates import DateError, jdn_gregorian, to_stored
+from .dates import DateError, jdn_gregorian, jdn_to_calendar, to_stored
 from .dsl.syntax import (
     Citation, Conclude, Confirm, DslSyntaxError, Hypothesize, HypothesisChange, Log, QuestionState, Search, Evidence, FromBlock, MentionBlock, Identify, Link,
     ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, See,
-    Redo, Source, StatusChange, Undo,
+    Redo, Source, StatusChange, Undo, DateSpec, IsoDate,
     parse,
 )
 from .age_birth import birth_interval, dmy
@@ -215,7 +215,7 @@ class Executor:
         return role
 
     def _insert_date(self, spec, bound: str, line: int, *, evidence=None, conclusion=None,
-                     hypothesis=None):
+                     hypothesis=None, question=None):
         if spec is None:
             return
         try:
@@ -225,10 +225,10 @@ class Executor:
         cal = self._label_id("calendar", d.calendar_label, line)
         self.conn.execute(
             "INSERT INTO genealogical_date (id_calendar, id_evidence, id_conclusion,"
-            " id_hypothesis, bound, year, month, day, qualifier, julian_day_min,"
-            " julian_day_max, original_text) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (cal, evidence, conclusion, hypothesis, bound, d.year, d.month, d.day, d.qualifier,
-             d.jd_min, d.jd_max, d.original_text))
+            " id_hypothesis, id_question, bound, year, month, day, qualifier, julian_day_min,"
+            " julian_day_max, original_text) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (cal, evidence, conclusion, hypothesis, question, bound, d.year, d.month, d.day,
+             d.qualifier, d.jd_min, d.jd_max, d.original_text))
 
     def _insert_attributes(self, table: str, owner_id: int, attributes, line: int):
         for rank, attr in enumerate(attributes, start=1):
@@ -739,10 +739,13 @@ class Executor:
                          " WHERE q.id_fact_type = ? AND ce.id_evidence = ? AND p.id_person = ?",
                          (fact, eid, person)):
                 continue        # already concluded (or completed, rule 5 ter)
-            question = self._person_question(person, fact, eid)
+            question = self._person_question(person, fact, eid, fact_label, line)
             if question is None:
                 continue
-            qcode, qlabel = question
+            qcode, qlabel, created = question
+            if created:
+                lines.append({"kind": "ok", "text": f"question {qcode} créée : « {qlabel} », "
+                                                   f"d'après la date de {eid}"})
             fake = dataclasses.make_dataclass("Auto", ["start", "end", "attributes", "line"])(
                 None, None, [], line)
             inherit = self._inherit(eid, fact, fake, [], None, strict=False)
@@ -778,22 +781,43 @@ class Executor:
                       for s in inherit["skipped"]]
         return lines
 
-    def _person_question(self, person: str, fact: int, evidence: str):
-        """(code, label) of the person's question of that fact type whose
-        other persons are all persons of the evidence (a marriage with another
-        spouse does not answer), the one with most of them first (a marriage
-        of the two spouses), else the first by code; None when there is none."""
+    def _person_question(self, person: str, fact: int, evidence: str,
+                         fact_label: Optional[str] = None, line: int = 0):
+        """(code, label, created) of the person's question of that fact type
+        whose other persons are all persons of the evidence (a marriage with
+        another spouse does not answer), the one with most of them first (a
+        marriage of the two spouses), else the first by code; None when there
+        is none. Among them, a question bounded in time takes the evidence
+        when its bound holds the date of the evidence, the narrowest first;
+        a question without a bound takes the others (grammar 0.37). A dated
+        evidence of a periodic type (occupation, residence) that no bound
+        holds creates the question of its year (« Profession de Jean Muller
+        en 1785 »)."""
         persons = ("SELECT d.id_person FROM identification d JOIN involvement i"
                    " ON i.id_mention = d.id_mention WHERE d.status = 'retained'"
                    " AND i.id_evidence = ?")
-        return self._one(
+        rows = self.conn.execute(
             "SELECT q.code, q.label FROM question q JOIN question_person qp ON qp.id_question = q.code"
             " WHERE qp.id_person = ? AND q.id_fact_type = ?"
             " AND NOT EXISTS (SELECT 1 FROM question_person o WHERE o.id_question = q.code"
             f"  AND o.id_person <> ? AND o.id_person NOT IN ({persons}))"
             " ORDER BY (SELECT COUNT(*) FROM question_person o WHERE o.id_question = q.code) DESC,"
-            " q.code COLLATE code_order LIMIT 1",
-            (person, fact, person, evidence))
+            " q.code COLLATE code_order",
+            (person, fact, person, evidence)).fetchall()
+        labels = dict(rows)
+        point = question_bounds.date_point(self.conn, "id_evidence", evidence)
+        code, unmatched = question_bounds.choose(self.conn, [r[0] for r in rows], point)
+        if unmatched and fact_label in question_bounds.PERIODIC_TYPES:
+            year = jdn_to_calendar(int(point), "gregorian")[0]
+            code = next_code(self.conn, "question")
+            name = queries.mention_name_of(self.conn, person) or person
+            label = f"{queries.question_label(fact_label, name)} en {year}"
+            self.conn.execute("INSERT INTO question (code, id_fact_type, label) VALUES (?,?,?)",
+                              (code, fact, label))
+            self.conn.execute("INSERT INTO question_person VALUES (?,?)", (code, person))
+            self._insert_date(DateSpec(IsoDate(year)), "start", line, question=code)
+            return code, label, True
+        return (code, labels[code], False) if code is not None else None
 
     def _births_from_ages(self, mention: str, person: str, evidence: Optional[str] = None) -> list:
         """The mention has its person (retained identification): each age
@@ -945,14 +969,52 @@ class Executor:
             label = queries.question_label(stored, queries.join_names(names)) if names \
                 else fr(stored)
         code, gen = self._new_code("question", n.code, n.line)
+        moved = []
         with self._tx(n.line):
             self.conn.execute(
                 "INSERT INTO question (code, id_fact_type, label) VALUES (?,?,?)",
                 (code, fact, label))
             for pid in persons:
                 self.conn.execute("INSERT INTO question_person VALUES (?,?)", (code, pid))
+            self._insert_date(n.start, "start", n.line, question=code)
+            self._insert_date(n.end, "end", n.line, question=code)
+            bound = question_bounds.bound_text(self.conn, code)
+            if bound is not None:
+                if n.label is None:
+                    # « Profession de Jean Muller en 1785 »
+                    label = f"{label} {bound}"
+                    self.conn.execute("UPDATE question SET label = ? WHERE code = ?", (label, code))
+                moved = self._move_automatic(code, fact, persons)
         return Created("question", code, n.line, gen,
-                       label=label if n.label is None else None)
+                       label=label if n.label is None else None, completions=moved or None)
+
+    def _move_automatic(self, question: str, fact: int, persons: list) -> list:
+        """A question bounded in time takes, from the other questions of its
+        group (same fact type, same persons), the automatic conclusions still
+        as they were made (rule 5 sexies) whose date its bound holds, when
+        their question has no bound or a wider one (grammar 0.37). Returns
+        the French lines of the message."""
+        rng = question_bounds.bound_range(self.conn, question)
+        lines = []
+        for other in question_bounds.person_group(self.conn, persons, fact, question):
+            orng = question_bounds.bound_range(self.conn, other)
+            if orng is not None and question_bounds.width(orng) <= question_bounds.width(rng):
+                continue
+            for kid, eid in self.conn.execute(
+                    "SELECT code, id_main_evidence FROM conclusion WHERE id_question = ?"
+                    " ORDER BY code COLLATE code_order", (other,)).fetchall():
+                if self._automatic_conclusion(other, eid) != kid:
+                    continue
+                point = question_bounds.date_point(self.conn, "id_conclusion", kid)
+                if point is None or not question_bounds.contains(rng, point):
+                    continue
+                self.conn.execute("UPDATE conclusion SET id_question = ? WHERE code = ?",
+                                  (question, kid))
+                self.conn.execute("UPDATE research_event SET id_question = ?"
+                                  " WHERE subject = 'conclusion' AND code = ?", (question, kid))
+                lines.append({"kind": "ok", "text": f"déplacé {kid} de {other} vers {question}, "
+                                                   "d'après sa date"})
+        return lines
 
     def _retained_conclusion(self, question_id: int, except_id=None):
         return self._one(

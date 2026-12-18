@@ -436,8 +436,8 @@ TOPICS = (
 
     _T("question", "new question : poser une question de recherche", "Couche conclusion",
        "un fait à établir (naissance de X, nom de X), qui regroupe les conclusions",
-       signature='[@nom =] new question TYPE ["libellé"] [about PERSONNE {, PERSONNE}] [:]',
-       syntax='[@nom =] new question TYPE_DE_FAIT ["libellé"] [about PERSONNE { , PERSONNE }] [:]',
+       signature='[@nom =] new question TYPE ["libellé"] [about PERSONNE {, PERSONNE}] [on DATE] [until DATE] [:]',
+       syntax='[@nom =] new question TYPE_DE_FAIT ["libellé"] [about PERSONNE { , PERSONNE }] [on DATE] [until DATE] [:]',
        text="Une question porte sur un type de fait (Birth, Name…) et regroupe les "
             "conclusions qui y répondent, y compris les conclusions concurrentes. "
             "about relie la question aux personnes concernées. Les conclusions se "
@@ -445,12 +445,20 @@ TOPICS = (
             "from QUESTION:) ou avec new conclusion for QUESTION. Le libellé est facultatif : "
             "omis, il est généré à partir du type de fait et des noms des personnes "
             "(« Naissance de Jean Muller », « Mariage de Jean Muller et Marie Roth ») ; "
-            "sans personne, c'est le type de fait seul (« Naissance »).",
+            "sans personne, c'est le type de fait seul (« Naissance »). Une question précise "
+            "n'a qu'une réponse : une profession, une résidence ou un nom qui changent se "
+            "cherchent sur plusieurs questions bornées dans le temps par on et until "
+            "(« Profession de Jean Muller en 1785 », « Nom de Jean Muller après 1918 »). "
+            "Les questions d'un même type d'une personne forment un groupe dans see P ; "
+            "celle sans borne est la principale. Une preuve de profession ou de résidence "
+            "datée crée d'elle-même la question de son année.",
        examples=(
            'new question Birth about P1:\n'
            '    new conclusion retained proved supported by E1',
            'new question Marriage about P2, P3',
            'new question Name "Nom de jeune fille de Marie" about P3',
+           'new question Occupation about P1 on 1785',
+           'new question Name about P1 on after 1918',
        ),
        see=("conclusion", "from", "list", "values"),
        aliases=("questions", "recherche", "problème")),

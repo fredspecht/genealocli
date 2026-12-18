@@ -209,13 +209,13 @@ def test_schema_10_base_is_upgraded(tmp_path):
     raw.execute("ALTER TABLE genealogical_date RENAME TO d")
     raw.execute("CREATE TABLE genealogical_date AS SELECT id_date, id_calendar, id_evidence,"
                 " id_conclusion, bound, year, month, day, qualifier, julian_day_min,"
-                " julian_day_max, original_text FROM d")
+                " julian_day_max, original_text FROM d WHERE id_question IS NULL")
     raw.execute("DROP TABLE d")
     raw.execute("DROP TABLE hypothesis")
     raw.execute("PRAGMA user_version = 10")
     dates = raw.execute("SELECT COUNT(*) FROM genealogical_date").fetchone()[0]
     raw.close()
     conn = connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 12
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 13
     assert conn.execute("SELECT COUNT(*) FROM genealogical_date").fetchone()[0] == dates
     run(Executor(conn), 'from Q3:\n    new hypothesis on 1800 because "x"')

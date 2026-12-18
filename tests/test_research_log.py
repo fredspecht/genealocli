@@ -231,7 +231,7 @@ def test_schema_11_base_is_upgraded(tmp_path):
     raw.execute("PRAGMA user_version = 11")
     raw.close()
     conn = connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 12
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 13
     assert "next_step" not in [r[1] for r in conn.execute("PRAGMA table_info(hypothesis)")]
     assert tuple(conn.execute("SELECT code, label, result FROM research").fetchone()) == \
         ("R1", "Sépultures 1796-1811", None)
