@@ -24,7 +24,7 @@ new source "Registre":
             @res = lived at "Ittenheim" on 02/03/1796 primary direct
 @p = new person from @jean proved
 @m = new person from @michel proved
-identify mention @jean2 as @p retained probable
+identify @jean2 as @p retained probable
 """
 # P1 Jean: Q1 Name, Q2 Birth, Q3 Death, Q4 Father, Q5 Mother; P2 Michel: Q6..Q10
 
@@ -52,8 +52,8 @@ def test_parse_hypothesize_in_and_out_of_a_block():
     ('new hypothesis for Q3 on 1800 supported by E1 because "x"', "has no evidence"),
     ('new hypothesis for Q3 probable because "x"', "no status nor confidence"),
     ('from Q3:\n    new hypothesis retained because "x"', "no status nor confidence"),
-    ('confirm hypothesis H1 supported by E1', "status or a confidence"),
-    ('confirm hypothesis H1 probable', "confirm needs a 'supported by'"),
+    ('confirm H1 supported by E1', "status or a confidence"),
+    ('confirm H1 probable', "confirm needs a 'supported by'"),
     # grammar 0.31: where to look is a search to do, `check` is no keyword
     ('new hypothesis for Q3 on 1800 because "x" check "y"', "unexpected 'check'"),
 ])
@@ -64,7 +64,7 @@ def test_syntax_errors(text, words):
 
 
 def test_abandon_and_reopen_parse():
-    a, r = parse('abandon hypothesis H2 refuted by E3, E4 because "vivant"\nreopen hypothesis H2').statements
+    a, r = parse('abandon H2 refuted by E3, E4 because "vivant"\nreopen H2').statements
     assert a == HypothesisChange(1, "abandon", "H2", ("E3", "E4"), "vivant")
     assert r == HypothesisChange(2, "reopen", "H2")
 
@@ -98,7 +98,7 @@ def test_link_only_on_a_relationship_question():
 def test_confirm_creates_a_conclusion_and_reports_the_gap():
     conn, ex = make()
     run(ex, 'from Q3:\n    new hypothesis on about 1800 at @itt because "x"')
-    (k,) = run(ex, 'confirm hypothesis H1 retained probable on 1803 supported by @res')
+    (k,) = run(ex, 'confirm H1 retained probable on 1803 supported by @res')
     assert k.kind == "conclusion"
     assert k.links[0] == "confirme l'hypothèse H1"
     assert "l'hypothèse disait « vers 1800, Ittenheim »" in k.links[1]
@@ -107,9 +107,9 @@ def test_confirm_creates_a_conclusion_and_reports_the_gap():
     assert conn.execute("SELECT id_question, status FROM conclusion WHERE code = ?",
                         (k.code,)).fetchone()[0] == "Q3"
     with pytest.raises(DslError, match="already confirmed"):
-        run(ex, 'confirm hypothesis H1 proposed possible supported by @res')
+        run(ex, 'confirm H1 proposed possible supported by @res')
     with pytest.raises(DslError, match="is confirmed"):
-        run(ex, 'reopen hypothesis H1')
+        run(ex, 'reopen H1')
 
 
 def test_confirm_is_atomic():
@@ -117,22 +117,22 @@ def test_confirm_is_atomic():
     run(ex, 'from Q2:\n    new hypothesis on about 03/1755 because "x"\n'
             '    new conclusion retained proved on 11/03/1755 supported by @bap')
     with pytest.raises(DslError, match="already has a retained conclusion"):
-        run(ex, 'confirm hypothesis H1 retained proved supported by @bap')
+        run(ex, 'confirm H1 retained proved supported by @bap')
     assert conn.execute("SELECT status FROM hypothesis").fetchone()[0] == "open"
 
 
 def test_abandon_reopen():
     conn, ex = make()
     run(ex, 'from Q3:\n    new hypothesis on before 1796 because "Absent des actes."')
-    (res,) = run(ex, 'abandon hypothesis H1 refuted by @res because "Vivant en 1796."')
+    (res,) = run(ex, 'abandon H1 refuted by @res because "Vivant en 1796."')
     assert "abandoned, refuted by" in res.message
     assert tuple(conn.execute("SELECT status, abandon_reason FROM hypothesis").fetchone()) \
         == ("abandoned", "Vivant en 1796.")
     with pytest.raises(DslError, match="already abandoned"):
-        run(ex, 'abandon hypothesis H1')
-    with pytest.raises(DslError, match="abandoned; first write: reopen hypothesis H1"):
-        run(ex, 'confirm hypothesis H1 proposed possible supported by @res')
-    run(ex, 'reopen hypothesis H1')
+        run(ex, 'abandon H1')
+    with pytest.raises(DslError, match="abandoned; first write: reopen H1"):
+        run(ex, 'confirm H1 proposed possible supported by @res')
+    run(ex, 'reopen H1')
     assert conn.execute("SELECT status FROM hypothesis").fetchone()[0] == "open"
     assert conn.execute("SELECT COUNT(*) FROM hypothesis_evidence").fetchone()[0] == 0
 
@@ -142,7 +142,7 @@ def test_show_p_and_show_q():
     run(ex, 'from Q3:\n    new hypothesis on about 1800 because "x"\n'
             '    new hypothesis on before 1796 because "y"\n'
             '    new search in "registres" for H1')
-    run(ex, 'abandon hypothesis H2 refuted by @res')
+    run(ex, 'abandon H2 refuted by @res')
     d = person_dossier(conn, "P1", "P1")
     q3 = next(q for q in d.questions if q["code"] == "Q3")
     assert [(h["code"], h["status"]) for h in q3["hypotheses"]] == [("H1", "open"), ("H2", "abandoned")]
@@ -154,7 +154,7 @@ def test_show_p_and_show_q():
     assert [e["code"] for e in sheet.evidences] == [conn.execute(
         "SELECT id_evidence FROM hypothesis_evidence").fetchone()[0]]
     # see H1 is the path of its question
-    (s,) = run(ex, "see hypothesis H1")
+    (s,) = run(ex, "see H1")
     assert s.code == "Q3"
 
 
@@ -179,7 +179,7 @@ def test_list_hypotheses():
     run(ex, 'from Q3:\n    new hypothesis on before 1796 because "y"\n'
             '    new hypothesis on about 1800 at @itt because "x"\n'
             '    new search in "registres" for H2')
-    run(ex, 'abandon hypothesis H1')
+    run(ex, 'abandon H1')
     (t,) = run(ex, "list hypotheses of P1")
     assert t.title == "Hypothèses de P1"
     assert [r[0] for r in t.rows] == ["H2", "H1"]          # open first
@@ -189,7 +189,7 @@ def test_list_hypotheses():
 def test_undo_hypothesize_and_confirm():
     conn, ex = make()
     run(ex, 'from Q3:\n    new hypothesis on about 1800 because "x"')
-    run(ex, 'confirm hypothesis H1 proposed possible on 1803 supported by @res because "r"')
+    run(ex, 'confirm H1 proposed possible on 1803 supported by @res because "r"')
     run(ex, "undo")
     assert conn.execute("SELECT status FROM hypothesis").fetchone()[0] == "open"
     assert conn.execute("SELECT COUNT(*) FROM conclusion WHERE id_question = 'Q3'").fetchone()[0] == 0

@@ -82,7 +82,7 @@ def test_queries_are_not_undone(ex):
     run(ex, 'new source "A"')
     run(ex, 'new source "B"')
     run(ex, "list sources")
-    run(ex, "see source S1")
+    run(ex, "see S1")
     assert ex.last_change_set is None
     assert undo(ex).removed == ["S2"]
     assert [r[0] for r in ex.conn.execute("SELECT code FROM source")] == ["S1"]
@@ -91,7 +91,7 @@ def test_queries_are_not_undone(ex):
 def test_the_part_written_before_an_error_is_undone(ex):
     before = dump(ex.conn)
     with pytest.raises(DslError):
-        run(ex, 'new source "A"\nnew person\nsee person Z9')
+        run(ex, 'new source "A"\nnew person\nsee Z9')
     assert ex.last_change_set is not None
     r = undo(ex)
     assert r.removed[0] == "S1" and "P1" in r.removed
@@ -112,8 +112,8 @@ def test_status_change_and_default_questions_are_undone(ex):
     before = dump(ex.conn)
     run(ex, "set default questions Name")
     run(ex, "@p2 = new person")
-    run(ex, "identify mention @pierre as @p2 proposed possible")
-    run(ex, "reject mention @pierre as @p2")
+    run(ex, "identify @pierre as @p2 proposed possible")
+    run(ex, "reject @pierre as @p2")
     r = undo(ex)                                  # reject
     assert r.removed == [] and r.restored == [] and r.modified == ["M2", "P2"]
     for _ in range(3):                            # identify, person, set

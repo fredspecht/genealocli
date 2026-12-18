@@ -101,11 +101,11 @@ def test_french_text():
 
 
 def test_show_evidence_and_mention_give_the_age(ex):
-    (e,) = run(ex, "see evidence E1")
+    (e,) = run(ex, "see E1")
     assert e.ages == {"M1": "60 ans", "M2": "57 ans 10 mois 5 jours"}
-    (m,) = run(ex, "see mention M1")
+    (m,) = run(ex, "see M1")
     assert [(x["code"], x["age"]) for x in m.evidences] == [("E1", "60 ans"), ("E2", None), ("E3", None)]
-    (c,) = run(ex, "see citation C1")
+    (c,) = run(ex, "see C1")
     assert c.evidences[0]["ages"]["M1"] == "60 ans"
 
 
@@ -155,7 +155,7 @@ def test_birth_interval():
 
 
 def conclusions(ex, question):
-    (q,) = run(ex, f"see question {question}")
+    (q,) = run(ex, f"see {question}")
     return [(k["code"], k["status"], k["confidence"], k["start"], k["because"],
              [p["person"] for p in k["participants"]]) for k in q.conclusions]
 
@@ -185,10 +185,10 @@ def test_a_conclusion_is_made_even_when_the_question_has_one(ex):
 
 def test_identification_computes_once(ex):
     run(ex, "@j = new person from M1 proved")
-    (c,) = run(ex, "identify mention M2 as P1 retained possible")
+    (c,) = run(ex, "identify M2 as P1 retained possible")
     assert [x["text"][:30] for x in c.completions] == ["conclu K4 · Naissance de Jean "]
-    run(ex, "reject mention M2 as P1")
-    (c,) = run(ex, "retain mention M2 as P1")
+    run(ex, "reject M2 as P1")
+    (c,) = run(ex, "retain M2 as P1")
     assert not c.completions                # already computed from E1 for Q2
     assert len(conclusions(ex, "Q2")) == 2
 

@@ -10,7 +10,7 @@ blocks = re.findall(r"```\n(.*?)```", DOC, re.S)
 by_start = {b.lstrip().split("\n")[0].split()[0]: b for b in blocks}
 A = next(b for b in blocks if b.startswith("@strasbourg = new place"))
 B = next(b for b in blocks if b.startswith('new source "Family bible'))
-B2 = next(b for b in blocks if b.startswith("reject conclusion K1"))
+B2 = next(b for b in blocks if b.startswith("reject K1"))
 D = next(b for b in blocks if b.startswith("list sources"))
 
 failures = []
@@ -66,7 +66,7 @@ check("B2 revision", [type(x).__name__ for x in b2.statements] == ["StatusChange
 d = parse(D)
 check("D queries", d.statements == (ListQuery(1, "sources"), ListQuery(2, "places"),
       ListQuery(3, "citations", "S1"), ListQuery(4, "questions", "P1"), ListQuery(5, "evidences", "P1"),
-      See(6, "P1", "person"), See(7, "S1", "source"), See(8, "C1", "citation")))
+      See(6, "P1"), See(7, "S1"), See(8, "C1")))
 check("list evidences", parse("list evidences of C1").statements[0] == ListQuery(1, "evidences", "C1"))
 check("list questions", parse("list questions").statements[0] == ListQuery(1, "questions"))
 check("explicit code still accepted", parse('S9 = new source "x"').statements[0].code == "S9")

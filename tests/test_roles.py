@@ -106,8 +106,8 @@ new source "Register":
 @w = new person from @mw proved
 @wf = new person from @mwf proved
 @kid = new person from @md proved
-identify mention @ms as @h retained proved
-identify mention @mdf as @pa retained proved
+identify @ms as @h retained proved
+identify @mdf as @pa retained proved
 new question Marriage "m":
     @km = new conclusion retained proved supported by @em
 from @kid_death:
@@ -121,18 +121,18 @@ def test_family_from_parents_of_spouses_and_from_a_death():
     ex = Executor(connect(":memory:"))
     run(ex, FAMILY)
     km = ex.names["@km"]
-    (h,) = run(ex, "see person P3")
+    (h,) = run(ex, "see P3")
     assert [(p["role"], p["code"]) for p in h.family["parents"]] == [("Father", "P1"), ("Mother", "P2")]
     (married, widowed) = h.family["unions"]
     assert married["spouse"]["code"] == "P4" and married["marriage"]["code"] == km
     assert widowed["spouse"]["code"] == "P6" and widowed["marriage"] is None
-    (w,) = run(ex, "see person P4")
+    (w,) = run(ex, "see P4")
     assert [(p["role"], p["code"]) for p in w.family["parents"]] == [("Father", "P5")]
-    (pa,) = run(ex, "see person P1")
+    (pa,) = run(ex, "see P1")
     u, alone = pa.family["unions"]
     assert u["spouse"]["code"] == "P2" and [c["code"] for c in u["children"]] == ["P3"]
     assert alone["spouse"] is None and [c["code"] for c in alone["children"]] == ["P6"]
-    (kid,) = run(ex, "see person P6")
+    (kid,) = run(ex, "see P6")
     assert [(p["role"], p["code"]) for p in kid.family["parents"]] == [("Father", "P1")]
     # the father is no participant of the death: the question is only in
     # the dossier of the deceased, which has one participant

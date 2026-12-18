@@ -1,4 +1,4 @@
-"""Syntax layer of the genealogy DSL (grammar version 0.34).
+"""Syntax layer of the genealogy DSL (grammar version 0.35).
 
 Turns DSL text into an AST made of frozen dataclasses. Hand-written lexer and
 recursive-descent parser, no third-party dependency (Python >= 3.9).
@@ -316,7 +316,6 @@ class HypothesisChange:
     target: str                         # hypothesis code (reopen: or question code)
     refuted_by: tuple = ()              # evidence codes, or searches that found nothing
     because: Optional[str] = None
-    kind: str = "hypothesis"            # hypothesis | question: the type written
 
 
 @dataclass(frozen=True)
@@ -335,7 +334,7 @@ class Search:
     result: Optional[str] = None        # found | nothing | pending | unavailable
     found: tuple = ()                   # citation codes
     note: Optional[str] = None
-    complete: bool = False              # `complete search R…`: target is a search
+    complete: bool = False              # `complete R…`: target is a search
 
 
 @dataclass(frozen=True)
@@ -363,7 +362,6 @@ class StatusChange:
     verb: str                           # retain | reject | propose
     target: str                         # conclusion code, or mention code with `person`
     person: Optional[str] = None
-    kind: str = "conclusion"            # conclusion | mention: the type written
 
 
 @dataclass(frozen=True)
@@ -388,7 +386,6 @@ class ListQuery:
 class See:
     line: int
     code: str
-    kind: str = "person"                # the type written: see person P1
 
 
 @dataclass(frozen=True)
@@ -506,21 +503,6 @@ _NEW_BLOCK = {
 _ASSIGNABLE = frozenset({"new", "confirm"})
 _BLOCK_ALLOWED = ("new citation, mentions, a mention block (@nom:), new conclusion, "
                   "new hypothesis, new search, new note, from")
-
-# Type written after a verb that acts on an existing object (grammar 0.32):
-# `see person P1`, `retain conclusion K4`. The code must be of that type.
-_OBJECT_TYPES = {
-    "identify": ("mention",),
-    "retain": ("conclusion", "mention"), "reject": ("conclusion", "mention"),
-    "propose": ("conclusion", "mention"),
-    "link": ("conclusion",),
-    "confirm": ("hypothesis",), "abandon": ("hypothesis",),
-    "reopen": ("hypothesis", "question"),
-    "close": ("question",), "suspend": ("question",),
-    "complete": ("search",),
-    "see": ("person", "source", "citation", "mention", "evidence", "question",
-             "hypothesis", "search", "note"),
-}
 
 # Statements that may end with ':' to open the block of the object they create.
 _BLOCK_OWNERS = (Source, Citation, Question)
@@ -1002,19 +984,6 @@ class _Parser:
             return getattr(self, types[word])(cur, type_tok, code, in_block)
         return getattr(self, method)(cur, tok, code, in_block)
 
-    def _object(self, cur: _Cursor, kw: _Token) -> str:
-        """The type written after a verb on an existing object (`see person P1`)."""
-        verb = kw.value.lower()
-        kinds = _OBJECT_TYPES[verb]
-        tok = cur.peek()
-        what = (f"the type of the object of '{verb}': " + ", ".join(kinds[:-1])
-                + (" or " if len(kinds) > 1 else "") + kinds[-1]
-                + f" ({verb} {kinds[0]} CODE)")
-        if not cur.is_word(tok, *kinds):
-            cur.unexpected(what, tok)
-        cur.next()
-        return tok.value.lower()
-
     # ---- clause machinery --------------------------------------------------
 
     def _clauses(self, cur: _Cursor, handlers: dict, expected: str,
@@ -1477,7 +1446,6 @@ class _Parser:
         return SetDefaultQuestions(kw.line, self._fact_type_list(cur))
 
     def _identify(self, cur, kw, code, in_block):
-        self._object(cur, kw)
         mention = cur.code("a mention code")
         cur.expect("as")
         person = cur.code("a person code")
@@ -1583,8 +1551,8 @@ class _Parser:
 
         def evidence_clause(tok_):
             self.err(f"an hypothesis has no evidence ('{tok_.raw} by'): when an evidence "
-                     "supports it, write 'confirm hypothesis H… [status] confidence supported "
-                     "by E…'; when one refutes it, 'abandon hypothesis H… refuted by E…'", tok_)
+                     "supports it, write 'confirm H… [status] confidence supported "
+                     "by E…'; when one refutes it, 'abandon H… refuted by E…'", tok_)
 
         def level(tok_):
             self.err("an hypothesis has no status nor confidence: they measure "
@@ -1605,7 +1573,6 @@ class _Parser:
                            relations=tuple(relations), **got)
 
     def _confirm(self, cur, kw, code, in_block):
-        self._object(cur, kw)
         hypothesis = cur.code("an hypothesis code")
         tok = cur.peek()
         if tok is not None and not (cur.is_word(tok, *STATUSES) or cur.is_word(tok, *CONFIDENCES)):
@@ -1617,8 +1584,8 @@ class _Parser:
 
     def _hypothesis_change(self, cur, kw, code, in_block):
         verb = kw.value.lower()
-        kind = self._object(cur, kw)
-        target = cur.code(f"a {kind} code")
+        target = cur.code("an hypothesis code" if verb == "abandon"
+                          else "an hypothesis or question code")
         got: dict = {}
         if verb == "abandon":
             def refuted(tok_):
@@ -1629,7 +1596,7 @@ class _Parser:
                                 "because": self._string_clause(cur, got, "because",
                                                                "a string after 'because'")},
                           "refuted by, because")
-        return HypothesisChange(kw.line, verb, target, kind=kind, **got)
+        return HypothesisChange(kw.line, verb, target, **got)
 
     # ---- research log (grammar 0.31) -------------------------------------------
 
@@ -1684,7 +1651,6 @@ class _Parser:
         return Search(kw.line, code, target, label, complete=complete, **got)
 
     def _complete(self, cur, kw, code, in_block):
-        self._object(cur, kw)
         return self._search(cur, kw, code, in_block, complete=True)
 
     def _log(self, cur, kw, code, in_block):
@@ -1709,7 +1675,6 @@ class _Parser:
 
     def _question_state(self, cur, kw, code, in_block):
         verb = kw.value.lower()
-        self._object(cur, kw)
         target = cur.code("a question code")
         because = None
         if cur.accept("because"):
@@ -1721,16 +1686,13 @@ class _Parser:
     # ---- revision -------------------------------------------------------------------
 
     def _status_change(self, cur, kw, code, in_block):
-        kind = self._object(cur, kw)
-        target = cur.code(f"a {kind} code")
+        target = cur.code("a conclusion or mention code")
         person = None
-        if kind == "mention":
-            cur.expect("as")
+        if cur.accept("as"):                # a mention: the identification to change
             person = cur.code("a person code")
-        return StatusChange(kw.line, kw.value.lower(), target, person, kind=kind)
+        return StatusChange(kw.line, kw.value.lower(), target, person)
 
     def _link(self, cur, kw, code, in_block):
-        self._object(cur, kw)
         source = cur.code("a conclusion code")
         verb = cur.one_of(("replaces", "derives"), "'replaces' or 'derives from'")
         if verb == "derives":
@@ -1759,8 +1721,8 @@ class _Parser:
         return ListQuery(kw.line, what, of)
 
     def _see(self, cur, kw, code, in_block):
-        kind = self._object(cur, kw)
-        return See(kw.line, cur.code(f"a {kind} code"), kind)
+        return See(kw.line, cur.code("a person, source, citation, mention, evidence, question, "
+                                    "hypothesis, search or note code"))
 
 
 # --------------------------------------------------------------------------

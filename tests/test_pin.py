@@ -13,7 +13,7 @@ def test_console_command():
     assert console_command("unpin  ALL") == "unpin all"
     assert console_command("pin P1") is None
     assert console_command("unpin P1") is None
-    assert console_command("see person P1") is None
+    assert console_command("see P1") is None
 
 
 def test_web_run_hands_pin_to_the_browser(tmp_path):

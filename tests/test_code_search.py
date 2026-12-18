@@ -37,12 +37,12 @@ def kinds(res):
     ("new conclusion for Q1 proved at stras", "place"),
     ("new question Birth about spe", "person"),
     ("new question Birth about P1, spe", "person"),
-    ("identify mention specht", "mention"),
-    ("retain mention M1 as fred", "person"),
-    ("link conclusion K1 replaces naissance", "conclusion"),
-    ("link conclusion naissance", "conclusion"),
+    ("identify specht", "mention"),
+    ("retain M1 as fred", "person"),
+    ("link K1 replaces naissance", "conclusion"),
+    ("link naissance", "conclusion"),
     ("new hypothesis for naissance", "question"),
-    ("close question naissance", "question"),
+    ("close naissance", "question"),
     ("new citation of registre", "source"),
     ("list citations of registre", "source"),
     ("from Q1:\n  new conclusion proved supported by naissance", "evidence"),
@@ -75,7 +75,7 @@ def test_mentions_of_the_block_citation_only(ex):
 
 
 def test_no_search(ex):
-    for text in ("see person fred", "new conclusion for Q1 proved su",
+    for text in ("see fred", "new conclusion for Q1 proved su",
                  "new conclusion for Q1 proved P", "new conclusion for Q1 proved P1",
                  "new conclusion for Q1 proved @fred", "new conclusion for Q1 proved on 1986",
                  'new conclusion for Q1 proved supported by E1 because "naissance',
@@ -86,5 +86,5 @@ def test_no_search(ex):
 def test_code_completion_shows_names(ex):
     res = complete("from Q", 6, ex.conn, names=ex.names)
     assert res["items"][0]["name"] == "Nom de Frédéric Specht"
-    res = complete("identify mention M", 18, ex.conn, names=ex.names)
+    res = complete("identify M", 10, ex.conn, names=ex.names)
     assert res["items"][0]["name"] == "Frédéric Specht"

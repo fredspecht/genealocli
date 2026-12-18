@@ -417,7 +417,7 @@ kbd {
 #completions li.group:not(:first-child) { border-top: 1px solid var(--faint); margin-top: .2rem; }
 #completions li.group .count { font-weight: 400; text-transform: none; }
 #completions.below { bottom: auto; top: calc(100% + .5rem); }
-/* live search of `see person NAME`: code, name, then birth and death */
+/* live search of the persons (find): code, name, then birth and death */
 #completions li.person-hit { justify-content: flex-start; gap: .6rem; align-items: baseline; }
 #completions li.person-hit .t { min-width: 2.6rem; color: var(--t-code, inherit); }
 #completions li.person-hit .k { margin-left: auto; padding-left: 1.5rem; }

@@ -27,8 +27,8 @@ from @src:
 @jean = new person from @m1_jean proved
 @pere = new person from @m1_pere proved
 @pierre = new person from @m2_pierre proved
-identify mention @m2_pere as @pere retained proved
-identify mention @m3_pere as @pere retained proved
+identify @m2_pere as @pere retained proved
+identify @m3_pere as @pere retained proved
 new question Baptism about @jean:
     new conclusion retained proved supported by @e1
 new question Burial about @pere:
@@ -73,8 +73,8 @@ from @src:
         @m3:
             @e3 = died on before 10/06/1646 secondary indirect
 @jean = new person from @m1 proved
-identify mention @m2 as @jean retained probable
-identify mention @m3 as @jean retained probable
+identify @m2 as @jean retained probable
+identify @m3 as @jean retained probable
 from @jean_death:
     new conclusion retained possible on between 25/06/1626 and 10/06/1646 supported by @e2, @e3
 '''))
