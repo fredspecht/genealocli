@@ -104,3 +104,63 @@ def test_find_keyword_and_server_message(loaded):
     assert find_command("finder x") is None
     res, found = codes(loaded, "fi")
     assert "find" in found
+
+
+# ---------------------------------------------------------------------------
+# Places sought by their name where a place code is expected
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def places():
+    ex = Executor(connect(":memory:"))
+    run(ex, '@fr = new place "France" type country\n'
+            '@br = new place "Bas-Rhin" type department in @fr\n'
+            'new place "Saint-Pierre-le-Jeune" type parish in @br\n'
+            'new place "Ittenheim" type municipality in @br\n'
+            'new place "Saint-Étienne" type municipality in @fr\n'
+            'new question Birth "Naissance"')
+    return ex
+
+
+@pytest.mark.parametrize("prefix", ["new conclusion for Q1 proved at ",
+                                    "new hypothesis for Q1 at ",
+                                    'new place "Barr" in ',
+                                    "from Q1:\n  new conclusion proposed possible at "])
+def test_place_sought_by_name(places, prefix):
+    res, found = codes(places, prefix + "saint")
+    assert res["search"] and found == ["L3", "L5"]
+    assert res["start"] == len(prefix)
+    item = res["items"][0]
+    assert item["name"] == "Saint-Pierre-le-Jeune" and item["live"] and "command" not in item
+    assert item["meta"] == "parish · Bas-Rhin, France"
+
+
+def test_place_search_words_and_quotes(places):
+    pre = "new conclusion for Q1 proved at "
+    for query, expected in (('"saint et', ["L5"]), ("ETIENNE", ["L5"]),
+                            ("ittenheim bas-rhin", ["L4"]), ('"saint pierre', ["L3"]),
+                            ("bas-rhin", ["L2", "L3", "L4"]), ("nowhere", [])):
+        res, found = codes(places, pre + query)
+        assert res["search"] and found == expected, query
+
+
+def test_place_code_keeps_code_completion(places):
+    pre = "new conclusion for Q1 proved at "
+    for word in ("", "L", "l"):
+        res, found = codes(places, pre + word)
+        assert not res.get("search") and found and all(i["kind"] == "place" for i in res["items"])
+    res, _ = codes(places, pre + "L")
+    assert res["items"][0]["name"] == "France"
+    for text in (pre + "L1 on 1900", pre + '"Ittenheim" on', "new search in sai",
+                 'new source "Registre" repository "stras', "find saint"):
+        res, found = codes(places, text)
+        assert not any(i["kind"] == "place" for i in res["items"]), text
+
+
+def test_chosen_place_code_runs(places):
+    """The code put in place of the words typed makes a valid statement."""
+    res, found = codes(places, "new place \"Barr\" type municipality in bas")
+    assert found == ["L2", "L3", "L4"]
+    text = "new place \"Barr\" type municipality in " + found[0]
+    run(places, text)
+    assert places.conn.execute("SELECT id_parent_place FROM place WHERE label = 'Barr'").fetchone()[0] == "L2"

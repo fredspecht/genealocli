@@ -154,6 +154,47 @@ def find_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Opti
             "word": text[start:pos], "items": items, "search": True}
 
 
+# `at saint pi`, `in bas-rhin`: a place sought by its name where a place
+# code is expected (conclusion, hypothesis, parent of a place).
+_PLACE_SEARCH = re.compile(r'(?:^|\s)(?:at|in)\s+((?:"[^"\n]*"?)|[^\s"][^"\n]*)$', re.I)
+_CODE_LIKE = re.compile(r"@|[A-Za-z]+\d+$")
+
+
+def place_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Optional[dict]:
+    """The places offered while their name is typed after `at` or `in`, where
+    the grammar expects a place code: {'start', 'end', 'word', 'items',
+    'search'}; choosing one puts its code in place of the words typed. None
+    when the cursor is not on such a search: a code being typed (`L`, `L1`,
+    `@barr`) keeps the completion of codes."""
+    if conn is None:
+        return None
+    before = text[:pos]
+    line_start = before.rfind("\n") + 1
+    m = _PLACE_SEARCH.search(before[line_start:])
+    if m is None:
+        return None
+    query = m.group(1)
+    if query.startswith('"'):
+        if len(query) > 1 and query.endswith('"'):
+            return None          # a closed string: the search is over
+        query = query[1:]
+    words = query.split()
+    if not words or _CODE_LIKE.match(words[0]):
+        return None
+    if len(words) == 1 and not query.endswith(" ") and any(
+            code.upper().startswith(words[0].upper())
+            for (code,) in conn.execute("SELECT code FROM place")):
+        return None              # the start of a place code (`L`)
+    start = line_start + m.start(1)
+    if "place code" not in _expected(text[:start]):
+        return None
+    from .queries import find_places     # late import: queries is heavy
+    items = [{"text": p["code"], "kind": "place", "name": p["label"],
+              "meta": " · ".join(filter(None, (p["type"], ", ".join(p["path"])))), "live": True}
+             for p in find_places(conn, query)[:FIND_LIMIT]]
+    return {"start": start, "end": pos, "word": text[start:pos], "items": items, "search": True}
+
+
 _MULTI = {"supported": "supported by", "refuted": "refuted by", "derives": "derives from"}
 
 
@@ -271,7 +312,7 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     cursor has an error of its own.
     """
     before = text[:pos]
-    found = find_search(text, pos, conn)
+    found = find_search(text, pos, conn) or place_search(text, pos, conn)
     if found is not None:
         return found
     m = _WORD_BEFORE.search(before)
@@ -347,11 +388,18 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
             stmt = current_statement(before)
             kinds = (kinds or ()) + (("mention",) if stmt in VERBS else ("person",))
         role_kinds = set(kinds[len(base_kinds):]) if role_pos and kinds else set()
+        # a place code comes with its name (`L3  Barr`)
+        places = dict(conn.execute("SELECT code, label FROM place")) \
+            if conn is not None and kinds == ("place",) else {}
         for code, kind in codes.items():
             if _code_match(code, word) and (kinds is None or kind in kinds):
                 meta = KIND_LABEL.get(kind, kind)
-                items.append({"text": code, "kind": kind,
-                              "meta": meta + (" (puis as ROLE)" if kind in role_kinds else "")})
+                item = {"text": code, "kind": kind,
+                        "meta": meta + (" (puis as ROLE)" if kind in role_kinds else "")}
+                label = places.get(code) or places.get((names or {}).get(code))
+                if label:
+                    item["name"] = label
+                items.append(item)
 
     line = prefix[prefix.rfind("\n") + 1:]
     if _NEW_LINE.match(line) and "\n" in prefix:
