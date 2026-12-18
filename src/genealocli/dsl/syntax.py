@@ -1,4 +1,4 @@
-"""Syntax layer of the genealogy DSL (grammar version 0.33).
+"""Syntax layer of the genealogy DSL (grammar version 0.34).
 
 Turns DSL text into an AST made of frozen dataclasses. Hand-written lexer and
 recursive-descent parser, no third-party dependency (Python >= 3.9).
@@ -541,6 +541,7 @@ _CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, unt
 # --------------------------------------------------------------------------
 
 _SPLIT_LINES = re.compile(r"\r\n|\r|\n")
+_TRIPLE = '"""'
 
 _TOKEN_RE = re.compile(
     r"""
@@ -560,6 +561,43 @@ _DMY_RE = re.compile(r"(?:(\d{1,2})/)?(\d{1,2})/(\d{4})")
 _NUM_RE = re.compile(r"-?\d+(?:\.\d+)?")
 _AGE_RE = re.compile(r"(?:(\d+)y)?(?:(\d+)m)?(?:(\d+)d)?")
 _AGE_FORMS = "an age: years, months, days (60y, 6m, 15d, 57y10m5d)"
+
+
+_TRIPLE_RE = re.compile(r'"""[\s\S]*?"""')
+
+
+def mask_triple_strings(text: str) -> str:
+    """`text` with each string between triple quotes turned into an ordinary
+    string of the same length, on one line (`"___"`): the line-based tools
+    of the console (completion, signature, block detection) then see the
+    statement as if the transcription were written on a single line, and
+    every position stays where it was."""
+    return _TRIPLE_RE.sub(lambda m: '"' + "_" * (len(m.group()) - 2) + '"', text)
+
+
+def in_triple_string(text: str) -> bool:
+    """Does `text` end inside a string between triple quotes not yet closed?"""
+    return _TRIPLE in mask_triple_strings(text)
+
+
+def _triple_text(parts: list) -> str:
+    """Text of a string between triple quotes, from its physical lines: a
+    first line left empty after the opening quotes and a last line left
+    empty before the closing ones are dropped, the indentation common to
+    the other lines is removed (the first line, when it holds text right
+    after the opening quotes, keeps its own), trailing spaces are cut."""
+    lines = [p.rstrip() for p in parts]
+    keep_first = len(lines) > 1 and lines[0].strip() != ""
+    if len(lines) > 1 and not lines[0].strip():
+        lines = lines[1:]
+    if len(lines) > 1 and not lines[-1].strip():
+        lines = lines[:-1]
+    if len(lines) == 1:
+        return lines[0].strip() if len(parts) > 1 else parts[0]
+    rest = lines[1:] if keep_first else lines
+    margin = min((len(l) - len(l.lstrip(" ")) for l in rest if l.strip()), default=0)
+    rest = [l[margin:] for l in rest]
+    return "\n".join([lines[0].strip()] + rest if keep_first else rest)
 
 
 @dataclass(frozen=True)
@@ -731,10 +769,17 @@ class _Parser:
 
     # ---- lexing and logical lines ----------------------------------------
 
-    def _tokenize(self, raw: str, line_no: int, start: int) -> list:
+    def _tokenize(self, raw: str, line_no: int, start: int) -> tuple:
+        """Tokens of the physical line `line_no` (1-based), from column
+        `start`. A string between triple quotes may run over the next
+        physical lines: returns (tokens, number of the last line read)."""
         tokens = []
         pos = start
         while pos < len(raw):
+            if raw.startswith(_TRIPLE, pos):
+                tok, raw, line_no, pos = self._triple(raw, line_no, pos)
+                tokens.append(tok)
+                continue
             m = _TOKEN_RE.match(raw, pos)
             if m is None:
                 ch = raw[pos]
@@ -752,7 +797,31 @@ class _Parser:
                 else:
                     tokens.append(_Token(kind, text, text, line_no, pos + 1))
             pos = m.end()
-        return tokens
+        return tokens, line_no
+
+    def _triple(self, raw: str, line_no: int, pos: int) -> tuple:
+        """A string between triple quotes, starting at `raw[pos]`: its text
+        keeps its line breaks and needs no escape. Returns (token, the
+        physical line where it ends, its number, position after it)."""
+        first_line, col = line_no, pos + 1
+        parts = []
+        cur = pos + len(_TRIPLE)
+        while True:
+            end = raw.find(_TRIPLE, cur)
+            if end >= 0:
+                parts.append(raw[cur:end])
+                break
+            parts.append(raw[cur:])
+            if line_no >= len(self.src_lines):
+                self.err('unterminated string (missing closing """)',
+                         line=first_line, col=col)
+            raw = self.src_lines[line_no]
+            line_no += 1
+            cur = 0
+        rawtext = "\n".join(parts)
+        return (_Token("STRING", _triple_text(parts), _TRIPLE + rawtext + _TRIPLE,
+                       first_line, col),
+                raw, line_no, end + len(_TRIPLE))
 
     def _unescape(self, raw: str, line_no: int, col: int) -> str:
         body = raw[1:-1]
@@ -775,21 +844,25 @@ class _Parser:
 
     def _logical_lines(self) -> list:
         logical = []
-        for no, raw in enumerate(self.src_lines, start=1):
+        no = 0
+        while no < len(self.src_lines):
+            raw = self.src_lines[no]
+            no += 1
             if raw.strip() == "":
                 continue
             indent = len(raw) - len(raw.lstrip(" "))
             if raw[indent] == "\t":
                 self.err("tabs are not allowed for indentation; use spaces",
                          line=no, col=indent + 1)
-            tokens = self._tokenize(raw, no, indent)
+            first = no
+            tokens, no = self._tokenize(raw, no, indent)
             prev = logical[-1] if logical else None
             # A deeper line continues the previous statement, unless that
             # statement opens a block (ends with ':').
             if prev is not None and indent > prev.indent and prev.tokens[-1].kind != ":":
                 prev.tokens.extend(tokens)
             else:
-                logical.append(_Line(no, indent, tokens))
+                logical.append(_Line(first, indent, tokens))
         return logical
 
     # ---- script, blocks, statements ---------------------------------------

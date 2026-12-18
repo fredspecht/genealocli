@@ -14,7 +14,8 @@ import sqlite3
 from typing import Optional
 
 from .database import CODED_TABLES
-from .dsl.syntax import CONSOLE_COMMANDS, KEYWORDS, VERBS, DslSyntaxError, normalize_code, parse
+from .dsl.syntax import (CONSOLE_COMMANDS, KEYWORDS, VERBS, DslSyntaxError, in_triple_string,
+                         mask_triple_strings, normalize_code, parse)
 from .help import KEYWORD_DOC, KIND_LABEL, STATEMENT_TOPIC, TOPIC_BY_NAME
 from .results import DslError
 
@@ -121,7 +122,10 @@ def find_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Opti
     {'start', 'end', 'word', 'items', 'search'}; each item carries its group
     and the command that opens its sheet (`see person P1`). None when the
     line is not a find."""
+    text = mask_triple_strings(text)
     before = text[:pos]
+    if in_triple_string(before):
+        return None
     line_start = before.rfind("\n") + 1
     m = _FIND.match(before[line_start:])
     if m is None or conn is None:
@@ -301,6 +305,9 @@ def code_search(text: str, pos: int, conn: Optional[sqlite3.Connection],
     `see` takes only a code (find searches)."""
     if conn is None:
         return None
+    text = mask_triple_strings(text)
+    if in_triple_string(text[:pos]):
+        return None
     before = text[:pos]
     line_start = before.rfind("\n") + 1
     line = before[line_start:]
@@ -371,7 +378,7 @@ def current_statement(text: str, pos: Optional[int] = None) -> Optional[str]:
     """Keyword of the statement under the cursor, looking up through its
     continuation lines. On a fresh line inside a block it is 'from' (the
     block tells what may come next); None outside any statement."""
-    before = text if pos is None else text[:pos]
+    before = mask_triple_strings(text if pos is None else text[:pos])
     lines = before.split("\n")
     current = lines[-1]
     if not current.strip():
@@ -475,8 +482,14 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
     of the expected kind, or the fact types, roles and attribute types of
     the base. Falls back to every keyword and code when the text before the
     cursor has an error of its own.
+    Inside a string between triple quotes (a transcription), nothing.
     """
+    text = mask_triple_strings(text)
     before = text[:pos]
+    if in_triple_string(before):
+        m = _WORD_BEFORE.search(before)
+        return {"start": pos - len(m.group(0)) if m else pos, "word": m.group(0) if m else "",
+                "items": []}
     found = find_search(text, pos, conn) or code_search(text, pos, conn, names)
     if found is not None:
         return found

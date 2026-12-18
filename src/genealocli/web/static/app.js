@@ -255,21 +255,29 @@ function insertAtCursor(text) {
   input.focus();
 }
 
+// A transcription between triple quotes runs over several lines: inside
+// it, Enter goes to the next line, keeping the indentation.
+const TRIPLE_RE = /"""[\s\S]*?"""/g;
+const maskTriples = (text) => text.replace(TRIPLE_RE, (m) => '"' + "_".repeat(m.length - 2) + '"');
+const inTriple = (text) => maskTriples(text).includes('"""');
+
 function newline() {
   const { selectionStart: s, value } = input;
   const lineStart = value.lastIndexOf("\n", s - 1) + 1;
   const line = value.slice(lineStart, s);
   let indent = line.length - line.trimStart().length;
-  if (line.trimEnd().endsWith(":")) indent += 4;
+  if (inTriple(value.slice(0, s))) { /* same indentation */ }
+  else if (line.trimEnd().endsWith(":")) indent += 4;
   else if (!line.trim()) indent = Math.max(0, indent - 4);
   const ins = "\n" + " ".repeat(indent);
   setInput(value.slice(0, s) + ins + value.slice(input.selectionEnd), s + ins.length);
 }
 
-/** A block (line ending with ':') ends with an
- *  empty line; anything else runs at once. */
+/** A block (line ending with ':') ends with an empty line; a transcription
+ *  between triple quotes with its closing quotes; anything else runs at once. */
 function isComplete(text) {
-  const lines = text.split("\n");
+  if (inTriple(text)) return false;
+  const lines = maskTriples(text).split("\n");
   if (!lines.some((l) => l.trimEnd().endsWith(":"))) return true;
   return lines.length > 1 && lines[lines.length - 1].trim() === "";
 }
