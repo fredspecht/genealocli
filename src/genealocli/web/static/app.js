@@ -396,14 +396,17 @@ function acceptMenu() {
 }
 
 // `find jean mul`: the results found are offered while typing, in the
-// completion menu; choosing one shows its sheet.
-const LIVE_SEARCH = /^\s*find\s+\S/iu;
+// completion menu; choosing one shows its sheet. `at saint pi` (or `in`),
+// where a place code is expected: the places found by their name; choosing
+// one puts its code in place of the words typed (the server tells).
+const LIVE_SEARCH = /^\s*find\s+\S|(^|\s)(at|in)\s+"?[^\s"]/iu;
+const isLive = (it) => it.run || it.live;
 let liveTimer = null;
 function liveSearch() {
   clearTimeout(liveTimer);
   const before = input.value.slice(0, input.selectionStart);
   if (!LIVE_SEARCH.test(before.slice(before.lastIndexOf("\n") + 1))) {
-    if (state.menuItems.some((it) => it.run)) closeMenu();
+    if (state.menuItems.some(isLive)) closeMenu();
     return;
   }
   liveTimer = setTimeout(async () => {
@@ -430,8 +433,8 @@ input.addEventListener("keydown", (e) => {
     }
     if (e.key === "Enter") { e.preventDefault(); acceptMenu(); return; }
     if (e.key === "Escape") { e.preventDefault(); closeMenu(); return; }
-    // the live search of find stays open while typing: liveSearch refreshes it
-    if (!state.menuItems.some((it) => it.run)) closeMenu();
+    // the live search (find, places) stays open while typing: liveSearch refreshes it
+    if (!state.menuItems.some(isLive)) closeMenu();
   }
   if (e.key === "Enter") {
     e.preventDefault();

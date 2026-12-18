@@ -179,7 +179,14 @@ TOPICS = (
        text="Un lieu normalisé est une conclusion du chercheur : c'est lui que désigne "
             "at LIEU dans une conclusion. Une preuve garde au contraire le lieu tel "
             "qu'écrit (at \"texte\"). in rattache le lieu à un lieu parent, coords "
-            "donne latitude et longitude en degrés décimaux. Code attribué : L1, L2…",
+            "donne latitude et longitude en degrés décimaux. Code attribué : L1, L2…\n\n"
+            "Partout où un code de lieu est attendu (at LIEU d'une conclusion ou d'une "
+            "hypothèse, in LIEU_PARENT), on peut taper le nom du lieu au lieu de son code : "
+            "dès les premières lettres (at stras, at \"saint pi), le menu propose les lieux "
+            "dont le nom, avec celui des lieux qui le contiennent, a tous les mots tapés, "
+            "sans casse ni accents (at ittenheim bas-rhin). Entrée ou un clic remplace les "
+            "mots tapés par le code choisi. Un début de code (L, L1) ou un nom @ garde la "
+            "complétion des codes, qui montre aussi le nom de chaque lieu.",
        examples=(
            'new place "Strasbourg" type municipality coords 48.5734 7.7521',
            '@bas_rhin = new place "Bas-Rhin" type department\n'
@@ -474,7 +481,8 @@ TOPICS = (
             "de Joseph Specht », créée si besoin), ou la preuve s'ajoute à la "
             "conclusion qui dit déjà ce lien (help relations). Le "
             "message de création dit ce qui a été repris. Ici at désigne un lieu "
-            "normalisé (code L…), pas un texte.",
+            "normalisé (code L…), pas un texte ; taper son nom après at (at stras) "
+            "propose les lieux trouvés et met le code choisi (help place).",
        examples=(
            'from Q1:\n'
            '    new conclusion retained proved supported by E1, E3\n'
@@ -1025,7 +1033,7 @@ TOPICS = (
             "insère une ligne de continuation. Tab complète selon la position : "
             "mots-clés valides à cet endroit, codes et noms @ du bon type, types de faits et "
             "rôles. La ligne sous la saisie rappelle la syntaxe de l'instruction en cours. "
-            "Recherche : find suivi de mots (find jean mul) propose aussitôt, dans le menu de la complétion, les personnes, mentions, sources et citations qui les contiennent, groupées par type ; Haut et Bas choisissent, Entrée ou un clic affiche la fiche choisie, Échap ferme le menu (help find). "
+            "Recherche : find suivi de mots (find jean mul) propose aussitôt, dans le menu de la complétion, les personnes, mentions, sources et citations qui les contiennent, groupées par type ; Haut et Bas choisissent, Entrée ou un clic affiche la fiche choisie, Échap ferme le menu (help find). De même, là où un code de lieu est attendu (at, in), taper le nom du lieu (at stras) propose les lieux trouvés ; le choix met leur code (help place). "
             "Haut et Bas parcourent l'historique. Les codes sont "
             "cliquables, comme les exemples de l'aide, et on peut déposer un fichier "
             ".gen sur la page. pin déplace le résultat de la dernière commande dans le "

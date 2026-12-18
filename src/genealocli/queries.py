@@ -359,6 +359,38 @@ def find_all(conn: sqlite3.Connection, query: str) -> dict:
     return out
 
 
+def place_path(conn: sqlite3.Connection, code: str) -> list:
+    """Labels of a place and of its parents, from the place up: [Barr, Bas-Rhin, France]."""
+    out, seen = [], set()
+    while code and code not in seen:
+        seen.add(code)
+        r = conn.execute("SELECT label, id_parent_place FROM place WHERE code = ?", (code,)).fetchone()
+        if r is None:
+            break
+        out.append(r[0])
+        code = r[1]
+    return out
+
+
+def find_places(conn: sqlite3.Connection, query: str) -> list:
+    """Places whose label, with the labels of the places that hold it, holds
+    every word of the query, in any order, case and accents ignored, in code
+    order: the live search where a place code is expected (`at saint pi`).
+    The words found in the place's own label come first.
+    [{code, label, type, path}]: `path` the labels of its parents."""
+    words = fold(query).split()
+    if not words:
+        return []
+    own, others = [], []
+    for code, label, place_type in conn.execute(
+            "SELECT code, label, place_type FROM place ORDER BY code COLLATE code_order"):
+        path = place_path(conn, code)
+        if _matches(words, *path):
+            hit = {"code": code, "label": label, "type": place_type, "path": path[1:]}
+            (own if _matches(words, label) else others).append(hit)
+    return own + others
+
+
 def _person_name(conn, person_id: str) -> Optional[str]:
     """Retained name of a person, or else the first concluded one."""
     r = conn.execute(
