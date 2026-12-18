@@ -775,7 +775,7 @@ def person_family(conn: sqlite3.Connection, person_id: str, siblings: bool = Tru
     def union(spouse):
         if spouse not in unions:
             unions[spouse] = {"spouse": _relative(conn, spouse) if spouse else None,
-                              "marriage": None, "children": {}}
+                              "marriage": None, "banns": None, "children": {}}
         return unions[spouse]
 
     for k in _family_facts(conn, person_id):
@@ -808,6 +808,9 @@ def person_family(conn: sqlite3.Connection, person_id: str, siblings: bool = Tru
                         continue
                     u = union(p)
                     u["spouse"].setdefault("role", k["role"][(theirs, p)])
+                    if k["type"] == "Banns":
+                        _keep_banns(conn, u, k)
+                        continue
                     m = u["marriage"]
                     if k["type"] != "Marriage" or (m and m["from"] == "conclusion"):
                         continue
@@ -881,7 +884,9 @@ def person_family(conn: sqlite3.Connection, person_id: str, siblings: bool = Tru
         children = sorted(u["children"].values(), key=lambda c: (born(c), _code_key(c["code"])))
         first = min([born(c) for c in children], default=float("inf"))
         m = u["marriage"]
-        when = _day(conn, m["code"], "id_" + m["from"]) if m else first
+        b = u["banns"]
+        when = (_day(conn, m["code"], "id_" + m["from"]) if m
+                else _day(conn, b["code"], "id_conclusion") if b else first)
         out_unions.append(({**u, "children": children}, (u["spouse"] is None, when)))
     out_unions.sort(key=lambda x: x[1])
     order = {r: i for i, r in enumerate(PARENT_SIDES)}
@@ -890,6 +895,22 @@ def person_family(conn: sqlite3.Connection, person_id: str, siblings: bool = Tru
             "siblings": sorted(brothers.values(), key=lambda c: (born(c), _code_key(c["code"]))),
             "others": sorted(others.values(), key=lambda c: _code_key(c["code"])),
             "line": _line(conn, person_id)}
+
+
+def _keep_banns(conn, u: dict, k: dict) -> None:
+    """The publication of the banns of a union (fact type Banns): its best
+    dated conclusion, the retained one before the proposed ones, the first
+    created at equal status. The timeline shows its date when the union has
+    no dated marriage conclusion."""
+    if k["from"] != "conclusion":
+        return
+    date = _dates(conn, "id_conclusion", k["code"], "fr").get("start", {}).get("text")
+    if not date:
+        return
+    b = u["banns"]
+    if b is None or _STATUS_RANK.get(k["status"], 9) < _STATUS_RANK.get(b["status"], 9):
+        u["banns"] = {"code": k["code"], "from": "conclusion", "status": k["status"],
+                      "confidence": k["confidence"], "place": k["place"], "date": date}
 
 
 def _code_key(code: str):

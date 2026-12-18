@@ -80,3 +80,20 @@ def test_french_label_and_help():
     for word in ("announced", "bans"):
         topic = help_for(f"help {word}").topic
         assert topic.name == "verbs" and "announced" in topic.syntax
+
+
+def test_union_gets_the_banns_conclusion():
+    e = Executor(connect(":memory:"))
+    run(e, BANNS)
+    run(e, "new question Banns about P1, P2:\n"
+           "    new conclusion retained proved supported by E1")
+    (u,) = queries.person_family(e.conn, "P1")["unions"]
+    assert u["banns"]["date"] == "02/06/1955" and u["banns"]["status"] == "retained"
+    assert u["marriage"] is None
+
+
+def test_banns_without_conclusion_give_no_date():
+    e = Executor(connect(":memory:"))
+    run(e, BANNS)
+    (u,) = queries.person_family(e.conn, "P1")["unions"]
+    assert u["banns"] is None
