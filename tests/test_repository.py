@@ -38,7 +38,7 @@ def test_repository_is_stored_and_shown(ex):
     (table,) = run(ex, "list sources")
     assert table.columns[-1] == "dépôt"
     assert table.rows[0][-1] == AD67 and table.rows[1][-1] is None
-    (sheet,) = run(ex, "see source S1")
+    (sheet,) = run(ex, "see S1")
     assert sheet.repository == AD67
     assert sheet.to_data()["repository"] == AD67
 

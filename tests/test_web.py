@@ -62,18 +62,18 @@ def test_run_evidences_of_citation(console):
 
 
 def test_run_person(console):
-    person = console.run("see person P1")["results"][0]
+    person = console.run("see P1")["results"][0]
     assert person["result"] == "person" and person["name"] == "Frédéric Specht"
 
 
 def test_run_citation(console):
-    sheet = console.run("see citation C1")["results"][0]
+    sheet = console.run("see C1")["results"][0]
     assert sheet["result"] == "citation" and sheet["source"]["code"] == "S1"
     assert sheet["evidences"][0]["conclusions"][0]["stance"] == "supports"
 
 
 def test_run_evidence(console):
-    sheet = console.run("see evidence E1")["results"][0]
+    sheet = console.run("see E1")["results"][0]
     assert sheet["result"] == "evidence" and sheet["citation"]["code"] == "C1"
     assert sheet["source"]["code"] == "S1" and sheet["chain"]["source"]["code"] == "S1"
     current = next(c for c in sheet["chain"]["citations"] if c["code"] == "C1")
@@ -86,15 +86,15 @@ def test_meta_gives_the_french_labels(console):
 
 
 def test_run_source(console):
-    sheet = console.run("see source S1")["results"][0]
-    mention = console.run("see mention M1")["results"][0]
+    sheet = console.run("see S1")["results"][0]
+    mention = console.run("see M1")["results"][0]
     assert mention["result"] == "mention" and mention["citation"]["code"] == "C1"
     assert sheet["result"] == "source" and sheet["citations"][0]["code"] == "C1"
     assert "persons" not in sheet
 
 
 def test_errors_keep_results_before(console):
-    res = console.run('S9 = new source "A"\nsee person S9')
+    res = console.run('S9 = new source "A"\nretain S9')
     assert res["results"][0] == {"result": "created", "kind": "source", "code": "S9",
                                  "line": 1, "generated": False, "name": None}
     assert res["error"]["kind"] == "semantic" and res["error"]["line"] == 2
@@ -120,18 +120,16 @@ def test_history_is_shared_file(console):
 
 
 def test_complete(console):
-    res = console.complete("see person P", 12)
-    assert res["start"] == 11
+    res = console.complete("see P", 5)
+    assert res["start"] == 4
     assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne",
                             "name": "Frédéric Specht"}]
-    assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne",
-                            "name": "Frédéric Specht"}]
-    assert [i["text"] for i in console.complete("see ", 4)["items"]] == [
-        "citation", "evidence", "hypothesis", "mention", "note", "person", "question", "search",
-        "source"]
-    assert [i["text"] for i in console.complete("see question ", 13)["items"]] == [
-        "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "@fred_name", "@fred_birth", "@fred_death",
-        "@fred_father", "@fred_mother"]
+    see = [i["text"] for i in console.complete("see ", 4)["items"]]
+    assert {"P1", "S1", "C1", "Q1"} <= set(see) and "person" not in see
+    assert [i["text"] for i in console.complete("see Q", 5)["items"]] == [
+        "Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]
+    assert [i["text"] for i in console.complete("close @fred_", 12)["items"]] == [
+        "@fred_name", "@fred_birth", "@fred_death", "@fred_father", "@fred_mother"]
     assert console.complete("help ci", 7)["items"] == []
 
 
@@ -189,10 +187,10 @@ def test_http_refuses_foreign_requests(server):
 
 
 def test_show_source_without_citations(server):
-    """see source S of a source without citations: the chain holds no citation and
+    """see S of a source without citations: the chain holds no citation and
     the console shows a message instead of a tree reduced to the source."""
     _post(server + "/api/run", {"text": 'new source "Registre vide"'})
-    res = _post(server + "/api/run", {"text": "see source S3"})["results"][0]
+    res = _post(server + "/api/run", {"text": "see S3"})["results"][0]
     assert res["chain"] == {"source": {"code": "S3", "title": "Registre vide"}, "citations": []}
     with urllib.request.urlopen(server + "/app.js") as r:
         js = r.read().decode("utf-8")
@@ -201,7 +199,7 @@ def test_show_source_without_citations(server):
 
 
 def test_person_sheet_v2_client(server):
-    """see person P (web): family names clickable as one pill, mentions as a table
+    """see P (web): family names clickable as one pill, mentions as a table
     (mention first), questions read question → conclusion ← evidences with one
     conclusion (retained, else the first proposed) and evidences by stance."""
     with urllib.request.urlopen(server + "/app.js") as r:

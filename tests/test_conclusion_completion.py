@@ -79,10 +79,10 @@ def test_role_already_held_is_not_replaced():
                 '        mentions @jean, @anne\n        @jean:\n'
                 '            married @anne primary direct\n'
                 'new person from @jean proved\nnew person\nnew question Marriage about P1\n'
-                'identify mention M2 as P2 retained proved'))
+                'identify M2 as P2 retained proved'))
     list(ex.run("new conclusion for Q1 retained proved supported by E1"))
     assert participants(conn, "K1") == [("P1", "Husband"), ("P2", "Wife")]
-    list(ex.run("reject mention M2 as P2"))
+    list(ex.run("reject M2 as P2"))
     (p3,) = list(ex.run("new person from M2 proved"))
     assert participants(conn, "K1") == [("P1", "Husband"), ("P2", "Wife")]
     assert p3.completions[0]["kind"] == "skip"
@@ -93,13 +93,13 @@ def test_retained_identification_completes_too():
     conn, ex = make()
     list(ex.run("new conclusion for Q1 retained proved supported by E3"))
     list(ex.run("new person"))          # P2
-    (c,) = list(ex.run("identify mention M2 as P2 probable"))
+    (c,) = list(ex.run("identify M2 as P2 probable"))
     assert c.completions is None and len(participants(conn, "K1")) == 1
-    (c,) = list(ex.run("retain mention M2 as P2"))
+    (c,) = list(ex.run("retain M2 as P2"))
     assert participants(conn, "K1")[-1] == ("P2", "Witness")
     assert c.completions[0]["kind"] == "ok"
     # identify again: already a participant, nothing to say
-    (c,) = list(ex.run("identify mention M2 as P2 retained proved"))
+    (c,) = list(ex.run("identify M2 as P2 retained proved"))
     assert c.completions is None
 
 

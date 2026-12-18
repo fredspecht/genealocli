@@ -31,7 +31,7 @@ from @src:
             @e2 = married @m2_anne on 1778-11-17, at "Ittenheim" primary direct
         @m2_anne:
             @n2_anne = named given "Anne", family "Muller" primary direct
-identify mention @m2_jean as @jean retained probable "Même nom, même paroisse."
+identify @m2_jean as @jean retained probable "Même nom, même paroisse."
 @anne = new person from @m2_anne proved
 from @anne_name:
     new conclusion retained proved supported by @n2_anne
@@ -45,8 +45,8 @@ from @src:
                 @m3_jean as Father, @m3_anne as Mother
             @n3_michel2 = named given "Michel", family "Specht" primary direct
 @michel2 = new person from @m3_michel2 proved
-identify mention @m3_jean as @jean retained probable "Même nom, même paroisse."
-identify mention @m3_anne as @anne retained probable "Même nom, même paroisse."
+identify @m3_jean as @jean retained probable "Même nom, même paroisse."
+identify @m3_anne as @anne retained probable "Même nom, même paroisse."
 from @michel2_name:
     new conclusion retained proved supported by @n3_michel2
 from @michel2_birth:
@@ -59,8 +59,8 @@ from @src:
                 @m4_jean as Father, @m4_anne as Mother
             @n4_marianne = named given "Marie-Anne", family "Specht" primary direct
 @marianne = new person from @m4_marianne proved
-identify mention @m4_jean as @jean retained probable "Même nom, même paroisse."
-identify mention @m4_anne as @anne retained probable "Même nom, même paroisse."
+identify @m4_jean as @jean retained probable "Même nom, même paroisse."
+identify @m4_anne as @anne retained probable "Même nom, même paroisse."
 from @marianne_name:
     new conclusion retained proved supported by @n4_marianne
 from @marianne_birth:
@@ -73,8 +73,8 @@ from @src:
                 @m5_jean as Father, @m5_anne as Mother
             @n5_joseph = named given "Joseph", family "Specht" primary direct
 @joseph = new person from @m5_joseph proved
-identify mention @m5_jean as @jean retained probable "Même nom, même paroisse."
-identify mention @m5_anne as @anne retained probable "Même nom, même paroisse."
+identify @m5_jean as @jean retained probable "Même nom, même paroisse."
+identify @m5_anne as @anne retained probable "Même nom, même paroisse."
 from @joseph_name:
     new conclusion retained proved supported by @n5_joseph
 from @joseph_birth:
@@ -84,7 +84,7 @@ from @src:
         mentions @m6_anne
         @m6_anne:
             @e6 = buried on 1785-02-14, at "Ittenheim" primary direct
-identify mention @m6_anne as @anne retained probable "Même nom, même paroisse."
+identify @m6_anne as @anne retained probable "Même nom, même paroisse."
 new question Burial "Inhumation d'Anne Muller" about @anne:
     new conclusion retained proved supported by @e6
 from @src:
@@ -94,7 +94,7 @@ from @src:
             @e7 = married @m7_cath on 1786-01-10, at "Ittenheim" primary direct
         @m7_cath:
             @n7_cath = named given "Catherine", family "Weber" primary direct
-identify mention @m7_jean as @jean retained probable "Même nom, même paroisse."
+identify @m7_jean as @jean retained probable "Même nom, même paroisse."
 @cath = new person from @m7_cath proved
 from @cath_name:
     new conclusion retained proved supported by @n7_cath
@@ -108,8 +108,8 @@ from @src:
                 @m8_jean as Father, @m8_cath as Mother
             @n8_georges = named given "Georges", family "Specht" primary direct
 @georges = new person from @m8_georges proved
-identify mention @m8_jean as @jean retained probable "Même nom, même paroisse."
-identify mention @m8_cath as @cath retained probable "Même nom, même paroisse."
+identify @m8_jean as @jean retained probable "Même nom, même paroisse."
+identify @m8_cath as @cath retained probable "Même nom, même paroisse."
 from @georges_name:
     new conclusion retained proved supported by @n8_georges
 from @georges_birth:
@@ -122,8 +122,8 @@ from @src:
                 @m9_jean as Father, @m9_cath as Mother
             @n9_catherine2 = named given "Catherine", family "Specht" primary direct
 @catherine2 = new person from @m9_catherine2 proved
-identify mention @m9_jean as @jean retained probable "Même nom, même paroisse."
-identify mention @m9_cath as @cath retained probable "Même nom, même paroisse."
+identify @m9_jean as @jean retained probable "Même nom, même paroisse."
+identify @m9_cath as @cath retained probable "Même nom, même paroisse."
 from @catherine2_name:
     new conclusion retained proved supported by @n9_catherine2
 from @catherine2_birth:
@@ -136,7 +136,7 @@ from @src:
                 @m10_jean as Father, @m10_cath as Mother
             @n10_therese = named given "Thérèse", family "Specht" primary direct
 @therese = new person from @m10_therese proved
-identify mention @m10_jean as @jean retained probable "Même nom, même paroisse."
-identify mention @m10_cath as @cath retained probable "Même nom, même paroisse."
+identify @m10_jean as @jean retained probable "Même nom, même paroisse."
+identify @m10_cath as @cath retained probable "Même nom, même paroisse."
 from @therese_name:
     new conclusion retained proved supported by @n10_therese

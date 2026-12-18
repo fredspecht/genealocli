@@ -32,12 +32,12 @@ from @src:
 @marie = new person from @b_marie proved
 @joseph = new person from @j_joseph proved
 @jean = new person from @j_jean proved
-identify mention @j_pierre as @pierre retained probable
-identify mention @j_anne as @anne retained probable
-identify mention @d_pierre as @pierre retained probable
-identify mention @d_anne as @anne retained probable
-identify mention @d_marie as @marie retained probable
-identify mention @d_jean as @jean retained probable
+identify @j_pierre as @pierre retained probable
+identify @j_anne as @anne retained probable
+identify @d_pierre as @pierre retained probable
+identify @d_anne as @anne retained probable
+identify @d_marie as @marie retained probable
+identify @d_jean as @jean retained probable
 from @pierre_name:
     new conclusion retained proved supported by @nd1
 from @marie_name:

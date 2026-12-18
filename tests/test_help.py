@@ -32,7 +32,7 @@ def test_full_example_runs_on_an_empty_base():
     ex = Executor(conn)
     for example in TOPIC_BY_NAME["example"].examples:
         list(ex.run(example + "\n"))
-    (d,) = ex.run("see person P1")
+    (d,) = ex.run("see P1")
     assert d.name == "Frédéric Specht"
     assert "K1" in [k["code"] for q in d.questions for k in q["conclusions"]]
 
@@ -109,18 +109,22 @@ def test_completion_follows_the_grammar(base):
     assert sorted(_texts("list evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
     assert _texts("list citations of ", base) == ["S1", "S2"]
     assert _texts("list questions of ", base) == ["P1"]
-    assert _texts("see ", base) == ["citation", "evidence", "hypothesis", "mention", "note",
-                                     "person", "question", "search", "source"]
-    assert _texts("see person ", base) == ["P1"]
-    assert _texts("see source ", base) == ["S1", "S2"]
-    assert _texts("retain ", base) == ["conclusion", "mention"]
-    assert _texts("retain mention ", base) == ["M1", "M2"]
+    # grammar 0.35: the code alone, of any type that has a sheet
+    see = _texts("see ", base)
+    assert {"P1", "S1", "S2", "C1", "M1", "Q1"} <= set(see) and "person" not in see
+    assert not any(c.startswith("L") or c.startswith("K") for c in see)
+    assert _texts("see P", base) == ["P1"]
+    assert _texts("see S", base) == ["S1", "S2"]
+    retain = _texts("retain ", base)
+    assert {"M1", "M2"} <= set(retain) and "mention" not in retain
+    assert all(c[0] in "KM" for c in retain)
+    assert "as" in _texts("retain M1 ", base)
     assert _texts("new ", base) == ["citation", "conclusion", "hypothesis", "note", "person",
                                     "place", "question", "search", "source"]
     assert _texts("K9 = new conclusion for Q1 retained ", base) == [
         "improbable", "possible", "probable", "proved"]
-    assert "replaces" in _texts("link conclusion K1 ", base)
-    assert "derives from" in _texts("link conclusion K1 ", base)
+    assert "replaces" in _texts("link K1 ", base)
+    assert "derives from" in _texts("link K1 ", base)
     assert _texts('new source "x" ', base) == ["classif", "classification", "ref", "reference", "repo", "repository", "type", "url"]
     assert _texts('new source "x', base) == []          # inside a string
 
@@ -177,7 +181,7 @@ def test_hint_for_a_misspelled_clause_and_value(base):
 
 
 def test_hint_for_an_unknown_code(base):
-    exc = _error(base, "see person P9")
+    exc = _error(base, "see P9")
     assert "« P1 »" in exc.hint and "help see" in exc.hint
 
 
@@ -199,9 +203,9 @@ def test_completion_of_local_names_and_creation_blocks(base):
     assert "@z" in _texts("from C1:\n    mentions @z\n    M1:\n        born @", base)
     # names of the session, offered where their kind is expected
     names = {"@fred": "P1", "@m": "M1"}
-    texts = [i["text"] for i in complete("see person @", 12, base, names=names)["items"]]
-    assert texts == ["@fred"]
-    texts = [i["text"] for i in complete("see mention @", 13, base, names=names)["items"]]
+    texts = [i["text"] for i in complete("see @", 5, base, names=names)["items"]]
+    assert texts == ["@fred", "@m"]
+    texts = [i["text"] for i in complete("identify @", 10, base, names=names)["items"]]
     assert texts == ["@m"]
     texts = [i["text"] for i in complete("list questions of @", 19, base, names=names)["items"]]
     assert texts == ["@fred"]

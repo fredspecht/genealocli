@@ -152,7 +152,7 @@ def test_ambiguous_place_is_left_out(ex):
 
 
 def test_main_mention_without_retained_identification_is_an_error(ex):
-    list(ex.run("reject mention @m_jean as @jean"))
+    list(ex.run("reject @m_jean as @jean"))
     with pytest.raises(DslError) as err:
         list(ex.run("new conclusion for @q_bapt retained proved supported by @e1"))
     assert "M1 (Baptized)" in str(err.value) and "no retained identification" in str(err.value)
@@ -165,5 +165,5 @@ def test_main_mention_without_retained_identification_is_an_error(ex):
 
 def test_values_are_copied(ex):
     k = conclude(ex, "new conclusion for @q_bapt retained proved supported by @e1")
-    list(ex.run("reject mention @m_jean as @jean"))
+    list(ex.run("reject @m_jean as @jean"))
     assert ("P1", "Baptized") in [tuple(r) for r in participants(ex, k.code)]

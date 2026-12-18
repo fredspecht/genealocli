@@ -43,7 +43,7 @@ def make():
 def test_identification_concludes_each_evidence():
     conn, ex = make()
     assert conclusions(conn) == [("K1", "Q1", "proposed", "possible", "E1")]
-    (c,) = run(ex, "identify mention M2 as P1 retained proved")
+    (c,) = run(ex, "identify M2 as P1 retained proved")
     texts = [x["text"] for x in c.completions]
     assert texts[0] == "conclu K2 · Inhumation de Johann d'après E2, proposée, possible : " \
                        "Johann (P1, défunt) ; 28/11/1652"
@@ -59,7 +59,7 @@ def test_identification_concludes_each_evidence():
         "SELECT id_person, id_role FROM participation WHERE id_conclusion = 'K3'")] == [
         ("P1", conn.execute("SELECT id_role FROM role WHERE label = 'Holder'").fetchone()[0])]
     # identify again: already concluded, nothing new
-    (c,) = run(ex, "identify mention M2 as P1 retained proved")
+    (c,) = run(ex, "identify M2 as P1 retained proved")
     assert c.completions is None
 
 
@@ -72,13 +72,13 @@ def test_no_question_of_that_type_no_conclusion():
 
 def test_proposed_identification_concludes_nothing():
     conn, ex = make()
-    (c,) = run(ex, "identify mention M2 as P1 proposed possible")
+    (c,) = run(ex, "identify M2 as P1 proposed possible")
     assert c.completions is None and len(conclusions(conn)) == 1
 
 
 def test_conclude_replaces_the_automatic_conclusion():
     conn, ex = make()
-    run(ex, "identify mention M2 as P1 retained proved")
+    run(ex, "identify M2 as P1 retained proved")
     (k,) = run(ex, "new conclusion for Q5 retained proved supported by E3")
     assert k.code == "K3" and k.skipped == ["remplace la conclusion automatique K3 d'après E3"]
     assert ("K3", "Q5", "retained", "proved", "E3") in conclusions(conn)
@@ -90,7 +90,7 @@ def test_conclude_replaces_the_automatic_conclusion():
 
 def test_conclude_on_several_evidences_replaces_each_automatic_one():
     conn, ex = make()
-    run(ex, "identify mention M2 as P1 retained proved")
+    run(ex, "identify M2 as P1 retained proved")
     (k,) = run(ex, "new conclusion for Q2 retained probable supported by E4, E2")
     # K4 (E4) is replaced; K5, the birth computed from the age, is no automatic
     # conclusion of E2 and stays
@@ -101,15 +101,15 @@ def test_conclude_on_several_evidences_replaces_each_automatic_one():
 
 def test_a_changed_conclusion_is_not_replaced():
     conn, ex = make()
-    run(ex, "identify mention M2 as P1 retained proved")
-    run(ex, "retain conclusion K3")
+    run(ex, "identify M2 as P1 retained proved")
+    run(ex, "retain K3")
     (k,) = run(ex, "new conclusion for Q5 proposed probable supported by E3")
     assert k.code == "K6" and not k.skipped
 
 
 def test_evidence_written_after_the_identification():
     conn, ex = make()
-    run(ex, "identify mention M2 as P1 retained proved")
+    run(ex, "identify M2 as P1 retained proved")
     (e,) = run(ex, 'from C2:\n    @johann:\n        lived at "Barr" primary direct')
     assert e.computed is None                  # no Residence question
     run(ex, "new question Residence about P1")     # Q6
@@ -144,12 +144,12 @@ def test_a_marriage_goes_to_the_question_of_the_two_spouses():
     assert [c[:2] + c[4:] for c in conclusions(conn)] == [("K1", "Q1", "E2")]
     run(ex, "set default questions none\nnew person from M4 proved")     # P2, no question
     run(ex, "new question Marriage about P2\nnew question Marriage about P1, P2")   # Q2, Q3
-    (c,) = run(ex, "identify mention M3 as P1 retained proved")
+    (c,) = run(ex, "identify M3 as P1 retained proved")
     # Q1, Jean's own question, would do; Q3, of Jean and Catherine, comes first
     assert c.completions[-1]["text"].startswith("conclu K2 · Mariage de Jean et Catherine")
     assert [c[:2] + c[4:] for c in conclusions(conn)] == [("K1", "Q1", "E2"), ("K2", "Q3", "E4")]
     # Catherine takes part: her question Q2 gets nothing
-    run(ex, "identify mention M4 as P2 retained proved")
+    run(ex, "identify M4 as P2 retained proved")
     assert len(conclusions(conn)) == 2
 
 
@@ -158,7 +158,7 @@ def test_a_question_with_another_spouse_is_not_taken():
     run(ex, MARRIAGES)
     run(ex, "set default questions none\nnew person from M2 proved\nnew person from M4 proved")  # P2, P3
     run(ex, 'new question Marriage about P1, P2')        # Q2: Jean and Anne
-    (c,) = run(ex, "identify mention M3 as P1 retained proved")
+    (c,) = run(ex, "identify M3 as P1 retained proved")
     # Q1 (Jean alone) is taken, not Q2, the question of Jean and Anne
     assert ("K2", "Q1", "E4") in [c[:2] + c[4:] for c in ex.conn.execute(
         "SELECT code, id_question, status, confidence, id_main_evidence FROM conclusion")]

@@ -37,8 +37,8 @@ def make():
 def test_parse():
     s = parse('from Q3:\n    new search in S2 locator "1796-1811" for H1\n'
               '    new search in S3 dated 07/12/2026 nothing note "Complet."\n    new note "réflexion"\n'
-              '@r = new search in "Courriel" for Q3, Q4 pending\ncomplete search R1 found C1, C2\n'
-              'new note for Q3 "x" dated 06/12/2026\nclose question Q2 because "y"\nsuspend question Q3 because "z"')
+              '@r = new search in "Courriel" for Q3, Q4 pending\ncomplete R1 found C1, C2\n'
+              'new note for Q3 "x" dated 06/12/2026\nclose Q2 because "y"\nsuspend Q3 because "z"')
     a, b, c = s.statements[0].items
     assert a == Search(2, None, "S2", None, ("H1",), "1796-1811")
     assert (b.result, b.dated.day, b.note) == ("nothing", 7, "Complet.")
@@ -53,7 +53,7 @@ def test_parse():
 @pytest.mark.parametrize("text, words", [
     ('new search in S2 for Q3 dated 05/12/2026', "has no date yet"),
     ('new search in S2 for Q3 nothing found', "one result"),
-    ('suspend question Q3', "suspend needs a 'because'"),
+    ('suspend Q3', "suspend needs a 'because'"),
     ('new note "x"', "a note needs its question"),
     ('new search in for Q3', "a source code or a string"),
 ])
@@ -72,13 +72,13 @@ def test_search_to_do_then_done():
     assert "pour Q3 Décès de Jean Specht, H1" in res.inherited
     assert tuple(conn.execute("SELECT result, done_on FROM research").fetchone()) == (None, None)
     with pytest.raises(DslError, match="give the result of R1"):
-        run(ex, "complete search R1")
-    (ch,) = run(ex, 'complete search R1 dated 09/12/2026 nothing note "Aucune sépulture."')
+        run(ex, "complete R1")
+    (ch,) = run(ex, 'complete R1 dated 09/12/2026 nothing note "Aucune sépulture."')
     assert "search R1 is now done: found nothing" in ch.message
     assert tuple(conn.execute("SELECT result, done_on, description FROM research").fetchone()) == \
         ("nothing", "2026-12-09", "Aucune sépulture.")
     with pytest.raises(DslError, match=r"already done \(néant, 09/12/2026\)"):
-        run(ex, "complete search R1 found")
+        run(ex, "complete R1 found")
 
 
 def test_search_found_pending_and_checks():
@@ -95,7 +95,7 @@ def test_search_found_pending_and_checks():
     with pytest.raises(DslError, match="full date"):
         run(ex, 'new search in S2 for Q3 dated 12/2026 nothing')
     run(ex, 'new search in "Courriel aux AD67" for Q3 pending')
-    run(ex, 'complete search R2 found')
+    run(ex, 'complete R2 found')
     assert conn.execute("SELECT result FROM research WHERE code = 'R2'").fetchone()[0] == "found"
 
 
@@ -103,7 +103,7 @@ def test_log_and_note_code():
     conn, ex = make()
     (n,) = run(ex, 'from Q3:\n    new note "Veuve en 1811 : borne haute." dated 07/12/2026')
     assert (n.kind, n.code) == ("note", "N1") and n.inherited == "note · Q3 Décès de Jean Specht"
-    (s,) = run(ex, "see note N1")
+    (s,) = run(ex, "see N1")
     assert s.code == "Q3"
 
 
@@ -116,16 +116,16 @@ def test_state_of_a_question():
     run(ex, 'new search in S3 for Q2')                       # something left to do
     assert st("Q2")["state"] == "open" and st("Q2")["todo"] == 1
     with pytest.raises(DslError, match="no retained conclusion"):
-        run(ex, 'close question Q3')
-    run(ex, 'close question Q2 because "Baptême explicite."')
+        run(ex, 'close Q3')
+    run(ex, 'close Q2 because "Baptême explicite."')
     assert st("Q2") == {"state": "closed", "label": "résolue", "reason": "Baptême explicite.",
                         "date": "05/12/2026", "todo": 1, "pending": 0}
-    run(ex, 'suspend question Q3 because "Registres non numérisés."')
+    run(ex, 'suspend Q3 because "Registres non numérisés."')
     assert st("Q3")["label"] == "en sommeil"
-    run(ex, 'reopen question Q3')
+    run(ex, 'reopen Q3')
     assert st("Q3")["state"] == "open"
     with pytest.raises(DslError, match="not closed nor suspended"):
-        run(ex, 'reopen question Q3')
+        run(ex, 'reopen Q3')
 
 
 def test_events_and_journal_order():
@@ -134,9 +134,9 @@ def test_events_and_journal_order():
     run(ex, 'from Q3:\n    @k = new conclusion proposed possible on 1799 supported by @res')
     run(ex, 'new hypothesis for Q3 on 1800 because "x"')
     research_log.FIXED_DAY = "2026-12-07"
-    run(ex, 'reject conclusion @k')
+    run(ex, 'reject @k')
     run(ex, 'new search in S3 for Q3 dated 06/12/2026 nothing')
-    run(ex, 'abandon hypothesis H1 refuted by R1 because "Rien en 1800."')
+    run(ex, 'abandon H1 refuted by R1 because "Rien en 1800."')
     run(ex, 'new search in S2 for Q3')
     j = question_journal(conn, "Q3")
     k = ex.names["@k"]
@@ -159,7 +159,7 @@ def test_undo_does_not_write_events():
     run(ex, 'from Q3:\n    @k = new conclusion proposed possible on 1799 supported by @res')
     count = lambda: conn.execute("SELECT COUNT(*) FROM research_event").fetchone()[0]  # noqa: E731
     before = count()
-    run(ex, 'reject conclusion @k')
+    run(ex, 'reject @k')
     assert count() == before + 1
     run(ex, "undo")
     assert count() == before
@@ -173,11 +173,11 @@ def test_refuted_by_a_negative_search_only():
     run(ex, 'new hypothesis for Q3 on 1800 because "x"\nnew hypothesis for Q3 on 1801 because "y"\n'
             'new search in S3 for Q3 found\nnew search in S2 for Q3')
     with pytest.raises(DslError, match="« trouvé »: only a search that found nothing"):
-        run(ex, 'abandon hypothesis H1 refuted by R1')
+        run(ex, 'abandon H1 refuted by R1')
     with pytest.raises(DslError, match="« à faire »"):
-        run(ex, 'abandon hypothesis H1 refuted by R2')
-    run(ex, 'complete search R2 nothing')
-    run(ex, 'abandon hypothesis H1 refuted by R2, @res')
+        run(ex, 'abandon H1 refuted by R2')
+    run(ex, 'complete R2 nothing')
+    run(ex, 'abandon H1 refuted by R2, @res')
     d = person_dossier(conn, "P1", "P1")
     h1 = next(h for q in d.questions for h in q["hypotheses"] if h["code"] == "H1")
     assert [(e["code"], e.get("search", False)) for e in h1["refuted_by"]] == \
@@ -213,7 +213,7 @@ def test_show_p_journal_and_show_r():
     q3 = next(q for q in person_dossier(conn, "P1", "P1").questions if q["code"] == "Q3")
     assert [s["code"] for s in q3["journal"]["todo"]] == ["R1"]
     assert [e["type"] for e in q3["journal"]["entries"]] == ["note", "event"]
-    (s,) = run(ex, "see search R1")
+    (s,) = run(ex, "see R1")
     assert s.code == "Q3" and s.journal["state"]["todo"] == 1
 
 
@@ -238,4 +238,4 @@ def test_schema_11_base_is_upgraded(tmp_path):
     assert tuple(conn.execute("SELECT * FROM research_hypothesis").fetchone()) == ("R1", "H1")
     assert tuple(conn.execute("SELECT * FROM research_question").fetchone()) == ("R1", "Q3")
     assert "state" in [r[1] for r in conn.execute("PRAGMA table_info(question)")]
-    run(Executor(conn), 'complete search R1 nothing')
+    run(Executor(conn), 'complete R1 nothing')

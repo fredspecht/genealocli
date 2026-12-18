@@ -27,9 +27,9 @@ def loaded():
 
 
 def test_parser_upper_cases_codes_but_not_local_names():
-    (show,) = parse("see citation c1").statements
+    (show,) = parse("see c1").statements
     assert show.code == "C1"
-    (show,) = parse("see person @Jean").statements
+    (show,) = parse("see @Jean").statements
     assert show.code == "@Jean"
     (lst,) = parse("LIST citations OF s1").statements
     assert lst.of == "S1"
@@ -38,12 +38,12 @@ def test_parser_upper_cases_codes_but_not_local_names():
 
 
 def test_show_lower_case_code(loaded):
-    (lower,) = run(loaded, "see citation c1")
-    (upper,) = run(loaded, "see citation C1")
+    (lower,) = run(loaded, "see c1")
+    (upper,) = run(loaded, "see C1")
     assert isinstance(lower, CitationSheet)
     assert lower == upper
-    assert isinstance(run(loaded, "see person p1")[0], Dossier)
-    assert isinstance(run(loaded, "see source s1")[0], SourceSheet)
+    assert isinstance(run(loaded, "see p1")[0], Dossier)
+    assert isinstance(run(loaded, "see s1")[0], SourceSheet)
 
 
 def test_list_of_lower_case_code(loaded):
@@ -55,7 +55,7 @@ def test_list_of_lower_case_code(loaded):
 def test_references_in_statements_ignore_case(loaded):
     results = run(loaded, 'from s1:\n  new citation locator "p. 99"')
     assert results[-1].code.startswith("C")
-    (created,) = run(loaded, 'identify mention m1 as p1 probable')
+    (created,) = run(loaded, 'identify m1 as p1 probable')
     assert created is not None
 
 
@@ -71,11 +71,11 @@ def test_existing_lower_case_code_is_still_found():
     """A base written before this change may hold a code in lower case."""
     ex = Executor(connect(":memory:"))
     ex.conn.execute("INSERT INTO source (code, title) VALUES ('moi', 'Ancienne')")
-    (sheet,) = run(ex, "see source moi")
+    (sheet,) = run(ex, "see moi")
     assert isinstance(sheet, SourceSheet)
     assert sheet.code == "moi"
 
 
 def test_completion_ignores_case(loaded):
-    items = [i["text"] for i in complete("see person p", 12, loaded.conn)["items"]]
+    items = [i["text"] for i in complete("see p", 5, loaded.conn)["items"]]
     assert "P1" in items

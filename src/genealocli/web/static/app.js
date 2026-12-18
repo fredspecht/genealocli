@@ -78,7 +78,7 @@ function codeLink(code, text) {
 }
 
 function clickCommand(code, kind) {
-  if (["person", "source", "citation", "mention", "evidence", "question", "hypothesis", "search", "note"].includes(kind)) return `see ${kind} ${code}`;
+  if (["person", "source", "citation", "mention", "evidence", "question", "hypothesis", "search", "note"].includes(kind)) return `see ${code}`;
   return null;
 }
 
@@ -395,7 +395,7 @@ function acceptMenu() {
   closeMenu();
   if (!it) return;
   if (it.command) {
-    // a result of `find`: its sheet (see person P1, see source S2…)
+    // a result of `find`: its sheet (see P1, see S2…)
     setInput(it.command);
     submit();
     return;

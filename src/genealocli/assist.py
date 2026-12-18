@@ -34,8 +34,9 @@ _KIND_OF_KEYWORD = {"source": "source", "citation": "citation", "place": "place"
                     "search": "search", "note": "note", "is": "evidence",
                     **{verb: "evidence" for verb in VERBS}}
 _PROBE = "Zq9probe"
-# `retain mention M1 as P1`: the code before `as` is a mention, not a role holder.
-_IDENTIFICATION = re.compile(r"\b(?:identify|retain|reject|propose)\s+mention\s+\S*$", re.I)
+# `retain M1 as P1`: the code before `as` is a mention (or a conclusion), not a
+# role holder.
+_IDENTIFICATION = re.compile(r"(?:^|\n)\s*(?:identify|retain|reject|propose)\s+\S*$", re.I)
 # Types a block takes after `new` (the parser takes all, the executor checks).
 _NEW_IN_BLOCK = {"source": {"citation"},
                  "question": {"conclusion", "hypothesis", "search", "note"}}
@@ -120,7 +121,7 @@ def _cut(text: Optional[str], width: int = 60) -> str:
 def find_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Optional[dict]:
     """The results offered while `find WORDS` is typed, grouped by type:
     {'start', 'end', 'word', 'items', 'search'}; each item carries its group
-    and the command that opens its sheet (`see person P1`). None when the
+    and the command that opens its sheet (`see P1`). None when the
     line is not a find."""
     text = mask_triple_strings(text)
     before = text[:pos]
@@ -151,7 +152,7 @@ def find_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Opti
                 item = {"text": x["code"], "kind": kind, "name": _cut(x["locator"] or x["text"], 50),
                         "meta": " · ".join(filter(None, (_cut(x["source"], 40),
                                                          x["text"] and x["locator"] and _cut(x["text"], 60))))}
-            item.update(group=group, run=True, command=f"see {kind} {x['code']}")
+            item.update(group=group, run=True, command=f"see {x['code']}")
             items.append(item)
     start = line_start + len(m.group(1))
     return {"start": start, "end": len(text) if "\n" not in text[pos:] else pos,
@@ -159,7 +160,7 @@ def find_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Opti
 
 
 # Where the grammar expects a code, the words typed instead are a search
-# by name (`at saint pi`, `supported by naissance jean`, `retain mention M1
+# by name (`at saint pi`, `supported by naissance jean`, `retain M1
 # as jean mul`); choosing a result puts its code in place of the words.
 _CODE_LIKE = re.compile(r"@|[A-Za-z]+\d+$")
 _SEARCH_GROUP = {"person": "Personnes", "mention": "Mentions", "source": "Sources",

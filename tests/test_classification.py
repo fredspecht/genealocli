@@ -44,7 +44,7 @@ def test_classification_is_stored_and_shown(ex):
     (table,) = run(ex, "list sources")
     assert table.columns[3] == "classification"
     assert table.rows[0][3] == "originale" and table.rows[1][3] is None
-    (sheet,) = run(ex, "see source S1")
+    (sheet,) = run(ex, "see S1")
     assert sheet.classification == "original"
 
 
