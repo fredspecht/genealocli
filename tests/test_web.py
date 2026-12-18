@@ -122,8 +122,10 @@ def test_history_is_shared_file(console):
 def test_complete(console):
     res = console.complete("see person P", 12)
     assert res["start"] == 11
-    # only what the grammar accepts after `see person`: a person code, no keyword
-    assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne"}]
+    assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne",
+                            "name": "Frédéric Specht"}]
+    assert res["items"] == [{"text": "P1", "kind": "person", "meta": "personne",
+                            "name": "Frédéric Specht"}]
     assert [i["text"] for i in console.complete("see ", 4)["items"]] == [
         "citation", "evidence", "hypothesis", "mention", "note", "person", "question", "search",
         "source"]

@@ -396,10 +396,11 @@ function acceptMenu() {
 }
 
 // `find jean mul`: the results found are offered while typing, in the
-// completion menu; choosing one shows its sheet. `at saint pi` (or `in`),
-// where a place code is expected: the places found by their name; choosing
-// one puts its code in place of the words typed (the server tells).
-const LIVE_SEARCH = /^\s*find\s+\S|(^|\s)(at|in)\s+"?[^\s"]/iu;
+// completion menu; choosing one shows its sheet. Wherever the grammar
+// expects a code (`at saint pi`, `supported by naissance jean`, `about
+// spe`), the objects found by their name; choosing one puts its code in
+// place of the words typed. The server tells when a line is such a search.
+const LIVE_SEARCH = /\S/u;
 const isLive = (it) => it.run || it.live;
 let liveTimer = null;
 function liveSearch() {
