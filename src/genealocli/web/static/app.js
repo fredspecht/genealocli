@@ -1021,6 +1021,8 @@ function dateSpan(s) {
   return { a, b: a, range: false };
 }
 const yearNum = (p) => p.y + (p.m - 1) / 12 + (p.d - 1) / 365;
+/** Colours of the places of life on the person's bar (see P chronology). */
+const PLACE_COLOURS = ["#4e79a7", "#e08a2c", "#59a14f", "#b07aa1", "#9c755f", "#76b7b2", "#d4a6c8", "#8cd17d"];
 
 function lifeLines(d) {
   const f = { parents: [], unions: [], siblings: [], others: [], ...(d.family || {}) };
@@ -1069,6 +1071,32 @@ function lifeLines(d) {
     const n1 = parseInt(yearsBetween(b, s.a).replace(/^≈ /, ""), 10);
     return `${n1} à ${yearsBetween(b, s.b).replace(/^≈ /, "")}`;
   };
+  // the person's bar coloured by place of life: from each dated fact with a
+  // place (burial apart) and each residence (all its conclusions not
+  // rejected) to the next one; one colour per place, in order of appearance;
+  // a proposed fact gives a striped segment; the place is told on hover
+  const homes = [...own.filter((e) => e.place && e.type !== "Burial"),
+    ...d.questions.filter((q) => q.fact_type === "Residence").flatMap((q) => q.conclusions)
+      .filter((k) => k.status !== "rejected" && k.start && dateParts(k.start) && k.place)
+      .map((k) => ({ type: "Residence", date: period(k.start, k.end), at: dateParts(k.start), place: k.place.label, status: k.status }))]
+    .filter((e, i, all) => all.findIndex((o) => o.date === e.date && o.place === e.place) === i)
+    .sort((a, b) => yearNum(a.at) - yearNum(b.at));
+  const homeColour = {};
+  homes.forEach((e) => { if (!(e.place in homeColour)) homeColour[e.place] = PLACE_COLOURS[Object.keys(homeColour).length % PLACE_COLOURS.length]; });
+  const homeSegments = (s, e) => {
+    const segs = [];
+    // before the first place known: the plain bar
+    const first = yearNum(homes[0].at);
+    if (first > s) segs.push(el("div", { class: "ll-bar self seg", style: `left:${x(s)};width:calc(${x(Math.min(first, e))} - ${x(s)})` }));
+    homes.forEach((h, i) => {
+      const a = Math.max(yearNum(h.at), s), b = Math.min(i + 1 < homes.length ? yearNum(homes[i + 1].at) : e, e);
+      if (b <= a) return;
+      segs.push(el("div", { class: "ll-bar self seg" + (h.status !== "retained" ? " unsure" : ""),
+        title: `${h.place} : ${fr(h.type).toLowerCase()} ${h.date}${h.status !== "retained" ? " (proposée)" : ""}`,
+        style: `left:${x(a)};width:calc(${x(b)} - ${x(a)});background-color:${homeColour[h.place]}` }));
+    });
+    return segs;
+  };
   const UNSURE = { proposed: "proposée", evidence: "preuve seule" };
   const end = (x) => x
     ? [`${LIFE_SIGN[x.type] || ""} `, el("span", { class: "ll-d" }, x.date), x.place ? el("span", { class: "ll-pl" }, `, ${x.place}`) : null,
@@ -1085,8 +1113,10 @@ function lifeLines(d) {
     if (!bs && !ds) return [el("span", { class: "ll-text none" }, "aucune date")];
     const s = bs ? yearNum(bs.a) : Math.max(y0, yearNum(ds.a) - 25);
     const e = ds ? yearNum(ds.a) : Math.min(y1, yearNum(bs.a) + 25);
-    const parts = [el("div", { class: "ll-bar" + (self ? " self" : "") + (!bs ? " fade-l" : "") + (!ds ? " fade-r" : ""),
-      style: `left:${x(s)};width:calc(${x(e)} - ${x(s)})` })];
+    const parts = self && homes.length && bs
+      ? homeSegments(s, e)
+      : [el("div", { class: "ll-bar" + (self ? " self" : "") + (!bs ? " fade-l" : "") + (!ds ? " fade-r" : ""),
+        style: `left:${x(s)};width:calc(${x(e)} - ${x(s)})` })];
     if (ds && ds.range) parts.push(el("div", { class: "ll-bar range", title: p.death.date,
       style: `left:${x(ds.a)};width:calc(${x(ds.b)} - ${x(ds.a)})` }));
     const age = bs && ds ? ageSpan(bs.a, ds) : null;

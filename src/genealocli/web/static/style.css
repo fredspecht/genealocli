@@ -233,32 +233,35 @@ td.wide { max-width: 46ch; }
 .sex-icon.conflict { color: var(--t-confidence); font-size: var(--fs-base); }
 
 /* see P: life lines of the person and their family on one time axis */
-.lifelines { position: relative; margin: .5rem 0 .2rem; --who: 15rem; --bt: .7rem; --bar: #c9c5bb; }
-.ll-row { display: flex; align-items: flex-start; height: 2.45rem; }
-.ll-row.group { height: 1.35rem; margin-top: .2rem; }
+.lifelines { position: relative; margin: .5rem 0 .2rem; --who: 15rem; --bt: .5rem; --bar: #c9c5bb; }
+.ll-row { display: flex; align-items: flex-start; height: 1.85rem; }
+.ll-row.group { height: 1.2rem; margin-top: .1rem; }
 .ll-row.group .ll-who { padding-top: 0; overflow: visible; color: var(--dim-soft); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; }
-.ll-row.spouse { height: 3.6rem; padding-top: 1rem; }
+.ll-row.spouse { height: 2.95rem; padding-top: 1.1rem; }
 .ll-row.axis { height: 1.4rem; }
-.ll-who { width: var(--who); flex: none; padding: .2rem .6rem 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.ll-who { width: var(--who); flex: none; padding: 0 .6rem 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   display: flex; gap: .4rem; align-items: baseline; }
 .ll-row.me .fam-link { border-color: var(--accent); background: var(--link-bg); }
 .ll-row.child .ll-who { padding-left: 1.6rem; position: relative; overflow: visible; }
-.ll-row.child .ll-who::before { content: ""; position: absolute; left: .55rem; top: -1.45rem; height: 2.5rem; width: .7rem;
+.ll-row.child .ll-who::before { content: ""; position: absolute; left: .55rem; top: -1.05rem; height: 1.75rem; width: .7rem;
   border-left: 1px solid var(--faint); border-bottom: 1px solid var(--faint); }
-.ll-row.spouse + .ll-row.child .ll-who::before { top: -1.15rem; height: 2.2rem; }
+.ll-row.spouse + .ll-row.child .ll-who::before { top: -.95rem; height: 1.65rem; }
 .ll-plot { position: relative; flex: 1; height: 100%; margin-right: .4rem; }
-.ll-bar { position: absolute; top: var(--bt); height: .5rem; margin-top: -.25rem; min-width: .35rem; border-radius: .25rem; background: var(--bar); }
-.ll-bar.self { background: var(--accent); height: .7rem; margin-top: -.35rem; }
+.ll-bar { position: absolute; top: var(--bt); height: .4rem; margin-top: -.2rem; min-width: .35rem; border-radius: .25rem; background: var(--bar); }
+.ll-bar.self { background: var(--accent); height: .6rem; margin-top: -.3rem; }
+/* the person's bar coloured by place of life: square joints, striped when proposed */
+.ll-bar.self.seg { border-radius: 0; min-width: 0; }
+.ll-bar.self.seg.unsure { background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, .55) 0 4px, transparent 4px 8px); }
 .ll-bar.fade-l { background: linear-gradient(to right, transparent, var(--bar) 2.2rem); }
 .ll-bar.fade-r { background: linear-gradient(to left, transparent, var(--bar) 2.2rem); }
 .ll-bar.range { background: repeating-linear-gradient(135deg, var(--bar) 0 3px, transparent 3px 6px);
   border: 1px solid var(--bar); border-radius: 0 .25rem .25rem 0; }
-.ll-text { position: absolute; top: calc(var(--bt) + .35rem); font-size: var(--fs-xs); color: var(--dim); white-space: nowrap; }
+.ll-text { position: absolute; top: calc(var(--bt) + .3rem); font-size: var(--fs-xs); color: var(--dim); white-space: nowrap; line-height: 1.1; }
 .ll-text.none { top: .2rem; }
 .ll-d { color: var(--fg); }
 .ll-pl, .ll-sep { color: var(--dim-soft); }
 .ll-unsure { color: var(--t-confidence); font-style: italic; }
-.ll-dot { position: absolute; top: var(--bt); width: .7rem; height: .7rem; margin: -.35rem 0 0 -.35rem; border-radius: 50%;
+.ll-dot { position: absolute; top: var(--bt); width: .6rem; height: .6rem; margin: -.3rem 0 0 -.3rem; border-radius: 50%;
   background: var(--bg); border: 2px solid var(--accent); z-index: 2; }
 .ll-dot.proposed { border-style: dashed; border-color: var(--t-confidence); }
 .ll-marriage { position: absolute; bottom: calc(100% + .15rem); transform: translateX(-50%); font-size: var(--fs-xs); color: var(--accent);
@@ -624,6 +627,7 @@ table.pq tr.k-rejected td.pq-q, table.pq tr.k-rejected td.pq-q * { text-decorati
 .ll-who .badge, .ll-who .sc-icon { margin-left: .35rem; }
 .ll-rel { font-size: var(--fs-xs); color: var(--dim); font-style: italic; margin-right: .4rem; }
 .ll-row.mention .ll-who { color: var(--dim); }
+.lifelines .fam-link { line-height: 1.3; }
 .ll-text .fam-create { margin-left: 0; }
 .ll-marriage.left { left: 0; transform: none; color: var(--dim); font-style: italic; }
 /* see P chronology: a group title folds its rows (the person's row stays) */
