@@ -795,6 +795,11 @@ def _close(word: str, choices, cutoff: float = 0.6) -> Optional[str]:
     return found[0] if found else None
 
 
+# Former keywords close enough to a current one to be "corrected" into it:
+# a replaced keyword is a plain syntax error, without a pointer (grammar 0.39).
+_RETIRED = {"list"}
+
+
 def hint_for(exc, conn: Optional[sqlite3.Connection] = None) -> Optional[str]:
     """A French suggestion for a syntax or semantic error, or None."""
     parts: list = []
@@ -804,7 +809,7 @@ def hint_for(exc, conn: Optional[sqlite3.Connection] = None) -> Optional[str]:
     if isinstance(exc, DslSyntaxError):
         word = _word_at(exc.source_line, exc.column)
         if word and msg.startswith("unknown statement"):
-            guess = _close(word.lower(), STATEMENT_TOPIC)
+            guess = None if word.lower() in _RETIRED else _close(word.lower(), STATEMENT_TOPIC)
             if guess and guess != word.lower():
                 # a creation is written `new TYPE` (grammar 0.32)
                 shown = f"new {guess}" if guess in _NEW_TYPES else guess

@@ -142,6 +142,6 @@ def test_see_p_groups_and_names(ex):
 
 def test_list_questions_has_a_period_column(ex):
     run(ex, "identify M2 as P1 retained probable")
-    (t,) = run(ex, "list questions of P1")
+    (t,) = run(ex, "ls questions of P1")
     assert t.columns[2] == "période"
     assert ("Q6", "Profession", "en 1785") in [r[:3] for r in t.rows]

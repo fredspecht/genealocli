@@ -31,7 +31,7 @@ def test_parser_upper_cases_codes_but_not_local_names():
     assert show.code == "C1"
     (show,) = parse("see @Jean").statements
     assert show.code == "@Jean"
-    (lst,) = parse("LIST citations OF s1").statements
+    (lst,) = parse("LS citations OF s1").statements
     assert lst.of == "S1"
     (src,) = parse('s9 = new source "T" repo D1').statements
     assert src.code == "S9"
@@ -47,9 +47,9 @@ def test_show_lower_case_code(loaded):
 
 
 def test_list_of_lower_case_code(loaded):
-    assert run(loaded, "list citations of s1") == run(loaded, "list citations of S1")
-    assert run(loaded, "list evidences of p1") == run(loaded, "list evidences of P1")
-    assert run(loaded, "list questions of p1") == run(loaded, "list questions of P1")
+    assert run(loaded, "ls citations of s1") == run(loaded, "ls citations of S1")
+    assert run(loaded, "ls evidences of p1") == run(loaded, "ls evidences of P1")
+    assert run(loaded, "ls questions of p1") == run(loaded, "ls questions of P1")
 
 
 def test_references_in_statements_ignore_case(loaded):

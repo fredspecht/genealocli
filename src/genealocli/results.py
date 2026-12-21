@@ -76,7 +76,7 @@ class Undone:
 
 @dataclass
 class Table:
-    """Rows of a `list` query, in creation order."""
+    """Rows of a `ls` query, in creation order."""
     title: str
     columns: list
     rows: list

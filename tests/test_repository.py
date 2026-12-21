@@ -57,11 +57,11 @@ def test_sources_share_a_repository(ex):
         ("S1", "D1"), ("S2", "D1"), ("S3", "D2")]
     with pytest.raises(sqlite3.IntegrityError, match="NOT NULL"):
         ex.conn.execute("INSERT INTO source (code, title) VALUES ('S9', 'x')")
-    (t,) = run(ex, "list repositories")
+    (t,) = run(ex, "ls repositories")
     assert [(r[0], r[1], r[4]) for r in t.rows] == [("D1", AD67, 2), ("D2", "Mairie de Barr", 1)]
-    (t,) = run(ex, "list sources")
+    (t,) = run(ex, "ls sources")
     assert [r[4] for r in t.rows] == [f"D1 {AD67}", f"D1 {AD67}", "D2 Mairie de Barr"]
-    (t,) = run(ex, "list sources of @ad")
+    (t,) = run(ex, "ls sources of @ad")
     assert t.title == "Sources de D1" and [r[0] for r in t.rows] == ["S1", "S2"]
     (d,) = run(ex, "see d1")
     data = d.to_data()
@@ -76,7 +76,7 @@ def test_sources_share_a_repository(ex):
     ('new repo " "', "needs a name"),
     ('new source "x" repo D9', "unknown code D9"),
     ('new source "x" repo S1', "S1 is a source, expected a repository"),
-    ('list sources of S1', "expected a repository"),
+    ('ls sources of S1', "expected a repository"),
 ])
 def test_errors(ex, text, words):
     with pytest.raises(DslError, match=words):
@@ -96,7 +96,7 @@ def test_undo(ex):
 def test_search_and_completion(ex):
     def texts(res):
         return [i["text"] for i in res["items"]]
-    for text in ('new source "x" repo barr', 'new source "x" repo "mairie', "list sources of mairie"):
+    for text in ('new source "x" repo barr', 'new source "x" repo "mairie', "ls sources of mairie"):
         assert texts(code_search(text, len(text), ex.conn)) == ["D2"], text
     text = 'new source "x" repo '
     assert texts(complete(text, len(text), ex.conn)) == ["D1", "D2"]

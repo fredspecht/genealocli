@@ -41,7 +41,7 @@ def test_example_a_creates_codes(ex):
 
 def test_list_queries(loaded):
     sources, places, cits, all_cits = run(
-        loaded, "list sources\nlist places\nlist citations of S1\nlist citations")
+        loaded, "ls sources\nls places\nls citations of S1\nls citations")
     assert [r[0] for r in sources.rows] == ["S1", "S2", "S3"]
     assert sources.rows[0][3] == "originale"
     assert places.rows[0][:3] == ("L1", "Strasbourg", "municipality")
@@ -52,7 +52,7 @@ def test_list_queries(loaded):
 
 def test_list_evidences(loaded):
     all_e, of_c1, of_s2, of_p1 = run(
-        loaded, "list evidences\nlist evidences of C1\nlist evidences of S2\nlist evidences of P1")
+        loaded, "ls evidences\nls evidences of C1\nls evidences of S2\nls evidences of P1")
     assert all_e.title == "Preuves"
     assert all_e.columns == ["code", "type", "qualité", "nature", "date", "lieu", "citation"]
     assert [r[0] for r in all_e.rows] == ["E1", "E2", "E3", "E4", "E5", "E6"]
@@ -72,7 +72,7 @@ def test_list_evidences_of_a_person_skips_rejected_identifications(loaded):
 @dad = new person from @m_dad probable "Father named in the birth record."
 identify M2 as @dad rejected improbable "Not the father."
 """)
-    (of_dad,) = run(loaded, "list evidences of @dad")
+    (of_dad,) = run(loaded, "ls evidences of @dad")
     # the father is a link: an evidence of relationship of its own
     assert [(r[0], r[1], r[-1]) for r in of_dad.rows] == [("E8", "Relation", "père de M1")]
 
@@ -88,7 +88,7 @@ from Q2:
     new conclusion proposed possible
         P1 as Child
         supported by @e_dad""")
-    all_q, of_p1, of_dad = run(loaded, "list questions\nlist questions of P1\nlist questions of @dad")
+    all_q, of_p1, of_dad = run(loaded, "ls questions\nls questions of P1\nls questions of @dad")
     assert all_q.columns == ["code", "type", "libellé", "conclusions", "retenue"]
     # the default questions of each person (Name, Birth, Death, father,
     # mother), then Baptism
@@ -124,8 +124,8 @@ from Q2:
     new conclusion proposed possible
         P1 as Child, @wit as Witness
         supported by @e_dad""")
-    of_p1, of_dad, of_wit = run(loaded, "list questions of P1\nlist questions of @dad\n"
-                                        "list questions of @wit")
+    of_p1, of_dad, of_wit = run(loaded, "ls questions of P1\nls questions of @dad\n"
+                                        "ls questions of @wit")
     assert "Q2" in [r[0] for r in of_p1.rows]
     assert "Q2" not in [r[0] for r in of_dad.rows]
     # a question `about` the person stays, whatever the roles
@@ -178,9 +178,9 @@ def test_questions_of_a_person_are_sorted_by_fact_type(loaded):
                 "Profession", "Résidence"]   # other types last, in creation order
     (d,) = run(loaded, "see P1")
     assert [fr(q["fact_type"]) for q in d.questions] == expected
-    (t,) = run(loaded, "list questions of P1")
+    (t,) = run(loaded, "ls questions of P1")
     assert [r[1] for r in t.rows] == expected
-    (t,) = run(loaded, "list questions")   # without a person: creation order
+    (t,) = run(loaded, "ls questions")   # without a person: creation order
     assert [r[0] for r in t.rows] == sorted((r[0] for r in t.rows), key=lambda c: int(c[1:]))
 
 
@@ -282,10 +282,10 @@ def test_generated_codes_continue_numbering(loaded):
 @pytest.mark.parametrize("text, fragment", [
     ('S1 = new source "dup" repo D1', "already used by a source"),
     ('X1 = new place "x" in S1', "S1 is a source, expected a place"),
-    ("list citations of C1", "C1 is a citation, expected a source"),
-    ("list questions of S1", "S1 is a source, expected a person"),
-    ("list questions of P9", "unknown code P9"),
-    ("list evidences of Q1", "Q1 is a question, expected a citation or source or person"),
+    ("ls citations of C1", "C1 is a citation, expected a source"),
+    ("ls questions of S1", "S1 is a source, expected a person"),
+    ("ls questions of P9", "unknown code P9"),
+    ("ls evidences of Q1", "Q1 is a question, expected a citation or source or person"),
     ("see L1", "see is not yet supported for a place"),
     ("see P9", "unknown code P9"),
     ("from P1:\n    mentions @x", "needs a source, citation or question"),

@@ -34,13 +34,13 @@ def test_highlight_round_trip_and_classes():
 
 
 def test_is_complete_matches_terminal():
-    assert is_complete("list sources")
+    assert is_complete("ls sources")
     assert not is_complete("from S1:\n    new citation")
     assert is_complete("from S1:\n    new citation\n")
 
 
 def test_run_query_and_codes(console):
-    res = console.run("list citations of S1")
+    res = console.run("ls citations of S1")
     table = res["results"][0]
     assert table["result"] == "table" and table["columns"] == ["code", "source", "référence", "texte"]
     assert table["rows"][0]["code"] == "C1"
@@ -48,14 +48,14 @@ def test_run_query_and_codes(console):
 
 
 def test_run_questions_of_person(console):
-    table = console.run("list questions of P1")["results"][0]
+    table = console.run("ls questions of P1")["results"][0]
     assert table["title"] == "Questions de P1"
     assert table["columns"] == ["code", "type", "libellé", "conclusions", "retenue"]
     assert table["rows"][0]["code"] == "Q1" and table["rows"][0]["retenue"] == "K2"   # Name first
 
 
 def test_run_evidences_of_citation(console):
-    table = console.run("list evidences of C1")["results"][0]
+    table = console.run("ls evidences of C1")["results"][0]
     assert table["title"] == "Preuves de C1"
     assert table["rows"][0]["code"] == "E1" and table["rows"][0]["date"] == "31/05/1986"
     assert table["rows"][0]["citation"] == "C1"
@@ -98,15 +98,15 @@ def test_errors_keep_results_before(console):
     assert res["results"][0] == {"result": "created", "kind": "source", "code": "S9",
                                  "line": 1, "generated": False, "name": None}
     assert res["error"]["kind"] == "semantic" and res["error"]["line"] == 2
-    syntax = console.run("list place")["error"]
-    assert syntax["kind"] == "syntax" and syntax["column"] == 6
+    syntax = console.run("ls place")["error"]
+    assert syntax["kind"] == "syntax" and syntax["column"] == 4
 
 
 def test_commands(console, tmp_path):
     assert console.run(".help")["results"][0]["result"] == "help"
     assert console.run(".clear")["client"] == "clear"
     script = tmp_path / "q.gen"
-    script.write_text("list places\n", encoding="utf-8")
+    script.write_text("ls places\n", encoding="utf-8")
     res = console.run(f".load {script}")
     assert res["results"][0]["title"] == "Lieux" and res["loaded"]["path"] == str(script)
     assert "cannot read" in console.run(".load /nonexistent.gen")["error"]["message"]
@@ -114,9 +114,9 @@ def test_commands(console, tmp_path):
 
 
 def test_history_is_shared_file(console):
-    console.run("list sources")
+    console.run("ls sources")
     console.run("from S1:\n    new citation locator \"p\"\n")
-    assert console.history()[-2:] == ["list sources", 'from S1:\n    new citation locator "p"']
+    assert console.history()[-2:] == ["ls sources", 'from S1:\n    new citation locator "p"']
 
 
 def test_complete(console):
@@ -157,7 +157,7 @@ def test_http(server):
         assert r.headers["Content-Type"].startswith("text/javascript")
     meta = json.loads(urllib.request.urlopen(server + "/api/meta").read())
     assert meta["codes"]["S1"] == "source"
-    assert _post(server + "/api/run", {"text": "list sources"})["results"][0]["title"] == "Sources"
+    assert _post(server + "/api/run", {"text": "ls sources"})["results"][0]["title"] == "Sources"
     assert _post(server + "/api/complete", {"text": "li", "pos": 2})["items"][0]["text"] == "link"
 
 
@@ -176,10 +176,10 @@ def test_http_serif_style(server):
 
 def test_http_refuses_foreign_requests(server):
     with pytest.raises(urllib.error.HTTPError) as exc:
-        _post(server + "/api/run", {"text": "list sources"}, ctype="text/plain")
+        _post(server + "/api/run", {"text": "ls sources"}, ctype="text/plain")
     assert exc.value.code == 415
     with pytest.raises(urllib.error.HTTPError) as exc:
-        _post(server + "/api/run", {"text": "list sources"}, host="evil.example:8765")
+        _post(server + "/api/run", {"text": "ls sources"}, host="evil.example:8765")
     assert exc.value.code == 403
     with pytest.raises(urllib.error.HTTPError) as exc:
         urllib.request.urlopen(server + "/../pyproject.toml")

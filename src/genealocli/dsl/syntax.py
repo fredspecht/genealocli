@@ -1,4 +1,4 @@
-"""Syntax layer of the genealogy DSL (grammar version 0.38).
+"""Syntax layer of the genealogy DSL (grammar version 0.39).
 
 Turns DSL text into an AST made of frozen dataclasses. Hand-written lexer and
 recursive-descent parser, no third-party dependency (Python >= 3.9).
@@ -433,7 +433,7 @@ QUALIFIERS = ("about", "before", "after")
 KEYWORDS = frozenset("""
     new source citation place from mention mentions person question conclusion
     evidence hypothesis complete is
-    identify retain reject propose link list see find
+    identify retain reject propose link ls see find
     of type classification classif reference ref url repository repo address locator text in coords
     as on until at age note given family nickname occupation attribute
     primary secondary direct indirect
@@ -496,7 +496,7 @@ _TOP = {
     "new": "_new",
     "identify": "_identify", "retain": "_status_change",
     "reject": "_status_change", "propose": "_status_change",
-    "link": "_link", "list": "_list", "see": "_see",
+    "link": "_link", "ls": "_ls", "see": "_see",
     "set": "_set",
     "undo": "_undo", "redo": "_undo",
     "confirm": "_confirm",
@@ -1748,7 +1748,7 @@ class _Parser:
 
     # ---- queries ---------------------------------------------------------------------
 
-    def _list(self, cur, kw, code, in_block):
+    def _ls(self, cur, kw, code, in_block):
         what = cur.one_of(("repositories", "sources", "places", "citations", "questions", "evidences",
                            "hypotheses", "searches", "todo"),
                           "'repositories', 'sources', 'places', 'citations', 'questions', 'evidences', "

@@ -32,7 +32,7 @@ On tape des instructions du DSL en bas de page ; chaque résultat s'affiche comm
 - coloration syntaxique pendant la saisie ;
 - complétion par Tab des mots-clés et des codes existants (menu quand il y a plusieurs choix, avec le type de chaque code) ;
 - historique gardé dans `~/.genealocli_history` (même fichier qu'avant : l'historique de l'ancienne console du terminal est conservé) ;
-- résultats dessinés, en français : tableaux pour `list`, fiches pour `see P1` (naissance et décès sur la ligne du nom, chronologie de la famille en lignes de vie aux noms cliquables, la ligne de la personne colorée selon son lieu de vie, mentions en tableau, questions en tableau question, conclusion, évaluation (icône statut et confiance), preuves, toutes les conclusions de chaque question une ligne chacune, retenue puis proposées puis écartées), `see S1`, `see C1` et `see M1` (enchaînement source → citations → mentions → personnes dessiné en arbre, l'élément affiché mis en valeur par une pilule (code et libellé), les branches hors de son chemin repliées), `see Q1` (cheminement d'une question en colonnes : conclusions concurrentes, preuves pour et contre, citations et sources, mentions et personnes, liens entre conclusions) ;
+- résultats dessinés, en français : tableaux pour `ls`, fiches pour `see P1` (naissance et décès sur la ligne du nom, chronologie de la famille en lignes de vie aux noms cliquables, la ligne de la personne colorée selon son lieu de vie, mentions en tableau, questions en tableau question, conclusion, évaluation (icône statut et confiance), preuves, toutes les conclusions de chaque question une ligne chacune, retenue puis proposées puis écartées), `see S1`, `see C1` et `see M1` (enchaînement source → citations → mentions → personnes dessiné en arbre, l'élément affiché mis en valeur par une pilule (code et libellé), les branches hors de son chemin repliées), `see Q1` (cheminement d'une question en colonnes : conclusions concurrentes, preuves pour et contre, citations et sources, mentions et personnes, liens entre conclusions) ;
 - questions d'une nouvelle personne : toute création de personne crée aussitôt les questions des types par défaut (réglés par `set default questions`), affichées sous `created person P3` ;
 - codes cliquables : une personne, une source, une citation, une mention, une preuve ou une question lance `see`, les autres codes s'insèrent dans la saisie ;
 - glisser-déposer d'un fichier `.gen` pour l'exécuter, `.load FICHIER`, `.json` (vue JSON brute), `.clear` ou Ctrl+L ;
@@ -80,8 +80,8 @@ new source "Acte de naissance" repo @mairie classification original:
 new person from @fred proved
 → created person P1
 
-list sources
-list citations of S1
+ls sources
+ls citations of S1
 see P1
 ```
 
@@ -95,8 +95,9 @@ see P1
 - **Grammaire 0.36 : publication des bans** : type de fait `Banns` et verbe `announced` dans un bloc de mention (`@jean: announced @anne on 02/06/1955 primary direct`), avec les rôles d'un mariage (futurs époux `Husband` / `Wife`, `Witness`, `Officiant`).
 - **Grammaire 0.37 : questions bornées dans le temps** : une seule conclusion retenue par question (GPS) ; une profession, une résidence ou un nom qui changent se cherchent sur plusieurs questions bornées (`new question Occupation about P1 on 1785`, `new question Name about P1 on after 1918`), regroupées par type dans `see P` sous un titre pliable qui résume les réponses retenues ; une preuve datée de profession ou de résidence crée la question de son année.
 - **Grammaire 0.38 : dépôts** : un lieu de conservation est créé une fois (`@ad67 = new repository "Archives départementales du Bas-Rhin"`) et partagé par ses sources, chacune en ayant obligatoirement un (`new source "…" repo @ad67`) ; `list repositories`, `list sources of D1`, `see D1`. Une base existante est migrée à l'ouverture (copie `base.db.v13.bak`) : un dépôt par texte distinct, « Dépôt à préciser » pour les sources qui n'en avaient pas.
+- **Grammaire 0.39 : `ls` remplace `list`** : `ls sources`, `ls citations of S1`… ; `list` n'est plus un mot-clé (simple erreur de syntaxe).
 - **Grammaire 0.34 : chaînes sur plusieurs lignes** : entre triples guillemets `"""…"""`, une transcription (ou toute autre chaîne) garde ses retours à la ligne, sans échappement ; dans la console, Entrée passe à la ligne tant que les guillemets ne sont pas refermés.
-- **Requêtes de lecture** : `list repositories`, `list sources [of D]`, `list places`, `list citations [of S]`, `list questions [of P]`, `list evidences [of C|S|P]`, `see CODE` (P, D, S, C, M, E, Q, H, R, N) (dossier complet d'une personne : identifications, questions, conclusions et preuves avec citation et source ; fiche d'une source, d'une citation, d'une mention, d'une preuve ; cheminement d'une question). Le résultat des requêtes est en français, les mots-clés restent en anglais.
+- **Requêtes de lecture** : `ls repositories`, `ls sources [of D]`, `ls places`, `ls citations [of S]`, `ls questions [of P]`, `ls evidences [of C|S|P]`, `see CODE` (P, D, S, C, M, E, Q, H, R, N) (dossier complet d'une personne : identifications, questions, conclusions et preuves avec citation et source ; fiche d'une source, d'une citation, d'une mention, d'une preuve ; cheminement d'une question). Le résultat des requêtes est en français, les mots-clés restent en anglais.
 - **Règles sémantiques** de la grammaire : code unique dans toute la base, type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.
 - **Exécution** : chaque instruction est atomique et écrite immédiatement ; un script s'arrête à la première erreur, avec son numéro de ligne.
 - **Dates** : grégorien, julien et républicain (mois 13 = jours complémentaires), fourchette en jours juliens. `about` élargit l'intervalle de 5 ans de chaque côté (choix à valider).
@@ -114,7 +115,7 @@ Mise à jour et suppression (`update`, `delete`), autres requêtes (`see` pour l
 src/genealocli/
   dsl/syntax.py   analyseur syntaxique (dsl_syntax.py, inchangé)
   executor.py     couche sémantique : vérifie et exécute les instructions
-  queries.py      list / see
+  queries.py      ls / see
   dates.py        calendriers et jours juliens
   database.py     ouverture de la base, résolution des codes
   schema.sql      schéma SQLite (sans les données d'exemple)

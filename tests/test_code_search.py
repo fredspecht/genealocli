@@ -44,7 +44,7 @@ def kinds(res):
     ("new hypothesis for naissance", "question"),
     ("close naissance", "question"),
     ("new citation of registre", "source"),
-    ("list citations of registre", "source"),
+    ("ls citations of registre", "source"),
     ("from Q1:\n  new conclusion proved supported by naissance", "evidence"),
 ])
 def test_search_where_a_code_is_expected(ex, text, kind):
