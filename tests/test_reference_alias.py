@@ -9,8 +9,8 @@ from genealocli.executor import Executor
 
 @pytest.mark.parametrize("kw", ["reference", "ref", "REF"])
 def test_parse_reference_and_alias(kw):
-    (s,) = parse(f'new source "Registre" repo "AD67" {kw} "3 E 543/2"').statements
-    assert s.reference == "3 E 543/2" and s.repository == "AD67"
+    (s,) = parse(f'new source "Registre" repo D1 {kw} "3 E 543/2"').statements
+    assert s.reference == "3 E 543/2" and s.repository == "D1"
 
 
 def test_reference_only_once():

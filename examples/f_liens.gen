@@ -1,5 +1,6 @@
 @itt = new place "Ittenheim" type municipality
-@src = new source "Registre paroissial d'Ittenheim, 1750-1815" type "parish register" classification original repository "AD Bas-Rhin, 3 E 215/4"
+@ad67 = new repository "Archives départementales du Bas-Rhin"
+@src = new source "Registre paroissial d'Ittenheim, 1750-1815" type "parish register" classification original repository @ad67 reference "3 E 215/4"
 from @src:
     new citation locator "f° 4 r°, acte n° 12" text "Baptême de Marie, fille de Pierre Specht et Anne Muller":
         mentions @b_marie, @b_pierre, @b_anne

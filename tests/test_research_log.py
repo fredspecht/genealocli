@@ -14,9 +14,11 @@ from genealocli.results import DslError
 from test_hypotheses import BASE, run
 
 SOURCES = """\
-@sep = new source "Sépultures d'Ittenheim 1796-1811" repo "AD67" ref "3 E 215/5"
-@td = new source "Tables décennales" repo "AD67"
-@bmb = new source "Registres de Strasbourg" repo "AM Strasbourg"
+@ad67 = new repository "AD67"
+@ams = new repository "AM Strasbourg"
+@sep = new source "Sépultures d'Ittenheim 1796-1811" repo @ad67 ref "3 E 215/5"
+@td = new source "Tables décennales" repo @ad67
+@bmb = new source "Registres de Strasbourg" repo @ams
 """
 # S1 Registre (C1, C2), S2 sépultures, S3 tables, S4 Strasbourg; P1 Jean: Q1..Q5
 
@@ -193,7 +195,7 @@ def test_lists_and_show_source():
             'new search in "Mairie" for Q4 pending')
     (t,) = run(ex, "list todo")
     assert [(r[0], r[1], r[2]) for r in t.rows] == [
-        ("AD67", "R2", "à faire"), ("AM Strasbourg", "R1", "à faire"),
+        ("D1 AD67", "R2", "à faire"), ("D2 AM Strasbourg", "R1", "à faire"),
         ("(sans dépôt)", "R4", "en attente depuis le 05/12/2026")]
     (t,) = run(ex, "list todo of S2")
     assert [r[1] for r in t.rows] == ["R2"]
@@ -231,7 +233,7 @@ def test_schema_11_base_is_upgraded(tmp_path):
     raw.execute("PRAGMA user_version = 11")
     raw.close()
     conn = connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 13
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 14
     assert "next_step" not in [r[1] for r in conn.execute("PRAGMA table_info(hypothesis)")]
     assert tuple(conn.execute("SELECT code, label, result FROM research").fetchone()) == \
         ("R1", "Sépultures 1796-1811", None)

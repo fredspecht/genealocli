@@ -27,7 +27,7 @@ _STMT_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?(?:new\s+(?=[A-
 _NAME_DEF = re.compile(r"(@[A-Za-z][A-Za-z0-9_-]*)\s*=\s*(?:new\s+)?([A-Za-z]+)", re.I)
 # `mentions @jean, @paul`: several mentions named on one line.
 _MENTIONS_LINE = re.compile(r"^\s*mentions\b(.*)$", re.I | re.M)
-_KIND_OF_KEYWORD = {"source": "source", "citation": "citation", "place": "place",
+_KIND_OF_KEYWORD = {"repository": "repository", "repo": "repository", "source": "source", "citation": "citation", "place": "place",
                     "mention": "mention", "person": "person",
                     "question": "question", "conclusion": "conclusion",
                     "hypothesis": "hypothesis", "confirm": "conclusion",
@@ -41,7 +41,7 @@ _IDENTIFICATION = re.compile(r"(?:^|\n)\s*(?:identify|retain|reject|propose)\s+\
 _NEW_IN_BLOCK = {"source": {"citation"},
                  "question": {"conclusion", "hypothesis", "search", "note"}}
 _NEW_LINE = re.compile(r"^\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?new\s+$", re.I)
-_NEW_TYPES = ("source", "citation", "place", "person", "question", "conclusion", "hypothesis",
+_NEW_TYPES = ("repository", "source", "citation", "place", "person", "question", "conclusion", "hypothesis",
               "search", "note")
 
 # Errors raised at the statement keyword once the statement is over: they do
@@ -55,14 +55,15 @@ _EXPECTED_KINDS = (
     ("source, citation or question", ("source", "citation", "question")),
     ("conclusion or mention", ("conclusion", "mention")),
     ("citation, source or person", ("citation", "source", "person")),
-    ("person, source, citation, mention, evidence, question, hypothesis, search or note",
-     ("person", "source", "citation", "mention", "evidence", "question", "hypothesis",
+    ("person, repository, source, citation, mention, evidence, question, hypothesis, search or note",
+     ("person", "repository", "source", "citation", "mention", "evidence", "question", "hypothesis",
       "search", "note")),
     ("hypothesis or question code", ("hypothesis", "question")),
     ("question or hypothesis code", ("question", "hypothesis")),
     ("evidence or search code", ("evidence", "search")),
     ("person, question or source code", ("person", "question", "source")),
     ("source or search code", ("source", "search")),
+    ("repository code", ("repository",)),
     ("search code", ("search",)), ("note code", ("note",)),
     ("citation code", ("citation",)),
     ("hypothesis code", ("hypothesis",)),
@@ -106,10 +107,18 @@ def _person_item(p: dict) -> dict:
             "meta": meta, "run": True}
 
 
-# `find jean mul`: the live search in persons, mentions, sources and citations.
+def _repository_item(d: dict) -> dict:
+    n = d["sources"]
+    return {"text": d["code"], "kind": "repository", "name": _cut(d["name"], 70),
+            "meta": " · ".join(filter(None, (_cut(d["address"], 40),
+                                             f"{n} source{'s' if n > 1 else ''}")))}
+
+
+# `find jean mul`: the live search in persons, mentions, repositories, sources
+# and citations.
 _FIND = re.compile(r"^(\s*find\s+)(.*\S.*)$", re.I)
 FIND_GROUPS = (("persons", "person", "Personnes"), ("mentions", "mention", "Mentions"),
-               ("sources", "source", "Sources"), ("citations", "citation", "Citations"))
+               ("repositories", "repository", "Dépôts"), ("sources", "source", "Sources"), ("citations", "citation", "Citations"))
 FIND_LIMIT = 20
 
 
@@ -144,6 +153,8 @@ def find_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Opti
                         "meta": " · ".join(filter(None, (_cut(x["locator"] or x["citation"], 30),
                                                          _cut(x["source"], 40),
                                                          f"→ {who}" if who else None)))}
+            elif kind == "repository":
+                item = _repository_item(x)
             elif kind == "source":
                 item = {"text": x["code"], "kind": kind, "name": _cut(x["title"], 70),
                         "meta": " · ".join(filter(None, (_cut(x["reference"], 30),
@@ -163,7 +174,7 @@ def find_search(text: str, pos: int, conn: Optional[sqlite3.Connection]) -> Opti
 # by name (`at saint pi`, `supported by naissance jean`, `retain M1
 # as jean mul`); choosing a result puts its code in place of the words.
 _CODE_LIKE = re.compile(r"@|[A-Za-z]+\d+$")
-_SEARCH_GROUP = {"person": "Personnes", "mention": "Mentions", "source": "Sources",
+_SEARCH_GROUP = {"person": "Personnes", "mention": "Mentions", "repository": "Dépôts", "source": "Sources",
                  "citation": "Citations", "place": "Lieux", "question": "Questions",
                  "evidence": "Preuves", "conclusion": "Conclusions",
                  "hypothesis": "Hypothèses", "search": "Démarches", "note": "Notes"}
@@ -194,6 +205,7 @@ def _code_kinds(prefix: str) -> Optional[tuple]:
 _LABEL_SQL = {
     "place": "SELECT code, label FROM place",
     "question": "SELECT code, label FROM question",
+    "repository": "SELECT code, name FROM repository",
     "source": "SELECT code, title FROM source",
     "citation": "SELECT code, locator FROM citation WHERE locator IS NOT NULL",
     "mention": "SELECT id_mention, TRIM(COALESCE(given_name, '') || ' ' || COALESCE(family_name, ''))"
@@ -254,6 +266,8 @@ def _found_items(conn, kind: str, query: str) -> list:
                           "meta": " · ".join(filter(None, (_cut(x["locator"] or x["citation"], 30),
                                                            _cut(x["source"], 40),
                                                            f"→ {who}" if who else None)))})
+    elif kind == "repository":
+        items = [_repository_item(x) for x in q.find_repositories(conn, query)]
     elif kind == "source":
         items = [{"text": x["code"], "kind": kind, "name": _cut(x["title"], 70),
                   "meta": " · ".join(filter(None, (_cut(x["reference"], 30), _cut(x["repository"], 40))))}
@@ -375,6 +389,10 @@ _MULTI = {"supported": "supported by", "refuted": "refuted by", "derives": "deri
 # Signature of the statement being typed
 # ---------------------------------------------------------------------------
 
+# `repository D1` on a continuation line: a clause of the source above.
+_REPOSITORY_CLAUSE = re.compile(r"\s+repo(?:sitory)?\b", re.I)
+
+
 def current_statement(text: str, pos: Optional[int] = None) -> Optional[str]:
     """Keyword of the statement under the cursor, looking up through its
     continuation lines. On a fresh line inside a block it is 'from' (the
@@ -395,7 +413,7 @@ def current_statement(text: str, pos: Optional[int] = None) -> Optional[str]:
         if not line.strip():
             return None
         m = _STMT_LINE.match(line)
-        if m and m.group(1).lower() in STATEMENT_TOPIC:
+        if m and m.group(1).lower() in STATEMENT_TOPIC and not _REPOSITORY_CLAUSE.match(line):
             return m.group(1).lower()
         if not line[:1].isspace():
             return None

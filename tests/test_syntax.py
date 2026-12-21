@@ -147,7 +147,7 @@ fails("inconsistent indent", "from C1:\n    mentions @a\n  mentions @b", 3, "ind
 fails("keyword as code", "source = new source \"x\"", 1, "reserved")
 fails("code on query", "X = list sources", 1, "cannot be given a code")
 fails("trailing garbage", "list sources now", 1, "end of statement")
-fails("of on sources", "list sources of S1", 1, "end of statement")
+fails("of on places", "list places of L1", 1, "end of statement")
 fails("unknown list", "list persons", 1, "'evidences'")
 fails("dangling comma", 'S = new source "x" type "a",', 1, "after ','")
 fails("bad character", "list sources @", 1, "unexpected character")

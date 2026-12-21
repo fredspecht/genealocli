@@ -69,8 +69,8 @@ def test_typed_objects_parse():
 
 
 @pytest.mark.parametrize("text, fragment", [
-    ("see place L1", "expected a person, source"),
-    ("see", "expected a person, source"),
+    ("see place L1", "expected a person, repository, source"),
+    ("see", "expected a person, repository, source"),
     ("new mention @a", "mentions @jean, @marie"),
     ("new conclusion Q1 proved supported by E1", "needs its question"),
     ("new search S1 for Q1", "'in'"),

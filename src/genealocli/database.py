@@ -13,6 +13,7 @@ from . import conclusion_links, journal, relations, relationships, research_log,
 # Tables that carry a `code`, with the kind name shown to the user and the
 # prefix used to generate codes (grammar rule 1).
 CODED_TABLES = {
+    "repository": ("D", "repository"),
     "source": ("S", "source"),
     "citation": ("C", "citation"),
     "mention": ("M", "mention"),
@@ -27,20 +28,22 @@ CODED_TABLES = {
 }
 
 
-SCHEMA_VERSION = 13  # 3: the code is the primary key; 4: roles by fact type;
+SCHEMA_VERSION = 14  # 3: the code is the primary key; 4: roles by fact type;
                      # 5: links between mentions, sex; 6: conclusion.participants_written;
                      # 7: links between persons in the conclusions; 8: age of the mentions;
                      # 9: evidences and conclusions of relationship;
                      # 10: journal of the changes, undo / redo;
                      # 11: research hypotheses;
                      # 12: research log: searches, notes, events, state of
-                     # the questions; 13: bound of a question in time
+                     # the questions; 13: bound of a question in time;
+                     # 14: repositories, shared by their sources
                      # (PRAGMA user_version)
 _UPGRADED = 8        # the version _upgrade reaches; the data migration to 9 follows
 
 # Foreign key columns that hold the code of an object, and its table. Used to
 # migrate a version 2 base, where they held integer ids.
 _CODE_COLUMNS = {
+    "id_repository": "repository",
     "id_source": "source", "id_citation": "citation", "id_mention": "mention",
     "id_evidence": "evidence", "id_person": "person", "id_question": "question",
     "id_conclusion": "conclusion", "id_place": "place", "id_parent_place": "place",
@@ -132,13 +135,15 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
         conn.execute("UPDATE fact_type SET default_question = 1"
                      " WHERE label IN ('Name', 'Birth', 'Death')")
     columns = [r[1] for r in conn.execute("PRAGMA table_info(source)")]
-    if "repository" not in columns:
-        conn.execute("ALTER TABLE source ADD COLUMN repository TEXT")
     if "origin" in columns:
         # grammar 0.13: origin renamed classification (the CHECK follows)
         conn.execute("ALTER TABLE source RENAME COLUMN origin TO classification")
     if "id_source" in columns:
         _migrate_to_code_keys(conn, path)
+    # schema 14, first part: the table, that every new code looks into
+    for stmt in _schema_statements():
+        if stmt.startswith("CREATE TABLE repository"):
+            conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1))
     # schema 4: kinship of the roles, roles allowed by fact type (filled by roles.sync)
     if "kinship" not in [r[1] for r in conn.execute("PRAGMA table_info(role)")]:
         conn.execute("ALTER TABLE role ADD COLUMN kinship TEXT CHECK (kinship IN ('principal',"
@@ -199,8 +204,50 @@ def _upgrade(conn: sqlite3.Connection, path: str) -> None:
     for stmt in _schema_statements():
         if stmt.startswith("CREATE TABLE mention_age"):
             conn.execute(stmt.replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS", 1))
+    # schema 14: the repository of a source, a text until then, is an object
+    _upgrade_repositories(conn, path, version)
     if conn.execute("PRAGMA user_version").fetchone()[0] < _UPGRADED:
         conn.execute(f"PRAGMA user_version = {_UPGRADED}")
+
+
+def repository_key(name: str) -> str:
+    """Two names with the same key name the same repository: case and
+    spacing do not count."""
+    return " ".join(name.split()).casefold()
+
+
+def _upgrade_repositories(conn: sqlite3.Connection, path: str, version: int) -> None:
+    """Schema 14: one repository for each distinct text of source.repository
+    (case and spacing ignored; the first spelling is kept), in the order of
+    the sources, which then refer to it; the text column is dropped."""
+    columns = [r[1] for r in conn.execute("PRAGMA table_info(source)")]
+    if "id_repository" in columns and "repository" not in columns:
+        return
+    texts = [] if "repository" not in columns else [
+        (code, text) for code, text in conn.execute(
+            "SELECT code, repository FROM source ORDER BY code COLLATE code_order")
+        if text and text.strip()]
+    if texts and version >= 3:        # a version 2 base has just been copied
+        _backup(conn, path, f"v{version}")
+    conn.execute("BEGIN")
+    try:
+        if "id_repository" not in columns:
+            conn.execute("ALTER TABLE source ADD COLUMN id_repository TEXT"
+                         " REFERENCES repository (code) ON DELETE RESTRICT")
+        known: dict = {}
+        for source, text in texts:
+            key = repository_key(text)
+            if key not in known:
+                known[key] = next_code(conn, "repository")
+                conn.execute("INSERT INTO repository (code, name) VALUES (?,?)",
+                             (known[key], " ".join(text.split())))
+            conn.execute("UPDATE source SET id_repository = ? WHERE code = ?", (known[key], source))
+        if "repository" in columns:
+            conn.execute("ALTER TABLE source DROP COLUMN repository")
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
 
 
 def _upgrade_research_log(conn: sqlite3.Connection) -> None:
@@ -360,6 +407,11 @@ def _migrate_to_code_keys(conn: sqlite3.Connection, path: str) -> None:
                     exprs.append("NULL")
             conn.execute(f"INSERT INTO {t} ({', '.join(new_cols)})"
                          f" SELECT {', '.join(exprs)} FROM _v2_{t} o ORDER BY o.rowid")
+        if "repository" in [r[1] for r in conn.execute("PRAGMA table_info(_v2_source)")]:
+            # kept as a text, for _upgrade_repositories
+            conn.execute("ALTER TABLE source ADD COLUMN repository TEXT")
+            conn.execute("UPDATE source SET repository = (SELECT o.repository FROM _v2_source o"
+                         " WHERE o.code = source.code)")
         for t in tables:
             conn.execute(f"DROP TABLE _v2_{t}")
         _fill_participants_written(conn)

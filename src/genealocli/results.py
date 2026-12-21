@@ -126,6 +126,23 @@ class CitationSheet:
 
 
 @dataclass
+class RepositorySheet:
+    """Sheet returned by `see D1`: a repository and the sources it keeps."""
+    code: str
+    name: str
+    address: Optional[str] = None
+    url: Optional[str] = None
+    # code, title, source_type, reference, citations (their number)
+    sources: list = field(default_factory=list)
+    line: int = 0
+
+    def to_data(self) -> dict:
+        data = asdict(self)
+        data.pop("line")
+        return {"result": "repository", **data}
+
+
+@dataclass
 class SourceSheet:
     """Sheet returned by `see S1`: a source, its citations and the chain tree."""
     code: str
@@ -134,7 +151,7 @@ class SourceSheet:
     classification: Optional[str] = None
     reference: Optional[str] = None
     url: Optional[str] = None
-    repository: Optional[str] = None
+    repository: Optional[dict] = None               # code, name
     citations: list = field(default_factory=list)
     chain: dict = field(default_factory=dict)        # source -> citations -> mentions -> persons
     searches: list = field(default_factory=list)     # the searches made in it (grammar 0.31)
