@@ -3,14 +3,14 @@
 import pytest
 
 from genealocli import queries
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError, parse
 from genealocli.executor import Executor
 from genealocli.fr import fr
 from genealocli.help import help_for
 
 BANNS = """\
-new source "Registre paroissial d'Ittenheim":
+new source "Registre paroissial d'Ittenheim" repo D1:
     new citation locator "bans Jean et Anne":
         mentions @jean, @anne, @cure
         @jean:
@@ -57,7 +57,7 @@ def test_banns_evidence_and_couple():
 def test_banns_roles_are_closed():
     e = Executor(connect(":memory:"))
     with pytest.raises(Exception) as err:
-        run(e, 'new source "T":\n    new citation locator "x":\n        mentions @a, @b, @c\n'
+        run(e, 'new source "T" repo D1:\n    new citation locator "x":\n        mentions @a, @b, @c\n'
                '        @a:\n            announced @b\n                @c as Deceased')
     assert "Officiant" in str(err.value)
 

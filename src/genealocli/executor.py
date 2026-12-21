@@ -16,11 +16,11 @@ from contextlib import contextmanager
 from typing import Iterator, Optional
 
 from . import conclusion_links, journal, queries, question_bounds, relationships, research_log
-from .database import CODED_TABLES, next_code, resolve
+from .database import CODED_TABLES, next_code, repository_key, resolve
 from .dates import DateError, jdn_gregorian, jdn_to_calendar, to_stored
 from .dsl.syntax import (
     Citation, Conclude, Confirm, DslSyntaxError, Hypothesize, HypothesisChange, Log, QuestionState, Search, Evidence, FromBlock, MentionBlock, Identify, Link,
-    ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, RoleRef, SetDefaultQuestions, See,
+    ListQuery, Mention, MentionAge, Mentions, Person, Place, Question, RelationRef, Repository, RoleRef, SetDefaultQuestions, See,
     Redo, Source, StatusChange, Undo, DateSpec, IsoDate,
     parse,
 )
@@ -44,7 +44,7 @@ ATTRIBUTE_FR = {"Given name": "prénom", "Family name": "nom", "Nickname": "surn
 # Fields of the statement nodes that hold a reference to an existing object
 # (a code or a local name), as opposed to the code given to a new object.
 _REF_FIELDS = frozenset({
-    "source", "parent", "mention", "person", "about", "question", "place",
+    "repository", "source", "parent", "mention", "person", "about", "question", "place",
     "supported_by", "refuted_by", "target", "of", "involvements", "participations", "relations",
     "ages", "subject", "hypothesis", "for_", "found",
 })
@@ -365,13 +365,28 @@ class Executor:
 
     # ------------------------------------------------------------------ source layer
 
+    def _repository(self, n: Repository, owner):
+        name = " ".join(n.name.split())
+        if not name:
+            self._error("a repository needs a name", n.line)
+        for known, other in self.conn.execute("SELECT code, name FROM repository"):
+            if repository_key(other) == repository_key(name):
+                self._error(f"repository {known} already has the name '{other}': "
+                            f"use {known}", n.line)
+        code, gen = self._new_code("repository", n.code, n.line)
+        with self._tx(n.line):
+            self.conn.execute("INSERT INTO repository (code, name, address, url) VALUES (?,?,?,?)",
+                              (code, name, n.address, n.url))
+        return Created("repository", code, n.line, gen)
+
     def _source(self, n: Source, owner):
+        repository = self._ref(n.repository, "repository", n.line)
         code, gen = self._new_code("source", n.code, n.line)
         with self._tx(n.line):
             self.conn.execute(
-                "INSERT INTO source (code, title, reference, source_type, classification, url, repository)"
+                "INSERT INTO source (code, title, reference, source_type, classification, url, id_repository)"
                 " VALUES (?,?,?,?,?,?,?)",
-                (code, n.title, n.reference, n.source_type, n.classification, n.url, n.repository))
+                (code, n.title, n.reference, n.source_type, n.classification, n.url, repository))
         return Created("source", code, n.line, gen)
 
     def _citation(self, n: Citation, owner):
@@ -1626,7 +1641,7 @@ class Executor:
             of_id = self._ref(n.of, tables, n.line)
             return queries.list_evidences(self.conn, resolve(self.conn, of_id)[0],
                                           of_id, of_id, n.line)
-        table = "person" if n.what == "questions" else "source"
+        table = {"questions": "person", "sources": "repository"}.get(n.what, "source")
         of_id = self._ref(n.of, table, n.line) if n.of else None
         return queries.list_query(self.conn, n.what, of_id, of_id, n.line)
 
@@ -1637,6 +1652,8 @@ class Executor:
         n = dataclasses.replace(n, code=found[1])
         if found[0] == "citation":
             return queries.citation_sheet(self.conn, found[1], n.code, n.line)
+        if found[0] == "repository":
+            return queries.repository_sheet(self.conn, found[1], n.code, n.line)
         if found[0] == "source":
             return queries.source_sheet(self.conn, found[1], n.code, n.line)
         if found[0] == "mention":
@@ -1659,7 +1676,7 @@ class Executor:
             return queries.question_sheet(self.conn, qid, qid, n.line)
         if found[0] != "person":
             self._error(f"see is not yet supported for a {CODED_TABLES[found[0]][1]} "
-                        "(only persons, sources, citations, mentions, evidences, questions, "
+                        "(only persons, repositories, sources, citations, mentions, evidences, questions, "
                         "hypotheses, searches and notes)", n.line)
         return queries.person_dossier(self.conn, found[1], n.code, n.line)
 

@@ -10,10 +10,11 @@ import unicodedata
 from typing import Optional
 
 from . import question_bounds
+from .database import repository_key
 from .dates import format_stored
 from .fr import age_text, fr
 from .results import (CitationSheet, Dossier, EvidenceSheet, MentionSheet, QuestionSheet,
-                      SourceSheet, Table)
+                      RepositorySheet, SourceSheet, Table)
 from .relations import FAMILY_KINDS, INVERSE, RELATIONS, kind_label
 from .roles import OWN_ROLES, PARENT_KINSHIPS, SPOUSE_KINSHIPS
 
@@ -89,16 +90,28 @@ def group_order(conn, items: list, code_of, type_of) -> list:
 
 def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[str],
                of_code: Optional[str], line: int = 0) -> Table:
-    """`of_id`/`of_code`: the source of `list citations of`, or the person of
-    `list questions of`."""
+    """`of_id`/`of_code`: the source of `list citations of`, the repository
+    of `list sources of`, or the person of `list questions of`."""
     if what == "questions":
         return _list_questions(conn, of_id, of_code, line)
+    if what == "repositories":
+        rows = conn.execute(
+            "SELECT d.code, d.name, d.address, d.url,"
+            " (SELECT count(*) FROM source s WHERE s.id_repository = d.code)"
+            " FROM repository d ORDER BY d.code COLLATE code_order").fetchall()
+        return Table("Dépôts", ["code", "nom", "adresse", "url", "sources"],
+                     [tuple(r) for r in rows], line)
     if what == "sources":
         rows = conn.execute(
-            "SELECT code, title, source_type, classification, repository FROM source"
-            " ORDER BY code COLLATE code_order").fetchall()
-        return Table("Sources", ["code", "titre", "type", "classification", "dépôt"],
-                     [tuple(r[:3]) + (fr(r[3]), r[4]) for r in rows], line)
+            "SELECT s.code, s.title, s.source_type, s.classification, d.code, d.name"
+            " FROM source s LEFT JOIN repository d ON d.code = s.id_repository"
+            + (" WHERE s.id_repository = ?" if of_id is not None else "")
+            + " ORDER BY s.code COLLATE code_order",
+            (of_id,) if of_id is not None else ()).fetchall()
+        title = "Sources" if of_id is None else f"Sources de {of_code}"
+        return Table(title, ["code", "titre", "type", "classification", "dépôt"],
+                     [tuple(r[:3]) + (fr(r[3]), f"{r[4]} {r[5]}" if r[4] else None)
+                      for r in rows], line)
     if what == "places":
         rows = conn.execute(
             "SELECT p.code, p.label, p.place_type, parent.code FROM place p"
@@ -337,12 +350,13 @@ def _excerpt(text: Optional[str], words: list, width: int = 70) -> Optional[str]
 
 
 def find_all(conn: sqlite3.Connection, query: str) -> dict:
-    """`find jean mul`: the persons (find_persons), mentions, sources and
-    citations that hold every word of the query, case and accents ignored, in
-    code order. A mention by its name as written; a source by its title,
-    reference and repository; a citation by its reference (locator) and its
+    """`find jean mul`: the persons (find_persons), mentions, repositories,
+    sources and citations that hold every word of the query, case and accents ignored, in
+    code order. A mention by its name as written; a repository by
+    its name and address; a source by its title, reference and repository; a citation by its reference (locator) and its
     transcription."""
     return {"persons": find_persons(conn, query), "mentions": find_mentions(conn, query),
+            "repositories": find_repositories(conn, query),
             "sources": find_sources(conn, query), "citations": find_citations(conn, query)}
 
 
@@ -380,6 +394,20 @@ def find_mentions(conn: sqlite3.Connection, query: str) -> list:
     return out
 
 
+def find_repositories(conn: sqlite3.Connection, query: str) -> list:
+    """Repositories whose name or address hold every word of the query.
+    [{code, name, address, sources}]: `sources` their number."""
+    words = fold(query).split()
+    if not words:
+        return []
+    return [{"code": code, "name": name, "address": address, "sources": sources}
+            for code, name, address, sources in conn.execute(
+                "SELECT d.code, d.name, d.address,"
+                " (SELECT count(*) FROM source s WHERE s.id_repository = d.code)"
+                " FROM repository d ORDER BY d.code COLLATE code_order")
+            if _matches(words, name, address)]
+
+
 def find_sources(conn: sqlite3.Connection, query: str) -> list:
     """Sources whose title, reference or repository hold every word of the query."""
     words = fold(query).split()
@@ -387,7 +415,9 @@ def find_sources(conn: sqlite3.Connection, query: str) -> list:
         return []
     return [{"code": code, "title": title, "reference": reference, "repository": repository}
             for code, title, reference, repository in conn.execute(
-                "SELECT code, title, reference, repository FROM source ORDER BY code COLLATE code_order")
+                "SELECT s.code, s.title, s.reference, d.name FROM source s"
+                " LEFT JOIN repository d ON d.code = s.id_repository"
+                " ORDER BY s.code COLLATE code_order")
             if _matches(words, title, reference, repository)]
 
 
@@ -1510,14 +1540,33 @@ def list_hypotheses(conn: sqlite3.Connection, person_id: Optional[str],
 
 
 # ---------------------------------------------------------------------------
-# see SOURCE
+# see REPOSITORY, see SOURCE
 # ---------------------------------------------------------------------------
+
+def repository_sheet(conn: sqlite3.Connection, repository_id: str, code: str,
+                     line: int = 0) -> RepositorySheet:
+    r = conn.execute("SELECT name, address, url FROM repository WHERE code = ?",
+                     (repository_id,)).fetchone()
+    return RepositorySheet(code, r[0], r[1], r[2], [
+        {"code": s[0], "title": s[1], "source_type": s[2], "reference": s[3], "citations": s[4]}
+        for s in conn.execute(
+            "SELECT s.code, s.title, s.source_type, s.reference,"
+            " (SELECT count(*) FROM citation c WHERE c.id_source = s.code)"
+            " FROM source s WHERE s.id_repository = ? ORDER BY s.code COLLATE code_order",
+            (repository_id,))], line)
+
+
+def _repository(code: Optional[str], name: Optional[str]) -> Optional[dict]:
+    return {"code": code, "name": name} if code else None
+
 
 def source_sheet(conn: sqlite3.Connection, source_id: str, code: str,
                  line: int = 0) -> SourceSheet:
-    r = conn.execute("SELECT title, source_type, classification, reference, url, repository FROM source"
-                     " WHERE code = ?", (source_id,)).fetchone()
-    sheet = SourceSheet(code, r[0], r[1], r[2], r[3], r[4], repository=r[5], line=line)
+    r = conn.execute("SELECT s.title, s.source_type, s.classification, s.reference, s.url,"
+                     " d.code, d.name FROM source s LEFT JOIN repository d ON d.code = s.id_repository"
+                     " WHERE s.code = ?", (source_id,)).fetchone()
+    sheet = SourceSheet(code, r[0], r[1], r[2], r[3], r[4],
+                        repository=_repository(r[5], r[6]), line=line)
     for c in conn.execute(
             "SELECT c.code, c.locator, c.transcription,"
             " (SELECT count(*) FROM mention m WHERE m.id_citation = c.code),"
@@ -1627,12 +1676,14 @@ def dmy_iso(iso: Optional[str]) -> Optional[str]:
 
 def _search_row(conn, rid: str) -> dict:
     r = conn.execute(
-        "SELECT r.code, r.id_source, s.title, s.repository, s.reference, r.label, r.locator,"
-        " r.result, r.done_on, r.description, r.recorded_at, r.rowid FROM research r"
-        " LEFT JOIN source s ON s.code = r.id_source WHERE r.code = ?", (rid,)).fetchone()
+        "SELECT r.code, r.id_source, s.title, d.name, s.reference, r.label, r.locator,"
+        " r.result, r.done_on, r.description, r.recorded_at, r.rowid, d.code FROM research r"
+        " LEFT JOIN source s ON s.code = r.id_source"
+        " LEFT JOIN repository d ON d.code = s.id_repository WHERE r.code = ?", (rid,)).fetchone()
     return {
         "code": r[0],
-        "source": ({"code": r[1], "title": r[2], "repository": r[3], "reference": r[4]}
+        "source": ({"code": r[1], "title": r[2], "repository": _repository(r[12], r[3]),
+                    "reference": r[4]}
                    if r[1] else None),
         "label": r[5], "locator": r[6], "result": r[7], "date": dmy_iso(r[8]),
         "iso": r[8], "note": r[9], "recorded_at": r[10], "seq": r[11],
@@ -1789,10 +1840,12 @@ def list_searches(conn: sqlite3.Connection, of: Optional[tuple], todo_only: bool
         sql += " WHERE " + " AND ".join(where)
     rows = [_search_row(conn, r[0]) for r in conn.execute(sql, args)]
     if todo_only:
-        rows.sort(key=lambda s: ((s["source"] or {}).get("repository") or "~",
+        def kept(s):
+            return (s["source"] or {}).get("repository")
+        rows.sort(key=lambda s: (kept(s) is None, repository_key(kept(s)["name"]) if kept(s) else "",
                                  s["result"] is not None, _code_key(s["code"])))
         return Table(title, ["dépôt", "code", "état", "recherche", "questions", "pour"],
-                     [((s["source"] or {}).get("repository") or "(sans dépôt)", s["code"],
+                     [("{code} {name}".format(**kept(s)) if kept(s) else "(sans dépôt)", s["code"],
                        SEARCH_RESULT[s["result"]] + (f" depuis le {s['date']}" if s["date"] else ""),
                        search_what(s), ", ".join(s["questions"]), ", ".join(s["hypotheses"]))
                       for s in rows], line)

@@ -2,7 +2,7 @@
 
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError, MentionAge, parse
 from genealocli.executor import Executor
 from genealocli.fr import age_text
@@ -11,7 +11,7 @@ from genealocli.highlight import GenealogyDslLexer
 from pygments.token import Number
 
 BASE = """\
-new source "Registre des décès":
+new source "Registre des décès" repo D1:
     new citation locator "décès Jean":
         mentions @jean, @marie, @paul
         @jean:
@@ -116,7 +116,7 @@ def test_upgraded_base_gets_the_table(tmp_path):
     conn.execute("PRAGMA user_version = 7")
     conn.close()
     conn = connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 13
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 14
     run(Executor(conn), BASE)
     assert conn.execute("SELECT count(*) FROM mention_age").fetchone()[0] == 2
 
@@ -212,7 +212,7 @@ def test_evidence_without_date(ex):
 # ------------------------------------------------------------------ Judgment (grammar 0.25)
 
 JUDGMENT = """\
-new source "Tribunal de Saverne, jugements 1950":
+new source "Tribunal de Saverne, jugements 1950" repo D1:
     new citation locator "PV du 12/03/1950, affaire Roth contre Weber":
         mentions @roth, @weber, @jean, @juge
         @roth:
@@ -235,7 +235,7 @@ def test_judgment_witness_gives_a_birth():
 def test_judgment_roles_are_closed():
     e = Executor(connect(":memory:"))
     with pytest.raises(Exception) as err:
-        run(e, 'new source "T":\n    new citation locator "x":\n        mentions @a\n'
+        run(e, 'new source "T" repo D1:\n    new citation locator "x":\n        mentions @a\n'
                '        mentions @b\n        @a:\n            testified @b as Deceased')
     assert "Plaintiff" in str(err.value)
 

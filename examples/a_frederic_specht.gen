@@ -1,7 +1,9 @@
 @strasbourg = new place "Strasbourg" type municipality
 @ittenheim = new place "Ittenheim" type municipality
 
-new source "Civil birth record (example)" type "civil registration" classification original:
+@town_hall = new repository "Strasbourg town hall (example)"
+@parish = new repository "Strasbourg parish (example)"
+new source "Civil birth record (example)" repository @town_hall type "civil registration" classification original:
     new citation locator "birth record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg":
         mentions @m_birth
@@ -9,7 +11,7 @@ new source "Civil birth record (example)" type "civil registration" classificati
             @e_birth = born on 1986-05-31 written "31 May 1986", at "Strasbourg" primary direct
             @e_name = named given "Frédéric", family "Specht" primary direct
 
-new source "Baptism record (example)" type "parish register" classification original:
+new source "Baptism record (example)" repository @parish type "parish register" classification original:
     new citation locator "baptism record (example)"
             text "Frédéric Specht, born 31 May 1986 in Strasbourg, baptized 20 October 1986 in Ittenheim":
         mentions @m_baptism

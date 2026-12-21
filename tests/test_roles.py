@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from genealocli.assist import complete
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import RoleRef, parse
 from genealocli.executor import DslError, Executor
 from genealocli.roles import FACT_TYPE_ROLES, ROLES
@@ -14,7 +14,7 @@ from genealocli.roles import FACT_TYPE_ROLES, ROLES
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
 BASE = """\
-new source "Register":
+new source "Register" repo D1:
     new citation locator "f. 1":
         mentions @a, @b, @c, @d, @e, @f
 """
@@ -82,7 +82,7 @@ def test_version_3_base_is_upgraded(tmp_path):
     raw.commit()
     raw.close()
     conn = connect(str(path))
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 13
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 14
     assert [tuple(r) for r in conn.execute("SELECT ro.label, ro.kinship FROM involvement JOIN role ro USING (id_role)"
                         )] == [("Baptized", "principal")]
     assert conn.execute("SELECT COUNT(*) FROM fact_type_role").fetchone()[0] == \
@@ -90,7 +90,7 @@ def test_version_3_base_is_upgraded(tmp_path):
 
 
 FAMILY = """\
-new source "Register":
+new source "Register" repo D1:
     new citation locator "f. 1":
         mentions @mh, @mw, @mhf, @mhm, @mwf
         @mh:

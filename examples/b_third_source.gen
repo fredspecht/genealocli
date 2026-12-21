@@ -1,4 +1,5 @@
-new source "Family bible (example)" classification derivative:
+@family = new repository "Family papers (example)"
+new source "Family bible (example)" repository @family classification derivative:
     new citation:
         mentions @m_bible
         @m_bible:

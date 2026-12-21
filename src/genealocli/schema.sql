@@ -1,7 +1,7 @@
 -- ============================================================
 -- Genealogy database centred on evidence (v3: the `code` is the primary key)
 -- Three layers:  SOURCE -> EVIDENCE -> CONCLUSION
---   source layer     : source, citation
+--   source layer     : repository, source, citation
 --   evidence layer   : evidence, mention, involvement, evidence_attribute
 --   conclusion layer : question, conclusion, person, identification, ...
 --   hypotheses       : hypothesis (answers that no evidence supports), ...
@@ -11,7 +11,7 @@
 -- IMPORTANT: run  PRAGMA foreign_keys = ON;  on every connection
 -- (SQLite ignores foreign keys by default).
 --
--- Every object the DSL can name is identified by its `code` (S1, C1, M1, E1,
+-- Every object the DSL can name is identified by its `code` (D1, S1, C1, M1, E1,
 -- P1, Q1, K1, L1, H1, R1, N1), which is its primary key; the foreign keys (id_source,
 -- id_citation...) hold codes. Codes are never changed once assigned.
 -- Uniqueness is enforced per table here; uniqueness ACROSS tables is checked
@@ -27,7 +27,7 @@
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
-PRAGMA user_version = 13;
+PRAGMA user_version = 14;
 
 -- ------------------------------------------------------------
 -- Reference tables
@@ -104,12 +104,22 @@ CREATE TABLE place (
 -- SOURCE LAYER
 -- ============================================================
 
+-- Where sources are kept (archives, library, private collection); shared by
+-- all the sources it holds (each source has exactly one). Two repositories never have the same name.
+CREATE TABLE repository (
+    code TEXT NOT NULL PRIMARY KEY
+        CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
+    name    TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    address TEXT,
+    url     TEXT
+);
+
 CREATE TABLE source (
     code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
     title       TEXT NOT NULL,
     reference   TEXT,
-    repository  TEXT,               -- where the source is kept (archives, library)
+    id_repository TEXT NOT NULL REFERENCES repository (code) ON DELETE RESTRICT,
     source_type TEXT,
     classification TEXT CHECK (classification IN ('original', 'derivative', 'authored')),
     url         TEXT

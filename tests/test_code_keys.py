@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from genealocli.database import CODED_TABLES, _CODE_COLUMNS, connect, natural_key
+from genealocli.database import CODED_TABLES, _CODE_COLUMNS, natural_key
+from helpers import connect
 from genealocli.executor import Executor
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
@@ -46,7 +47,7 @@ def test_code_is_the_primary_key():
         info = {r[1]: r for r in conn.execute(f"PRAGMA table_info({table})")}
         assert f"id_{table}" not in info
         assert info["code"][5] == 1 and info["code"][2] == "TEXT" and info["code"][3] == 1
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 13
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 14
 
 
 def test_foreign_keys_hold_codes():
@@ -73,12 +74,12 @@ def test_natural_key():
 
 def test_lists_sort_p2_before_p10():
     ex = Executor(connect(":memory:"))
-    run(ex, "\n".join(f'new source "Source {i}"' for i in range(1, 12)))
-    run(ex, 'zz = new source "Saisie à la main"')
+    run(ex, "\n".join(f'new source "Source {i}" repo D1' for i in range(1, 12)))
+    run(ex, 'zz = new source "Saisie à la main" repo D1')
     (table,) = run(ex, "list sources")
     assert [r[0] for r in table.rows] == [f"S{i}" for i in range(1, 12)] + ["ZZ"]
     from genealocli.database import all_codes
-    assert all_codes(ex.conn)[:3] == ["S1", "S2", "S3"]
+    assert all_codes(ex.conn)[:4] == ["D1", "S1", "S2", "S3"]
 
 
 # ------------------------------------------------------------------ migration
@@ -109,6 +110,9 @@ def _to_v2(v3: sqlite3.Connection, path: Path) -> dict:
             if not v2_cols:
                 continue          # table added after version 2
             data = {k: v for k, v in zip(row.keys(), row) if k in v2_cols or k == "code"}
+            if table == "source":      # the repository was a text
+                data["repository"] = v3.execute("SELECT name FROM repository WHERE code = ?",
+                                                (row["id_repository"],)).fetchone()[0]
             if table in CODED_TABLES:
                 data[f"id_{table}"] = ids[table][data["code"]]
             for col, ref in _CODE_COLUMNS.items():
@@ -126,11 +130,18 @@ def test_version_2_base_is_migrated(tmp_path):
     v3 = _examples(Executor(connect(":memory:"))).conn
     # a version 2 base has no column for the link of a question of relationship
     v3.execute("UPDATE question SET id_relation_type = NULL")
+    # nor any repository but those of its sources, numbered in their order
+    v3.execute("PRAGMA foreign_keys = OFF")
+    v3.execute("DELETE FROM repository WHERE code = 'D1'")
+    for i in (1, 2, 3):
+        v3.execute(f"UPDATE repository SET code = 'D{i}' WHERE code = 'D{i + 1}'")
+        v3.execute(f"UPDATE source SET id_repository = 'D{i}' WHERE id_repository = 'D{i + 1}'")
+    v3.execute("PRAGMA foreign_keys = ON")
     path = tmp_path / "base.db"
     _to_v2(v3, path)
 
     migrated = connect(str(path))
-    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 13
+    assert migrated.execute("PRAGMA user_version").fetchone()[0] == 14
     assert migrated.execute("PRAGMA foreign_key_check").fetchall() == []
     assert _tables(migrated) == _tables(v3)
     for table in _tables(v3):
@@ -159,8 +170,8 @@ def test_version_2_base_is_migrated(tmp_path):
         return out
     for query in ("see P1", "see S1", "see C1", "list evidences of P1", "list questions"):
         assert data(ex, query) == data(expected, query), query
-    created = run(ex, 'new source "Après migration"')[0]
-    assert created.code == run(expected, 'new source "Après migration"')[0].code
+    created = run(ex, 'new source "Après migration" repo D1')[0]
+    assert created.code == run(expected, 'new source "Après migration" repo D1')[0].code
 
 
 def test_second_migration_backup_does_not_overwrite(tmp_path):

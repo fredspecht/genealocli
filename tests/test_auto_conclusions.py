@@ -1,18 +1,18 @@
 """A mention that gets its person concludes its evidences on the person's
 questions (grammar rule 5 sexies)."""
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.executor import Executor
 
 JOHANN = """\
 set default questions Name, Birth, Death, Burial, Occupation
-new source "Registre":
+new source "Registre" repo D1:
     new citation locator "baptême":
         mentions @hans
         @hans:
             named given "Johann" primary direct
 new person from M1 proved
-new source "Registre des sépultures":
+new source "Registre des sépultures" repo D1:
     new citation locator "sépulture":
         mentions @johann
         @johann:
@@ -119,7 +119,7 @@ def test_evidence_written_after_the_identification():
 
 MARRIAGES = """\
 set default questions Marriage
-new source "Registre":
+new source "Registre" repo D1:
     new citation locator "mariage 1":
         mentions @jean, @anne
         @jean:

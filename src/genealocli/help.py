@@ -83,13 +83,13 @@ def _links_syntax() -> str:
 TOPICS = (
     _T("new", "new : créer un objet", "Couche source",
        "toute création commence par new, suivi du type de l'objet",
-       signature="[@nom =] new TYPE …   (source, citation, place, person, question, "
+       signature="[@nom =] new TYPE …   (repository, source, citation, place, person, question, "
                  "conclusion, hypothesis, search, note)",
        syntax='[@nom =] new source "titre" …            [@nom =] new person [from MENTION …]\n'
               '[@nom =] new citation of SOURCE …       [@nom =] new question TYPE …\n'
               '[@nom =] new place "nom" …              [@nom =] new conclusion for QUESTION …\n'
               '[@nom =] new search in SOURCE|"…" …     [@nom =] new hypothesis for QUESTION …\n'
-              '[@nom =] new note for QUESTION "…"\n'
+              '[@nom =] new repository "nom" …         [@nom =] new note for QUESTION "…"\n'
               '\n'
               'les autres instructions : VERBE CODE …\n'
               '    see P1   identify M2 as P1   retain K4\n'
@@ -114,37 +114,64 @@ TOPICS = (
        aliases=("créer", "création", "créations", "nouveau", "nouvelle")),
 
     # ------------------------------------------------------------- source layer
+    _T("repository", "repository : créer un dépôt", "Couche source",
+       "un lieu de conservation (archives, bibliothèque), partagé par ses sources",
+       signature='[@nom =] new repository|repo "nom" [address "…"] [url "…"]',
+       syntax='[@nom =] new repository | repo "nom"\n'
+              '    [address "adresse postale"]\n'
+              '    [url "adresse web"]',
+       text="Un dépôt est le lieu physique où des sources sont conservées. On le crée une "
+            "fois, puis chaque source s'y rattache (obligatoirement à un dépôt et un seul) par son code : new source \"…\" repo D1. "
+            "Le code (D1, D2…) est attribué par l'application. Deux dépôts ne peuvent pas "
+            "avoir le même nom (majuscules et espaces ignorés) : l'erreur donne le code du "
+            "dépôt existant. list repositories donne les dépôts avec leur nombre de sources, "
+            "list sources of D1 les sources d'un dépôt, see D1 sa fiche. Là où un code de "
+            "dépôt est attendu, on peut taper son nom (repo bas-rhin) et choisir dans le "
+            "menu (help find).",
+       examples=(
+           'new repository "Archives départementales du Bas-Rhin" '
+           'address "6 rue Philippe Dollinger, Strasbourg" url "https://archives.bas-rhin.fr"',
+           '@ad67 = new repo "AD67"\n'
+           'new source "Registre paroissial de Wissembourg" repo @ad67 ref "3 E 543/2"\n'
+           'new source "Registre paroissial d\'Ittenheim" repo @ad67 ref "3 E 215/4"',
+           'list repositories',
+           'list sources of D1',
+       ),
+       see=("source", "list", "see"),
+       aliases=("repo", "repositories", "dépôt", "dépôts", "archives", "bibliothèque")),
+
     _T("source", "source : créer une source", "Couche source",
        "un document consulté (acte, registre, livre, site)",
-       signature='[@nom =] new source "titre" [type "…"] [classification|classif original|derivative|authored] '
-                 '[repository|repo "…"] [reference|ref "…"] [url "…"] [:]',
+       signature='[@nom =] new source "titre" repository|repo DÉPÔT [type "…"] [classification|classif original|derivative|authored] '
+                 '[reference|ref "…"] [url "…"] [:]',
        syntax='[@nom =] new source "titre"\n'
+              '    repository | repo DÉPÔT\n'
               '    [type "type de source"]\n'
               '    [classification | classif original | derivative | authored]\n'
-              '    [repository | repo "lieu de conservation"]\n'
               '    [reference | ref "cote, référence"]\n'
               '    [url "adresse"]\n'
               '    [:   puis ses citations, indentées]',
-       text="new source crée une source, le document lui-même. Les clauses sont facultatives et dans "
+       text="new source crée une source, le document lui-même. repository est obligatoire, les autres clauses sont facultatives, dans "
             "n'importe quel ordre. classification (ou son abréviation classif) indique si "
             "c'est l'original, une copie ou une transcription (derivative), ou un travail "
             "d'auteur (authored). repository (ou "
-            "son abréviation repo) indique le dépôt, le lieu physique où la source est "
-            "conservée, par exemple « Archives départementales du Bas-Rhin ». reference (ou "
+            "son abréviation repo) rattache la source à son dépôt, le lieu où elle est "
+            "conservée (une source a un dépôt et un seul), créé auparavant avec new repository (help repository). reference (ou "
             "son abréviation ref) indique la cote de la source dans ce dépôt. Le code (S1, "
             "S2…) est attribué par l'application et affiché à la création. Terminée par "
             "« : », la création ouvre directement le bloc des citations de la source.",
        examples=(
-           'new source "Registre des naissances de Strasbourg, 1986" '
+           'new source "Registre des naissances de Strasbourg, 1986" repo D1 '
            'type "civil registration" classification original',
+           '@ad67 = new repository "Archives départementales du Bas-Rhin"\n'
            'new source "Registre paroissial de Wissembourg, 1750-1760" '
-           'repo "Archives départementales du Bas-Rhin" reference "3 E 543/2"',
-           'new source "Bible familiale" classif derivative ref "Archives privées"',
-           'new source "Registre des naissances de Strasbourg, 1986" classification original:\n'
+           'repo @ad67 reference "3 E 543/2"',
+           'new source "Bible familiale" repo D2 classif derivative',
+           'new source "Registre des naissances de Strasbourg, 1986" repo D1 classification original:\n'
            '    new citation locator "acte n° 1234"\n'
            '        text "Frédéric Specht, né le 31 mai 1986"',
        ),
-       see=("citation", "from", "list"),
+       see=("repository", "citation", "from", "list"),
        aliases=("sources", "document", "registre", "acte")),
 
     _T("citation", "citation : citer un passage d'une source", "Couche source",
@@ -176,7 +203,7 @@ TOPICS = (
        examples=(
            'new citation of S1 locator "acte n° 1234" '
            'text "Frédéric Specht, né le 31 mai 1986 à Strasbourg"',
-           'new source "Registre paroissial d\'Ittenheim":\n'
+           'new source "Registre paroissial d\'Ittenheim" repo D1:\n'
            '    new citation locator "folio 12" text "baptisé le 20 octobre 1986":\n'
            '        mentions @m\n'
            '        @m:\n'
@@ -229,7 +256,7 @@ TOPICS = (
             "est une instruction. from ne prend que le code (ou le nom @) : le code "
             "dit déjà le type de l'objet.",
        examples=(
-           'new source "Acte de naissance" classification original:\n'
+           'new source "Acte de naissance" repo D1 classification original:\n'
            '    new citation locator "acte n° 1234":\n'
            '        mentions @m\n'
            '        @m:\n'
@@ -721,17 +748,19 @@ TOPICS = (
 
     # ------------------------------------------------------------- queries
     _T("list", "list : lister des objets", "Requêtes",
-       "lister les sources, les lieux, les citations, les questions, les preuves ou les hypothèses",
-       signature="list sources | list places | list citations [of SOURCE] "
+       "lister les dépôts, les sources, les lieux, les citations, les questions, les preuves ou les hypothèses",
+       signature="list repositories | list sources [of DÉPÔT] | list places | list citations [of SOURCE] "
                  "| list questions [of PERSONNE] | list evidences [of CODE] "
                  "| list hypotheses [of PERSONNE] | list todo [of CODE] | list searches [of CODE]",
-       syntax="list sources\nlist places\nlist citations [of SOURCE]\n"
+       syntax="list repositories\nlist sources [of DÉPÔT]\nlist places\nlist citations [of SOURCE]\n"
               "list questions [of PERSONNE]\n"
               "list evidences [of CITATION | SOURCE | PERSONNE]\n"
               "list hypotheses [of PERSONNE]\n"
               "list todo [of PERSONNE | QUESTION | SOURCE]\n"
               "list searches [of PERSONNE | QUESTION | SOURCE]",
-       text="Requêtes en lecture seule, dans l'ordre de création. list citations of S1 "
+       text="Requêtes en lecture seule, dans l'ordre de création. list repositories donne "
+            "les dépôts et leur nombre de sources, list sources of D1 les sources d'un "
+            "dépôt. list citations of S1 "
             "se limite aux citations d'une source. list questions of P1 donne les "
             "questions liées à une personne, comme la section Questions de see P : "
             "celles qui la concernent (about) et celles dont une conclusion lui donne "
@@ -752,20 +781,20 @@ TOPICS = (
             "list todo donne les démarches à faire et en attente, groupées par dépôt ; "
             "list searches toutes les démarches, à faire d'abord puis les plus récentes "
             "(help search).",
-       examples=("list sources", "list places", "list citations", "list citations of S1",
+       examples=("list repositories", "list sources", "list sources of D1", "list places", "list citations", "list citations of S1",
                  "list questions", "list questions of P1", "list evidences",
                  "list evidences of C1", "list evidences of P1", "list hypotheses of P1",
                  "list todo", "list searches of P1"),
-       see=("see", "source", "citation", "place", "question", "verbs"),
+       see=("see", "repository", "source", "citation", "place", "question", "verbs"),
        aliases=("lister", "liste", "requête", "requêtes", "query", "sources",
                 "places", "citations")),
 
     _T("see", "see : fiche d'une personne, d'une source, d'une citation, d'une mention, d'une preuve ou d'une question", "Requêtes",
        "dossier d'une personne (identifications, questions, preuves), fiche d'une source, "
        "d'une citation, d'une mention, d'une preuve ou d'une question",
-       signature="see CODE   (personne P, source S, citation C, mention M, preuve E, "
+       signature="see CODE   (personne P, dépôt D, source S, citation C, mention M, preuve E, "
                  "question Q, hypothèse H, démarche R, note N)",
-       syntax="see PERSONNE\nsee SOURCE\nsee CITATION\n"
+       syntax="see PERSONNE\nsee DÉPÔT\nsee SOURCE\nsee CITATION\n"
               "see MENTION\nsee PREUVE\nsee QUESTION\n"
               "see HYPOTHÈSE\nsee DÉMARCHE\nsee NOTE",
        text="see prend le code seul : le code dit le type de la fiche (see P1, "
@@ -776,7 +805,8 @@ TOPICS = (
             "la concerne (dont ses questions de nom) avec ses conclusions et les preuves "
             "pour et contre, puis les mentions qui lui sont rattachées (avec leur citation). Les questions sont triées par type : Name, Birth, Baptism, "
             "Banns, Marriage, Death, Burial, puis les autres types ; à type égal, dans l'ordre "
-            "de création. see S1 affiche la fiche d'une source : son titre, son type, "
+            "de création. see D1 affiche la fiche d'un dépôt : son nom, son adresse, un bouton "
+            "« consulter ↗ » qui ouvre son url, et ses sources. see S1 affiche la fiche d'une source : son titre, son type, "
             "sa classification, son dépôt, sa référence, un bouton « consulter ↗ » en haut à droite qui ouvre son url, ses citations (référence, début du "
             "texte, nombre de mentions et de preuves), puis les personnes identifiées par "
             "ses mentions (avec la mention, la citation, le statut et la confiance). "
@@ -820,11 +850,12 @@ TOPICS = (
        syntax="find MOTS",
        text="find cherche pendant la frappe : dès les premières lettres, le menu de la "
             "complétion propose les résultats, groupés par type : Personnes, Mentions, "
-            "Sources, Citations. Un résultat est proposé quand il contient tous les mots "
+            "Dépôts, Sources, Citations. Un résultat est proposé quand il contient tous les mots "
             "tapés, dans n'importe quel ordre et même partiellement, sans tenir compte des "
             "majuscules ni des accents (muller trouve Müller). Une personne est cherchée "
             "par ses noms conclus et les noms écrits dans les mentions identifiées à elle ; "
-            "une mention par le nom écrit ; une source par son titre, sa référence et son "
+            "une mention par le nom écrit ; un dépôt par son nom et son adresse ; "
+            "une source par son titre, sa référence et son "
             "dépôt ; une citation par sa référence et sa transcription. Chaque ligne donne "
             "le code et le libellé, puis : pour une personne sa naissance et son décès, "
             "pour une mention sa citation, sa source et ses personnes, pour une source sa "
@@ -838,7 +869,8 @@ TOPICS = (
             "jean, P1 as Father of michel). Le menu propose les objets du type attendu qui "
             "contiennent tous les mots, groupés par type quand plusieurs sont permis ; Entrée "
             "ou un clic remplace les mots tapés par le code choisi, et la saisie continue. "
-            "On cherche une personne par ses noms, une mention par son nom écrit, une source "
+            "On cherche une personne par ses noms, une mention par son nom écrit, un dépôt "
+            "par son nom ou son adresse, une source "
             "par son titre, sa référence ou son dépôt, une citation par sa référence ou sa "
             "transcription, un lieu par son nom et ceux des lieux qui le contiennent, une "
             "question, une conclusion ou une hypothèse par le libellé de sa question (et sa "
@@ -931,8 +963,8 @@ TOPICS = (
             "toute la base. La forme CODE = … reste acceptée pour imposer un code. "
             "Les codes ignorent la casse : see c1 équivaut à see C1 (ils sont "
             "enregistrés en majuscules) ; les noms locaux @nom gardent la leur.",
-       examples=('new source "Registre paroissial"',
-                 '@acte = new source "Registre paroissial"\nfrom @acte:\n'
+       examples=('new source "Registre paroissial" repo D1',
+                 '@acte = new source "Registre paroissial" repo D1\nfrom @acte:\n'
                  '    new citation locator "folio 12"'),
        see=("source", "from", "mention"),
        aliases=("code", "identifiant", "référence", "nom", "noms", "@", "alias",
@@ -1037,7 +1069,9 @@ TOPICS = (
             "exécute un bloc).",
        examples=(
            '@strasbourg = new place "Strasbourg" type municipality',
-           'new source "Acte de naissance (exemple)" type "civil registration" '
+           '@mairie = new repository "Mairie de Strasbourg (exemple)"',
+           '@paroisse = new repository "Paroisse de Strasbourg (exemple)"',
+           'new source "Acte de naissance (exemple)" repo @mairie type "civil registration" '
            'classification original:\n'
            '    new citation locator "acte n° 1234"\n'
            '            text "Frédéric Specht, né le 31 mai 1986 à Strasbourg":\n'
@@ -1046,7 +1080,7 @@ TOPICS = (
            '            @e_naissance = born on 31/05/1986 written "31 mai 1986" '
            'at "Strasbourg" primary direct\n'
            '            @e_nom = named given "Frédéric" family "Specht" primary direct',
-           'new source "Acte de baptême (exemple)" type "parish register" '
+           'new source "Acte de baptême (exemple)" repo @paroisse type "parish register" '
            'classification original:\n'
            '    new citation locator "registre 1986, folio 12":\n'
            '        mentions @m_bapteme\n'
@@ -1084,7 +1118,7 @@ TOPICS = (
             "insère une ligne de continuation. Tab complète selon la position : "
             "mots-clés valides à cet endroit, codes et noms @ du bon type, types de faits et "
             "rôles. La ligne sous la saisie rappelle la syntaxe de l'instruction en cours. "
-            "Recherche : find suivi de mots (find jean mul) propose aussitôt, dans le menu de la complétion, les personnes, mentions, sources et citations qui les contiennent, groupées par type ; Haut et Bas choisissent, Entrée ou un clic affiche la fiche choisie, Échap ferme le menu (help find). De même, partout où un code est attendu, taper des mots à sa place (at stras, about spe, supported by naissance jean) propose aussitôt les objets du bon type trouvés ; le choix met leur code (help find). "
+            "Recherche : find suivi de mots (find jean mul) propose aussitôt, dans le menu de la complétion, les personnes, mentions, dépôts, sources et citations qui les contiennent, groupées par type ; Haut et Bas choisissent, Entrée ou un clic affiche la fiche choisie, Échap ferme le menu (help find). De même, partout où un code est attendu, taper des mots à sa place (at stras, about spe, supported by naissance jean) propose aussitôt les objets du bon type trouvés ; le choix met leur code (help find). "
             "Haut et Bas parcourent l'historique. Les codes sont "
             "cliquables, comme les exemples de l'aide, et on peut déposer un fichier "
             ".gen sur la page. pin déplace le résultat de la dernière commande dans le "
@@ -1106,6 +1140,7 @@ TOPIC_BY_NAME = {t.name: t for t in TOPICS}
 # Statement keyword -> topic, for signatures and error hints.
 STATEMENT_TOPIC = {
     "new": "new",
+    "repository": "repository", "repo": "repository",
     "source": "source", "citation": "citation", "place": "place", "from": "from",
     "mention": "mention", "mentions": "mention", "person": "person",
     "identify": "identify", "question": "question", "conclusion": "conclusion",
@@ -1158,11 +1193,13 @@ KEYWORD_DOC = {
     "suspend": "question en sommeil (because obligatoire)",
     "searches": "démarches de recherche", "todo": "démarches à faire et en attente",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
-    "link": "relier deux conclusions", "list": "lister", "find": "chercher une personne, une mention, une source ou une citation, en direct", "see": "fiche d'une personne, d'une source, d'une citation, d'une mention, d'une preuve, d'une question ou d'une hypothèse",
-    "of": "de (citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
+    "link": "relier deux conclusions", "list": "lister", "find": "chercher une personne, une mention, un dépôt, une source ou une citation, en direct", "see": "fiche d'une personne, d'un dépôt, d'une source, d'une citation, d'une mention, d'une preuve, d'une question ou d'une hypothèse",
+    "of": "de (dépôt, citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
     "classif": "classification (abréviation)",
     "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",
-    "repository": "dépôt : lieu de conservation de la source", "repo": "dépôt (abréviation de repository)", "locator": "emplacement dans la source",
+    "repository": "dépôt : new repository ; lieu de conservation d'une source (repository D…)",
+    "repo": "dépôt (abréviation de repository)", "address": "adresse postale du dépôt",
+    "repositories": "tous les dépôts", "locator": "emplacement dans la source",
     "text": "transcription", "in": "lieu parent ; new search in : où l'on cherche",
     "coords": "latitude longitude",
     "as": "rôle", "on": "date (début)", "until": "date de fin",
@@ -1182,7 +1219,7 @@ KEYWORD_DOC = {
     "improbable": "confiance : improbable", "original": "document original",
     "derivative": "copie, transcription", "authored": "travail d'auteur",
     "gregorian": "calendrier grégorien", "julian": "calendrier julien",
-    "republican": "calendrier républicain", "sources": "toutes les sources",
+    "republican": "calendrier républicain", "sources": "toutes les sources, ou celles d'un dépôt (of D…)",
     "places": "tous les lieux", "citations": "citations",
     "questions": "questions", "evidences": "preuves",
     "set": "set default questions : questions par défaut",
@@ -1195,6 +1232,7 @@ KEYWORD_DOC = {
 }
 
 KIND_LABEL = {
+    "repository": "dépôt",
     "source": "source", "citation": "citation", "mention": "mention",
     "evidence": "preuve", "person": "personne", "question": "question",
     "conclusion": "conclusion", "place": "lieu", "hypothesis": "hypothèse",
@@ -1290,7 +1328,7 @@ INTRO = ("Les mots-clés du DSL sont en anglais. Tapez help SUJET pour la syntax
 TIPS = [
     "help example : un scénario complet, d'une source à une conclusion",
     "Tab : complète selon la position (mots-clés, codes, types de faits, rôles)",
-    "find mots : chercher en direct personnes, mentions, sources et citations",
+    "find mots : chercher en direct personnes, mentions, dépôts, sources et citations",
     "la barre du bas rappelle la syntaxe de l'instruction en cours",
 ]
 

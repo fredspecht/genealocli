@@ -1,4 +1,4 @@
-"""Syntax layer of the genealogy DSL (grammar version 0.35).
+"""Syntax layer of the genealogy DSL (grammar version 0.38).
 
 Turns DSL text into an AST made of frozen dataclasses. Hand-written lexer and
 recursive-descent parser, no third-party dependency (Python >= 3.9).
@@ -10,7 +10,7 @@ What this layer checks
     calendars and qualifiers;
   * the rules that depend on the statement alone: an evidence is a verb line
     of a mention block (`@peter:` then `buried on 1665 …`), whose subject takes
-    no other role, a conclusion has a `supported by` clause, no single-valued
+    no other role, a conclusion has a `supported by` clause, a source a `repository` clause, no single-valued
     clause is repeated, `written` is only used on evidence dates.
 
 What it does not check (semantic layer, which needs the database)
@@ -39,7 +39,7 @@ from typing import Optional
 
 __all__ = [
     "parse", "DslSyntaxError", "KEYWORDS", "CONSOLE_COMMANDS", "console_command",
-    "Script", "FromBlock", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence", "MentionBlock", "VERBS",
+    "Script", "FromBlock", "Repository", "Source", "Citation", "Place", "Mention", "Mentions", "Evidence", "MentionBlock", "VERBS",
     "Person", "SetDefaultQuestions", "Undo", "Redo", "Identify", "Question", "Conclude", "Confirm", "Hypothesize", "HypothesisChange", "Search", "Log", "QuestionState", "StatusChange", "Link",
     "ListQuery", "See", "RoleRef", "Attribute", "DateSpec", "IsoDate", "MentionAge",
 ]
@@ -141,6 +141,16 @@ class Attribute:
 
 
 @dataclass(frozen=True)
+class Repository:
+    """Where sources are kept (archives, library...)."""
+    line: int
+    code: Optional[str]
+    name: str
+    address: Optional[str] = None
+    url: Optional[str] = None
+
+
+@dataclass(frozen=True)
 class Source:
     line: int
     code: Optional[str]
@@ -149,7 +159,7 @@ class Source:
     classification: Optional[str] = None  # original | derivative | authored
     reference: Optional[str] = None
     url: Optional[str] = None
-    repository: Optional[str] = None    # where the source is kept
+    repository: Optional[str] = None    # repository code, mandatory
 
 
 @dataclass(frozen=True)
@@ -378,7 +388,7 @@ class Link:
 @dataclass(frozen=True)
 class ListQuery:
     line: int
-    what: str                           # sources | places | citations | questions | evidences
+    what: str                           # repositories | sources | places | citations | questions | evidences
                                         # | hypotheses | searches | todo
     of: Optional[str] = None            # source (citations), person (questions),
                                         # citation, source or person (evidences)
@@ -424,14 +434,14 @@ KEYWORDS = frozenset("""
     new source citation place from mention mentions person question conclusion
     evidence hypothesis complete is
     identify retain reject propose link list see find
-    of type classification classif reference ref url repository repo locator text in coords
+    of type classification classif reference ref url repository repo address locator text in coords
     as on until at age note given family nickname occupation attribute
     primary secondary direct indirect
     about before after between and written
     supported refuted by because replaces derives
     retained proposed rejected proved probable possible improbable
     original derivative authored gregorian julian republican
-    sources places citations questions evidences
+    repositories sources places citations questions evidences
     set default none
     undo redo
     born baptized announced married died buried named worked lived testified sued judged
@@ -497,6 +507,7 @@ _TOP = {
 _BLOCK = {"new": "_new", "mentions": "_mentions"}
 # `new TYPE …`: the type of the object created -> parser method.
 _NEW_TOP = {
+    "repository": "_repository", "repo": "_repository",
     "source": "_source", "citation": "_citation", "place": "_place",
     "person": "_person", "question": "_question", "conclusion": "_conclude",
     "hypothesis": "_hypothesize", "search": "_search", "note": "_log",
@@ -1124,6 +1135,15 @@ class _Parser:
 
     # ---- source layer ---------------------------------------------------------
 
+    def _repository(self, cur, kw, code, in_block):
+        name = cur.string("a name (string)")
+        got: dict = {}
+        self._clauses(cur, {
+            "address": self._string_clause(cur, got, "address", "a string after 'address'"),
+            "url": self._string_clause(cur, got, "url", "a string after 'url'"),
+        }, "a clause: address, url")
+        return Repository(kw.line, code, name, **got)
+
     def _source(self, cur, kw, code, in_block):
         title = cur.string("a title (string)")
         got: dict = {}
@@ -1132,6 +1152,10 @@ class _Parser:
             self._once(got, "classification", tok, "'classification'")
             got["classification"] = cur.one_of(
                 CLASSIFICATIONS, "'original', 'derivative' or 'authored'")
+
+        def repository(tok):
+            self._once(got, "repository", tok, "'repository'")
+            got["repository"] = cur.code("a repository code")
 
         handlers = {
             "type": self._string_clause(cur, got, "source_type", "a string after 'type'"),
@@ -1142,9 +1166,11 @@ class _Parser:
         handlers["classification"] = handlers["classif"] = classification
         handlers["reference"] = handlers["ref"] = self._string_clause(
             cur, got, "reference", "a string after 'reference'")
-        handlers["repository"] = handlers["repo"] = self._string_clause(
-            cur, got, "repository", "a string after 'repository'")
+        handlers["repository"] = handlers["repo"] = repository
         self._clauses(cur, handlers, "a clause: type, classification, reference, repository, url")
+        if "repository" not in got:
+            self.err("a source needs a 'repository' clause: the code of the repository that keeps it "
+                     "(new repository \"name\" creates one)", kw)
         return Source(kw.line, code, title, **got)
 
     def _citation(self, cur, kw, code, in_block):
@@ -1723,12 +1749,14 @@ class _Parser:
     # ---- queries ---------------------------------------------------------------------
 
     def _list(self, cur, kw, code, in_block):
-        what = cur.one_of(("sources", "places", "citations", "questions", "evidences",
+        what = cur.one_of(("repositories", "sources", "places", "citations", "questions", "evidences",
                            "hypotheses", "searches", "todo"),
-                          "'sources', 'places', 'citations', 'questions', 'evidences', "
+                          "'repositories', 'sources', 'places', 'citations', 'questions', 'evidences', "
                           "'hypotheses', 'searches' or 'todo'")
         of = None
-        if what == "citations" and cur.accept("of"):
+        if what == "sources" and cur.accept("of"):
+            of = cur.code("a repository code")
+        elif what == "citations" and cur.accept("of"):
             of = cur.code("a source code")
         elif what in ("questions", "hypotheses") and cur.accept("of"):
             of = cur.code("a person code")
@@ -1739,7 +1767,7 @@ class _Parser:
         return ListQuery(kw.line, what, of)
 
     def _see(self, cur, kw, code, in_block):
-        return See(kw.line, cur.code("a person, source, citation, mention, evidence, question, "
+        return See(kw.line, cur.code("a person, repository, source, citation, mention, evidence, question, "
                                     "hypothesis, search or note code"))
 
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.web.server import Console, highlight_tokens, is_complete, make_server
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
@@ -94,7 +94,7 @@ def test_run_source(console):
 
 
 def test_errors_keep_results_before(console):
-    res = console.run('S9 = new source "A"\nretain S9')
+    res = console.run('S9 = new source "A" repo D1\nretain S9')
     assert res["results"][0] == {"result": "created", "kind": "source", "code": "S9",
                                  "line": 1, "generated": False, "name": None}
     assert res["error"]["kind"] == "semantic" and res["error"]["line"] == 2
@@ -189,7 +189,7 @@ def test_http_refuses_foreign_requests(server):
 def test_show_source_without_citations(server):
     """see S of a source without citations: the chain holds no citation and
     the console shows a message instead of a tree reduced to the source."""
-    _post(server + "/api/run", {"text": 'new source "Registre vide"'})
+    _post(server + "/api/run", {"text": 'new source "Registre vide" repo D1'})
     res = _post(server + "/api/run", {"text": "see S3"})["results"][0]
     assert res["chain"] == {"source": {"code": "S3", "title": "Registre vide"}, "citations": []}
     with urllib.request.urlopen(server + "/app.js") as r:

@@ -2,7 +2,7 @@
 
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError, HypothesisChange, Hypothesize, parse
 from genealocli.executor import Executor
 from genealocli.queries import person_dossier, question_sheet
@@ -10,7 +10,7 @@ from genealocli.results import DslError
 
 BASE = """\
 @itt = new place "Ittenheim" type municipality
-new source "Registre":
+new source "Registre" repo D1:
     new citation locator "baptême":
         mentions @jean, @michel
         @jean:
@@ -216,6 +216,6 @@ def test_schema_10_base_is_upgraded(tmp_path):
     dates = raw.execute("SELECT COUNT(*) FROM genealogical_date").fetchone()[0]
     raw.close()
     conn = connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 13
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 14
     assert conn.execute("SELECT COUNT(*) FROM genealogical_date").fetchone()[0] == dates
     run(Executor(conn), 'from Q3:\n    new hypothesis on 1800 because "x"')

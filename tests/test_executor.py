@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.executor import DslError, Executor
 from genealocli.fr import fr
 from genealocli.results import (CitationSheet, Created, Dossier, EvidenceSheet, MentionSheet, QuestionSheet,
@@ -33,7 +33,7 @@ def loaded(ex):
 def test_example_a_creates_codes(ex):
     results = run(ex, (EXAMPLES / "a_frederic_specht.gen").read_text(encoding="utf-8"))
     codes = [r.code for r in results if isinstance(r, Created)]
-    assert codes[:5] == ["L1", "L2", "S1", "C1", "M1"]
+    assert codes[:7] == ["L1", "L2", "D2", "D3", "S1", "C1", "M1"]
     assert "K3" in codes
     n = ex.conn.execute("SELECT COUNT(*) FROM conclusion_evidence").fetchone()[0]
     assert n == 5
@@ -273,14 +273,14 @@ def test_show_mention_without_name_or_identification(loaded):
 
 
 def test_generated_codes_continue_numbering(loaded):
-    (r,) = run(loaded, 'new source "Census 1851"')
+    (r,) = run(loaded, 'new source "Census 1851" repo D1')
     assert r.code == "S4" and r.generated
     (r,) = run(loaded, 'new place "Paris"')
     assert r.code == "L3"
 
 
 @pytest.mark.parametrize("text, fragment", [
-    ('S1 = new source "dup"', "already used by a source"),
+    ('S1 = new source "dup" repo D1', "already used by a source"),
     ('X1 = new place "x" in S1', "S1 is a source, expected a place"),
     ("list citations of C1", "C1 is a citation, expected a source"),
     ("list questions of S1", "S1 is a source, expected a person"),
@@ -317,10 +317,10 @@ def test_semantic_errors(loaded, text, fragment):
 
 def test_statement_is_atomic_and_script_stops(loaded):
     before = loaded.conn.execute("SELECT COUNT(*) FROM evidence").fetchone()[0]
-    script = ('S9 = new source "kept"\n'
+    script = ('S9 = new source "kept" repo D1\n'
               "from C1:\n"
               "    M1:\n        E99 = born on 1986-13-01\n"
-              'S10 = new source "never run"\n')
+              'S10 = new source "never run" repo D1\n')
     with pytest.raises(DslError) as info:
         run(loaded, script)
     assert info.value.line == 4
@@ -356,7 +356,7 @@ def test_retain_flow_and_identification_status(loaded):
 # ---------------------------------------------------------------- codes given by the application
 
 def test_creation_without_code_and_local_names(ex):
-    results = run(ex, 'new source "Acte" classification original:\n'
+    results = run(ex, 'new source "Acte" repo D1 classification original:\n'
                       '    new citation locator "n° 1":\n'
                       '        mentions @fred\n'
                       '        @fred:\n            born on 1986-05-31 primary direct\n'
@@ -379,14 +379,14 @@ def test_creation_without_code_and_local_names(ex):
 
 
 def test_local_name_can_open_a_block_and_be_rebound(ex):
-    run(ex, '@acte = new source "A"\nfrom @acte:\n    new citation locator "p. 1"')
+    run(ex, '@acte = new source "A" repo D1\nfrom @acte:\n    new citation locator "p. 1"')
     assert ex.conn.execute("SELECT code FROM citation").fetchone()[0] == "C1"
-    run(ex, '@acte = new source "B"')
+    run(ex, '@acte = new source "B" repo D1')
     assert ex.names["@acte"] == "S2"
 
 
 def test_block_of_a_new_question(ex):
-    run(ex, 'new source "A":\n    new citation:\n        mentions @m\n'
+    run(ex, 'new source "A" repo D1:\n    new citation:\n        mentions @m\n'
             '        @m:\n            @e = born\n'
             '@p = new person from @m proved\n'
             'new question Birth "Naissance" about @p:\n'
@@ -413,7 +413,7 @@ def test_failed_statement_binds_no_name(ex):
 
 
 def test_mentions_creates_one_mention_per_name(ex):
-    results = run(ex, 'new source "Acte de mariage":\n'
+    results = run(ex, 'new source "Acte de mariage" repo D1:\n'
                       '    new citation locator "n° 12":\n'
                       '        mentions @jean, @marie @temoin\n'
                       '        @jean:\n            married @marie primary direct\n'
@@ -426,12 +426,12 @@ def test_mentions_creates_one_mention_per_name(ex):
 
 def test_mentions_only_in_a_citation_block(ex):
     with pytest.raises(DslError) as e:
-        run(ex, 'new source "A":\n    mentions @x')
+        run(ex, 'new source "A" repo D1:\n    mentions @x')
     assert "only in a citation block" in e.value.message
 
 
 def test_show_source_gives_its_url(loaded):
-    run(loaded, 'S8 = new source "Registre" type "parish register" url "https://archives.example/r?id=1"')
+    run(loaded, 'S8 = new source "Registre" repo D1 type "parish register" url "https://archives.example/r?id=1"')
     (s,) = run(loaded, "see S8")
     assert s.url == "https://archives.example/r?id=1"
     assert s.to_data()["url"] == s.url
@@ -440,11 +440,11 @@ def test_show_source_gives_its_url(loaded):
 
 
 def test_show_citation_gives_the_source_url(ex):
-    run(ex, 'new source "Register" url "https://archives.example/r1":\n'
+    run(ex, 'new source "Register" repo D1 url "https://archives.example/r1":\n'
             '    new citation locator "f. 12"\n')
     (c,) = run(ex, "see C1")
     assert c.source == {"code": "S1", "title": "Register", "url": "https://archives.example/r1"}
-    (c,) = run(ex, 'new source "No url":\n    new citation locator "p. 1"\n') and run(ex, "see C2")
+    (c,) = run(ex, 'new source "No url" repo D1:\n    new citation locator "p. 1"\n') and run(ex, "see C2")
     assert c.source["url"] is None
 
 

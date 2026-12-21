@@ -78,7 +78,7 @@ function codeLink(code, text) {
 }
 
 function clickCommand(code, kind) {
-  if (["person", "source", "citation", "mention", "evidence", "question", "hypothesis", "search", "note"].includes(kind)) return `see ${code}`;
+  if (["person", "repository", "source", "citation", "mention", "evidence", "question", "hypothesis", "search", "note"].includes(kind)) return `see ${code}`;
   return null;
 }
 
@@ -641,6 +641,7 @@ function renderOne(r) {
     case "table": return renderTable(r);
     case "person": return renderPerson(r);
     case "citation": return renderCitation(r);
+    case "repository": return renderRepository(r);
     case "source": return renderSource(r);
     case "mention": return renderMention(r);
     case "evidence": return renderEvidence(r);
@@ -882,7 +883,7 @@ function renderMarked(target, tokens, span) {
 const CODE_COLUMNS = new Set(["code", "source", "dans", "retenue", "citation"]);
 const WIDE_COLUMNS = new Set(["titre", "texte", "référence", "libellé", "recherche"]);
 // columns that hold codes among other words (lists of codes, « S3 Sépultures… »)
-const LINKED_COLUMNS = new Set(["questions", "pour", "citations", "recherche", "à faire"]);
+const LINKED_COLUMNS = new Set(["questions", "pour", "citations", "recherche", "à faire", "dépôt"]);
 
 function renderTable(t) {
   const wrap = el("div", {},
@@ -891,17 +892,20 @@ function renderTable(t) {
     wrap.append(el("div", { class: "empty" }, "(aucun résultat)"));
     return wrap;
   }
-  const cols = t.columns || Object.keys(t.rows[0]);
+  wrap.append(tableNode(t.columns || Object.keys(t.rows[0]), t.rows));
+  return wrap;
+}
+
+function tableNode(cols, rows) {
   const table = el("table", {},
     el("thead", {}, el("tr", {}, cols.map((c) => el("th", {}, c)))),
-    el("tbody", {}, t.rows.map((row) => el("tr", {}, cols.map((c) => {
+    el("tbody", {}, rows.map((row) => el("tr", {}, cols.map((c) => {
       const v = row[c];
       const cell = CODE_COLUMNS.has(c) ? codeLink(v) : LINKED_COLUMNS.has(c) && typeof v === "string" ? linkify(v)
         : typeof v === "string" ? freeText(v) : (v ?? "");
       return el("td", { class: WIDE_COLUMNS.has(c) ? "wide" : null }, cell);
     })))));
-  wrap.append(el("div", { class: "table-wrap" }, table));
-  return wrap;
+  return el("div", { class: "table-wrap" }, table);
 }
 
 // The output of see is in French; the DSL keywords stay in English.
@@ -1516,7 +1520,7 @@ function searchWhat(s) {
   if (s.source) out.push(codeLink(s.source.code), " ", s.source.title);
   if (s.source && s.label) out.push(" : ");
   if (s.label) out.push(...freeText(s.label));
-  const ref = s.source ? [s.source.repository, s.source.reference].filter(Boolean).join(" · ") : "";
+  const ref = s.source ? [s.source.repository && s.source.repository.name, s.source.reference].filter(Boolean).join(" · ") : "";
   if (s.locator || ref) out.push(" ", el("span", { class: "dim" }, `(${[s.locator, ref].filter(Boolean).join(" · ")})`));
   return out;
 }
@@ -1711,8 +1715,21 @@ function renderChain(chain, focus, evidences) {
 }
 
 
+/** Fiche of a repository: same head as the source card, then its sources. */
+function renderRepository(d) {
+  const card = el("div", { class: "person source" },
+    el("h3", {}, codeLink(d.code), el("span", { class: "name" }, d.name), d.url ? extButton(d.url) : null),
+    d.address ? el("div", { class: "fields" }, cardField("adresse", d.address)) : null,
+    el("h4", {}, "Sources"));
+  card.append(d.sources.length
+    ? tableNode(["code", "titre", "type", "référence", "citations"], d.sources.map((s) => ({
+      code: s.code, titre: s.title, type: s.source_type, "référence": s.reference, citations: s.citations })))
+    : el("div", { class: "empty" }, "Aucune source rattachée à ce dépôt."));
+  return card;
+}
+
 function renderSource(s) {
-  const fields = [["type", s.source_type], ["classification", fr(s.classification)], ["dépôt", s.repository],
+  const fields = [["type", s.source_type], ["classification", fr(s.classification)], ["dépôt", s.repository && famLink(s.repository.code, s.repository.name)],
     ["référence", s.reference]].filter(([, v]) => v).map(([k, v]) => cardField(k, v));
   const card = el("div", { class: "person source" },
     el("h3", {}, codeLink(s.code),

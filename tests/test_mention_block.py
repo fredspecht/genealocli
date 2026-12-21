@@ -3,13 +3,13 @@ then `buried on 01/02/1665 at "Heiligenstein" primary direct`."""
 
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError
 from genealocli.executor import Executor
 from genealocli.results import DslError
 
 BASE = """\
-new source "Kirchenbuch Heiligenstein":
+new source "Kirchenbuch Heiligenstein" repo D1:
     new citation locator "f. 12":
         mentions @peter, @anna, @hans
 """
@@ -98,7 +98,7 @@ def test_block_by_code_at_top_level(ex):
     ("from S1:\n    M1:\n        born", "only in a citation block"),
     ("M9:\n    born", "unknown code M9"),
     ("C1:\n    born", "C1 is a citation, expected a mention"),
-    ('new source "Autre":\n    new citation:\n        @peter:\n            born',
+    ('new source "Autre" repo D1:\n    new citation:\n        @peter:\n            born',
      "belongs to citation C1, not C2"),
     ("from C1:\n    @peter:\n        born @x as Father", "unknown name @x"),
     ("from C1:\n    @peter:\n        baptized @anna as Declarant", "not allowed for Baptism"),

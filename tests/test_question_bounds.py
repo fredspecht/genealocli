@@ -4,18 +4,18 @@ asked on several questions of one type, each bounded by on / until."""
 
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.executor import DslError, Executor
 from genealocli.queries import person_dossier, question_sheet
 
 BASE = """\
-new source "Registre paroissial":
+new source "Registre paroissial" repo D1:
     new citation locator "baptême 1760":
         mentions @jean
         @jean:
             named given "Jean", family "Muller" primary direct
 new person from M1 proved
-new source "Registre des mariages":
+new source "Registre des mariages" repo D1:
     new citation locator "1785":
         mentions @j2
         @j2:
