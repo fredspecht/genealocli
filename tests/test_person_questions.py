@@ -6,12 +6,12 @@ import sqlite3
 import pytest
 
 from genealocli.assist import complete
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import KEYWORDS, DslSyntaxError, Person, SetDefaultQuestions, parse
 from genealocli.executor import DslError, Executor
 from genealocli.web.server import Console
 
-CONTEXT = '''new source "Mariage Muller-Roth":
+CONTEXT = '''new source "Mariage Muller-Roth" repo D1:
     new citation locator "acte 12":
         mentions @m_jean, @m_anne, @m_x
         @m_jean:

@@ -2,7 +2,7 @@
 
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError, HypothesisChange, Hypothesize, parse
 from genealocli.executor import Executor
 from genealocli.queries import person_dossier, question_sheet
@@ -10,7 +10,7 @@ from genealocli.results import DslError
 
 BASE = """\
 @itt = new place "Ittenheim" type municipality
-new source "Registre":
+new source "Registre" repo D1:
     new citation locator "baptême":
         mentions @jean, @michel
         @jean:

@@ -46,7 +46,7 @@ _NEW_TYPES = ("repository", "source", "citation", "place", "person", "question",
 
 # Errors raised at the statement keyword once the statement is over: they do
 # not mean that the last word is wrong.
-_END_RULES = ("a conclusion needs a 'supported by'", "confirm needs a 'supported by'",
+_END_RULES = ("a source needs a 'repository'", "a conclusion needs a 'supported by'", "confirm needs a 'supported by'",
               "an hypothesis needs a 'because'", "suspend needs a 'because'",
               "expected an indented block")
 

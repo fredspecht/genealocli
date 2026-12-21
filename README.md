@@ -68,13 +68,14 @@ Le serveur écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes ve
 Exemple : aucun code n'est saisi, l'application les attribue et les affiche.
 
 ```
-new source "Acte de naissance" classification original:
+@mairie = new repository "Mairie de Strasbourg"
+new source "Acte de naissance" repo @mairie classification original:
     new citation locator "acte n° 1234":
         mentions @fred
         @fred:
             born on 31/05/1986 at "Strasbourg" primary direct
 
-→ created source S1, created citation C1, created mention M1 (@fred), created evidence E1
+→ created repository D1, created source S1, created citation C1, created mention M1 (@fred), created evidence E1
 
 new person from @fred proved
 → created person P1
@@ -93,7 +94,7 @@ see P1
 - **Grammaire 0.35 : plus de type devant les codes** : le code dit le type de l'objet, les verbes prennent le code seul (`see P1`, `identify M1 as P1`, `retain K4`, `reopen Q2`) ; l'ancienne forme (`see person P1`) est une simple erreur de syntaxe.
 - **Grammaire 0.36 : publication des bans** : type de fait `Banns` et verbe `announced` dans un bloc de mention (`@jean: announced @anne on 02/06/1955 primary direct`), avec les rôles d'un mariage (futurs époux `Husband` / `Wife`, `Witness`, `Officiant`).
 - **Grammaire 0.37 : questions bornées dans le temps** : une seule conclusion retenue par question (GPS) ; une profession, une résidence ou un nom qui changent se cherchent sur plusieurs questions bornées (`new question Occupation about P1 on 1785`, `new question Name about P1 on after 1918`), regroupées par type dans `see P` sous un titre pliable qui résume les réponses retenues ; une preuve datée de profession ou de résidence crée la question de son année.
-- **Grammaire 0.38 : dépôts** : un lieu de conservation est créé une fois (`@ad67 = new repository "Archives départementales du Bas-Rhin"`) et partagé par ses sources (`new source "…" repo @ad67`) ; `list repositories`, `list sources of D1`, `see D1`. Une base existante est migrée à l'ouverture (copie `base.db.v13.bak`) : un dépôt par texte distinct.
+- **Grammaire 0.38 : dépôts** : un lieu de conservation est créé une fois (`@ad67 = new repository "Archives départementales du Bas-Rhin"`) et partagé par ses sources, chacune en ayant obligatoirement un (`new source "…" repo @ad67`) ; `list repositories`, `list sources of D1`, `see D1`. Une base existante est migrée à l'ouverture (copie `base.db.v13.bak`) : un dépôt par texte distinct, « Dépôt à préciser » pour les sources qui n'en avaient pas.
 - **Grammaire 0.34 : chaînes sur plusieurs lignes** : entre triples guillemets `"""…"""`, une transcription (ou toute autre chaîne) garde ses retours à la ligne, sans échappement ; dans la console, Entrée passe à la ligne tant que les guillemets ne sont pas refermés.
 - **Requêtes de lecture** : `list repositories`, `list sources [of D]`, `list places`, `list citations [of S]`, `list questions [of P]`, `list evidences [of C|S|P]`, `see CODE` (P, D, S, C, M, E, Q, H, R, N) (dossier complet d'une personne : identifications, questions, conclusions et preuves avec citation et source ; fiche d'une source, d'une citation, d'une mention, d'une preuve ; cheminement d'une question). Le résultat des requêtes est en français, les mots-clés restent en anglais.
 - **Règles sémantiques** de la grammaire : code unique dans toute la base, type de l'objet désigné, éléments permis selon le propriétaire du bloc, mentions de la même citation, une seule conclusion retenue par question, une seule identification retenue par mention, `replaces` entre conclusions d'une même question.

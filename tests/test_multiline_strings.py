@@ -4,12 +4,12 @@
 import pytest
 
 from genealocli.assist import complete, signature
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError, parse
 from genealocli.executor import Executor
 from genealocli.web.server import highlight_tokens, is_complete
 
-BLOCK = '''new source "Registre paroissial d'Ittenheim":
+BLOCK = '''new source "Registre paroissial d'Ittenheim" repo D1:
     new citation locator "folio 12" text """
         L'an mil sept cent quatre-vingt-six, le vingt octobre,
           a été baptisé « Jean », dit "le jeune"

@@ -3,7 +3,7 @@
 import pytest
 
 from genealocli.assist import complete, current_statement, signature
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError, parse
 from genealocli.executor import DslError, Executor
 from genealocli.help import (GROUPS, STATEMENT_TOPIC, TOPIC_BY_NAME, TOPICS, find, help_for,
@@ -59,7 +59,7 @@ def test_find(query, name):
 def test_help_command_forms():
     for line in ("help", "  help citation", ".help", ".help person", "aide personne", "? dates"):
         assert is_help_command(line), line
-    for line in ('help = new source "x"', "list sources", "from S1:\n    help"):
+    for line in ('help = new source "x" repo D1', "list sources", "from S1:\n    help"):
         assert not is_help_command(line), line
     assert help_for("help").kind == "index"
     assert help_for("aide créer une citation").topic.name == "citation"
@@ -194,9 +194,9 @@ def test_web_help_and_error_hint(base):
 
 
 def test_completion_of_local_names_and_creation_blocks(base):
-    assert _texts('new source "x":\n    ', base) == ["from", "new"]
-    assert _texts('new source "x":\n    new citation:\n        ', base) == ["mentions"]
-    assert _texts('new source "x":\n    new citation:\n        mentions @a\n        ', base) == [
+    assert _texts('new source "x" repo D1:\n    ', base) == ["from", "new"]
+    assert _texts('new source "x" repo D1:\n    new citation:\n        ', base) == ["mentions"]
+    assert _texts('new source "x" repo D1:\n    new citation:\n        mentions @a\n        ', base) == [
         "@a:", "mentions"]
     assert _texts('new question Birth "x" about P1:\n    ', base) == ["new"]
     # a name defined earlier in the text being typed
@@ -212,13 +212,13 @@ def test_completion_of_local_names_and_creation_blocks(base):
 
 
 def test_signature_with_a_local_name():
-    sig = signature('@acte = new source "a"', 18)
+    sig = signature('@acte = new source "a" repo D1', 18)
     assert sig["topic"] == "source" and sig["signature"].startswith("[@nom =]")
 
 
 def test_web_shows_the_given_code_and_name():
     console = Console(connect(":memory:"), ":memory:")
-    res = console.run('@acte = new source "A":\n    new citation locator "p. 1"\n')
+    res = console.run('@acte = new source "A" repo D1:\n    new citation locator "p. 1"\n')
     assert [(r["kind"], r["code"], r["name"]) for r in res["results"]] == [
         ("source", "S1", "@acte"), ("citation", "C1", None)]
     items = console.complete("from @", 6)["items"]

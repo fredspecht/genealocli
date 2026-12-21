@@ -2,13 +2,13 @@
 
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import Question, parse
 from genealocli.executor import Executor
 from genealocli.highlight import Code, GenealogyDslLexer, Label
 from pygments.token import Keyword
 
-CONTEXT = '''new source "Mariage Muller-Roth":
+CONTEXT = '''new source "Mariage Muller-Roth" repo D1:
     new citation locator "acte 12":
         mentions @m_jean, @m_anne
         @m_jean:

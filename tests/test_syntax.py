@@ -9,7 +9,7 @@ DOC = Path(__file__).parent.parent.joinpath("docs", "genealogy_dsl_grammar.md").
 blocks = re.findall(r"```\n(.*?)```", DOC, re.S)
 by_start = {b.lstrip().split("\n")[0].split()[0]: b for b in blocks}
 A = next(b for b in blocks if b.startswith("@strasbourg = new place"))
-B = next(b for b in blocks if b.startswith('new source "Family bible'))
+B = next(b for b in blocks if b.startswith('@family = new repository'))
 B2 = next(b for b in blocks if b.startswith("reject K1"))
 D = next(b for b in blocks if b.startswith("list sources"))
 
@@ -19,7 +19,9 @@ def check(name, cond):
         failures.append(name)
 
 a = parse(A)
-check("A parses", len(a.statements) == 9)
+check("A parses", len(a.statements) == 11)
+check("A repositories", [r.code for r in a.statements[2:4]] == ["@town_hall", "@parish"])
+a = Script(a.statements[:2] + a.statements[4:])
 check("A place with local name", a.statements[0].code == "@strasbourg")
 fb = a.statements[2]
 s1 = fb.head
@@ -28,7 +30,7 @@ check("A source opens its block", isinstance(fb, FromBlock) and fb.owner is None
 cb = fb.items[0]
 check("A nested citation block", isinstance(cb, FromBlock) and isinstance(cb.head, Citation)
       and cb.head.text.startswith("Frédéric") and cb.head.source is None)
-check("A mention name", cb.items[0] == Mentions(7, ("@m_birth",)))
+check("A mention name", cb.items[0] == Mentions(9, ("@m_birth",)))
 mb = cb.items[1]
 check("A mention block", isinstance(mb, MentionBlock) and mb.mention == "@m_birth"
       and len(mb.items) == 2)
@@ -55,7 +57,8 @@ check("A conclude", isinstance(k1, Conclude) and k1.question is None and k1.stat
       and k1.participations == () and k1.because.startswith("The civil"))
 
 b = parse(B)
-check("B parses", len(b.statements) == 3)
+check("B parses", len(b.statements) == 4)
+b = Script(b.statements[1:])
 k4 = b.statements[2].items[0]
 check("B competing conclusion", k4.code is None and k4.status == "proposed"
       and k4.supported_by == ("@e_bible",))
@@ -69,7 +72,7 @@ check("D queries", d.statements == (ListQuery(1, "sources"), ListQuery(2, "place
       See(6, "P1"), See(7, "S1"), See(8, "C1")))
 check("list evidences", parse("list evidences of C1").statements[0] == ListQuery(1, "evidences", "C1"))
 check("list questions", parse("list questions").statements[0] == ListQuery(1, "questions"))
-check("explicit code still accepted", parse('S9 = new source "x"').statements[0].code == "S9")
+check("explicit code still accepted", parse('S9 = new source "x" repo D1').statements[0].code == "S9")
 check("from a local name", parse('from @acte:\n    new citation').statements[0].owner == "@acte")
 
 check("mentions list", parse('from C1:\n    mentions @jean, @paul @jack').statements[0].items[0]
@@ -97,7 +100,7 @@ check("custom attribute", ev('E1 = named attribute"Title" "Dr"').attributes
       == (Attribute("custom", "Dr", "Title"),))
 check("worked as", ev('E1 = worked as "baker"').attributes == (Attribute("occupation", "baker"),))
 check("supported by list then role", parse('from Q1:\n K = new conclusion possible supported by E1, E2, P1 as Child').statements[0].items[0].supported_by == ("E1", "E2"))
-check("escapes", parse(r'S = new source "a \"b\" \\ c"').statements[0].title == 'a "b" \\ c')
+check("escapes", parse(r'S = new source "a \"b\" \\ c" repo D1').statements[0].title == 'a "b" \\ c')
 
 def fails(name, text, line, frag):
     try:
@@ -112,9 +115,9 @@ def fails(name, text, line, frag):
 fails("unknown statement", "foo bar", 1, "unknown statement")
 fails("unterminated string", 'new source "abc', 1, "unterminated")
 fails("missing title", "new source type x", 1, "expected a title")
-fails("bad classification", 'new source "x" classification copy', 1, "original")
-fails("former origin keyword", 'new source "x" origin original', 1, "unexpected")
-fails("duplicate clause", 'new source "x" type "a" type "b"', 1, "duplicate")
+fails("bad classification", 'new source "x" repo D1 classification copy', 1, "original")
+fails("former origin keyword", 'new source "x" repo D1 origin original', 1, "unexpected")
+fails("duplicate clause", 'new source "x" repo D1 type "a" type "b"', 1, "duplicate")
 fails("new citation needs of", 'new citation locator "x"', 1, "'of'")
 fails("bad date", "from C1:\n M1:\n     E = born on 1986-5-3", 3, "invalid date")
 fails("bad calendar", "from C1:\n M1:\n     E = born on 1986 (maya)", 3, "calendar")
@@ -139,19 +142,19 @@ fails("new conclusion for needs question outside block", "new conclusion proved 
 fails("new conclusion for has question in block", "from Q1:\n new conclusion for Q1 proved supported by E1", 2, "takes no question")
 fails("new citation outside block w/o of", "new citation", 1, "'of'")
 fails("mentions outside block (2)", "mentions @a", 1, "only allowed inside")
-fails("new source inside block", 'from S1:\n new source "x"', 2, "not allowed inside")
+fails("new source inside block", 'from S1:\n new source "x" repo D1', 2, "not allowed inside")
 fails("empty block", "from S1:\nlist sources", 1, "indented block")
 fails("tab indent", "from S1:\n\tcitation", 2, "tabs")
 fails("bad indent top", "  list sources", 1, "indentation")
 fails("inconsistent indent", "from C1:\n    mentions @a\n  mentions @b", 3, "indentation")
-fails("keyword as code", "source = new source \"x\"", 1, "reserved")
+fails("keyword as code", "source = new source \"x\" repo D1", 1, "reserved")
 fails("code on query", "X = list sources", 1, "cannot be given a code")
 fails("trailing garbage", "list sources now", 1, "end of statement")
 fails("of on places", "list places of L1", 1, "end of statement")
 fails("unknown list", "list persons", 1, "'evidences'")
-fails("dangling comma", 'S = new source "x" type "a",', 1, "after ','")
+fails("dangling comma", 'S = new source "x" repo D1 type "a",', 1, "after ','")
 fails("bad character", "list sources @", 1, "unexpected character")
-fails("bad escape", r'S = new source "a\n"', 1, "escape")
+fails("bad escape", r'S = new source "a\n" repo D1', 1, "escape")
 fails("error line in block", 'from S1:\n    C1 = new citation locator "a"\n    C2 = new citation oops', 3, "unexpected")
 fails("mentions without name", "from C1:\n    mentions", 2, "local name")
 fails("mentions with a code", "from C1:\n    mentions M1", 2, "local name")
@@ -160,8 +163,8 @@ fails("mentions given a code", "from C1:\n    @a = mentions @b", 2, "cannot be g
 fails("mentions outside block", "mentions @a", 1, "only allowed inside")
 fails("ending colon elsewhere", "list sources:", 1, "only 'from CODE:'")
 fails("colon on a place", 'new place "x":\n    new citation', 1, "only 'from CODE:'")
-fails("creation block not indented", 'new source "x":\nlist sources', 1, "indented block")
-fails("mentions block in citation block", 'new source "x":\n    new citation:\n        mentions @a:\n            mentions @b', 3, "only 'from CODE:'")
+fails("creation block not indented", 'new source "x" repo D1:\nlist sources', 1, "indented block")
+fails("mentions block in citation block", 'new source "x" repo D1:\n    new citation:\n        mentions @a:\n            mentions @b', 3, "only 'from CODE:'")
 fails("old form @x = mention", "from C1:\n    @jean = mention", 2, "write: mentions @jean")
 fails("old form M1 = mention", "from C1:\n    M1 = mention", 2, "write: mentions @nom")
 fails("old form anonymous mention", "from C1:\n    mention", 2, "no longer a statement")

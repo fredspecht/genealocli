@@ -105,7 +105,7 @@ CREATE TABLE place (
 -- ============================================================
 
 -- Where sources are kept (archives, library, private collection); shared by
--- all the sources it holds. Two repositories never have the same name.
+-- all the sources it holds (each source has exactly one). Two repositories never have the same name.
 CREATE TABLE repository (
     code TEXT NOT NULL PRIMARY KEY
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
@@ -119,7 +119,7 @@ CREATE TABLE source (
         CHECK (code GLOB '[A-Za-z]*' AND code NOT GLOB '*[^A-Za-z0-9_-]*'),
     title       TEXT NOT NULL,
     reference   TEXT,
-    id_repository TEXT REFERENCES repository (code) ON DELETE RESTRICT,
+    id_repository TEXT NOT NULL REFERENCES repository (code) ON DELETE RESTRICT,
     source_type TEXT,
     classification TEXT CHECK (classification IN ('original', 'derivative', 'authored')),
     url         TEXT

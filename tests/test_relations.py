@@ -6,14 +6,14 @@ import sqlite3
 import pytest
 
 from genealocli.assist import complete
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError, RelationRef, RoleRef, parse
 from genealocli.executor import DslError, Executor
 from genealocli.help import help_for
 from genealocli.relations import INVERSE, KIND_LABELS, RELATIONS
 
 BASE = """\
-new source "Register":
+new source "Register" repo D1:
     new citation locator "baptism Marie":
         mentions @b_marie, @b_pierre, @b_anne
         @b_marie:
@@ -233,7 +233,7 @@ def test_siblings_from_common_parents(ex):
 
 
 def test_parent_from_a_link_only(ex):
-    run(ex, "new source \"Census\":\n    new citation:\n        mentions @x, @y\n"
+    run(ex, "new source \"Census\" repo D1:\n    new citation:\n        mentions @x, @y\n"
             "        @x:\n            lived at \"Paris\" @y as Son of @x\n"
             "@px = new person from @x proved\n@py = new person from @y proved")
     child = run(ex, "see P7")[0].family

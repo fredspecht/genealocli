@@ -36,7 +36,7 @@ SCHEMA_VERSION = 14  # 3: the code is the primary key; 4: roles by fact type;
                      # 11: research hypotheses;
                      # 12: research log: searches, notes, events, state of
                      # the questions; 13: bound of a question in time;
-                     # 14: repositories, shared by their sources
+                     # 14: repositories, one for each source, shared
                      # (PRAGMA user_version)
 _UPGRADED = 8        # the version _upgrade reaches; the data migration to 9 follows
 
@@ -216,38 +216,58 @@ def repository_key(name: str) -> str:
     return " ".join(name.split()).casefold()
 
 
+# The repository given, by the migration to schema 14, to the sources that
+# had none: a source must have one.
+UNKNOWN_REPOSITORY = "Dépôt à préciser"
+
+
 def _upgrade_repositories(conn: sqlite3.Connection, path: str, version: int) -> None:
     """Schema 14: one repository for each distinct text of source.repository
     (case and spacing ignored; the first spelling is kept), in the order of
-    the sources, which then refer to it; the text column is dropped."""
-    columns = [r[1] for r in conn.execute("PRAGMA table_info(source)")]
-    if "id_repository" in columns and "repository" not in columns:
+    the sources, which then refer to it; the sources without a text share
+    UNKNOWN_REPOSITORY. The table source is rebuilt, since its new column is
+    mandatory."""
+    columns = {r[1]: r for r in conn.execute("PRAGMA table_info(source)")}
+    if "id_repository" in columns and columns["id_repository"][3]:
         return
-    texts = [] if "repository" not in columns else [
-        (code, text) for code, text in conn.execute(
-            "SELECT code, repository FROM source ORDER BY code COLLATE code_order")
-        if text and text.strip()]
-    if texts and version >= 3:        # a version 2 base has just been copied
+    text = "repository" if "repository" in columns else "NULL"
+    code = "id_repository" if "id_repository" in columns else "NULL"
+    sources = conn.execute(f"SELECT code, {text}, {code} FROM source"
+                           " ORDER BY code COLLATE code_order").fetchall()
+    if sources and version >= 3:        # a version 2 base has just been copied
         _backup(conn, path, f"v{version}")
+    (stmt,) = [x for x in _schema_statements() if x.startswith("CREATE TABLE source (")]
+    conn.execute("PRAGMA foreign_keys = OFF")     # only possible outside a transaction
     conn.execute("BEGIN")
     try:
-        if "id_repository" not in columns:
-            conn.execute("ALTER TABLE source ADD COLUMN id_repository TEXT"
-                         " REFERENCES repository (code) ON DELETE RESTRICT")
-        known: dict = {}
-        for source, text in texts:
-            key = repository_key(text)
-            if key not in known:
-                known[key] = next_code(conn, "repository")
-                conn.execute("INSERT INTO repository (code, name) VALUES (?,?)",
-                             (known[key], " ".join(text.split())))
-            conn.execute("UPDATE source SET id_repository = ? WHERE code = ?", (known[key], source))
-        if "repository" in columns:
-            conn.execute("ALTER TABLE source DROP COLUMN repository")
+        known = {repository_key(name): d for d, name in conn.execute("SELECT code, name FROM repository")}
+        found: dict = {}
+        for source, name, repository in sources:
+            if repository is None:
+                name = " ".join((name or "").split()) or UNKNOWN_REPOSITORY
+                key = repository_key(name)
+                if key not in known:
+                    known[key] = next_code(conn, "repository")
+                    conn.execute("INSERT INTO repository (code, name) VALUES (?,?)", (known[key], name))
+                repository = known[key]
+            found[source] = repository
+        conn.execute(stmt.replace("CREATE TABLE source (", "CREATE TABLE source_v14 (", 1))
+        kept = [c for c in columns if c not in ("repository", "id_repository")]
+        rows = conn.execute(f"SELECT rowid, {', '.join(kept)} FROM source ORDER BY rowid").fetchall()
+        for row in rows:
+            conn.execute(f"INSERT INTO source_v14 (rowid, {', '.join(kept)}, id_repository)"
+                         f" VALUES ({', '.join('?' * (len(kept) + 2))})", (*row, found[row["code"]]))
+        conn.execute("DROP TABLE source")
+        conn.execute("ALTER TABLE source_v14 RENAME TO source")
+        problems = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if problems:
+            raise sqlite3.IntegrityError(f"migration to schema 14: broken foreign keys {problems[:5]}")
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")
         raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
 
 
 def _upgrade_research_log(conn: sqlite3.Connection) -> None:
@@ -385,7 +405,8 @@ def _migrate_to_code_keys(conn: sqlite3.Connection, path: str) -> None:
         for t in tables:
             conn.execute(f"ALTER TABLE {t} RENAME TO _v2_{t}")
         for stmt in _schema_statements():
-            conn.execute(stmt)
+            # the repositories are given at the end, by _upgrade_repositories
+            conn.execute(stmt.replace("id_repository TEXT NOT NULL", "id_repository TEXT", 1))
         for t in tables:
             info = conn.execute(f"PRAGMA table_info({t})").fetchall()
             # a column added after version 2 with a default keeps its default

@@ -2,12 +2,12 @@
 since 0.35 the object of a verb on an existing object is its code alone."""
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError, See, StatusChange, parse
 from genealocli.executor import Executor
 from genealocli.results import DslError
 
-CONTEXT = """new source "Registre":
+CONTEXT = """new source "Registre" repo D1:
     new citation locator "f. 1":
         mentions @jean, @pierre
         @jean:

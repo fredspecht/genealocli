@@ -3,12 +3,12 @@ does not write (participants, date, place, attributes), category by category."""
 
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.executor import DslError, Executor
 from genealocli.results import Created
 
 BASE = '''@itt = new place "Ittenheim" type municipality
-new source "Registre":
+new source "Registre" repo D1:
     new citation locator "a1":
         mentions @m_jean, @m_michel, @m_marie, @m_parrain
         @m_jean:

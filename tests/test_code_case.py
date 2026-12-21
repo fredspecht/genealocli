@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from genealocli.assist import complete
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import parse
 from genealocli.executor import DslError, Executor
 from genealocli.results import CitationSheet, Dossier, SourceSheet
@@ -33,7 +33,7 @@ def test_parser_upper_cases_codes_but_not_local_names():
     assert show.code == "@Jean"
     (lst,) = parse("LIST citations OF s1").statements
     assert lst.of == "S1"
-    (src,) = parse('s9 = new source "T"').statements
+    (src,) = parse('s9 = new source "T" repo D1').statements
     assert src.code == "S9"
 
 
@@ -61,16 +61,16 @@ def test_references_in_statements_ignore_case(loaded):
 
 def test_manual_code_stored_upper_case_and_unique():
     ex = Executor(connect(":memory:"))
-    (created,) = run(ex, 'zz = new source "A la main"')
+    (created,) = run(ex, 'zz = new source "A la main" repo D1')
     assert created.code == "ZZ"
     with pytest.raises(DslError, match="already used"):
-        run(ex, 'ZZ = new source "Autre"')
+        run(ex, 'ZZ = new source "Autre" repo D1')
 
 
 def test_existing_lower_case_code_is_still_found():
     """A base written before this change may hold a code in lower case."""
     ex = Executor(connect(":memory:"))
-    ex.conn.execute("INSERT INTO source (code, title) VALUES ('moi', 'Ancienne')")
+    ex.conn.execute("INSERT INTO source (code, title, id_repository) VALUES ('moi', 'Ancienne', 'D1')")
     (sheet,) = run(ex, "see moi")
     assert isinstance(sheet, SourceSheet)
     assert sheet.code == "moi"

@@ -2,7 +2,7 @@
 
 import pytest
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DateSpec, DslSyntaxError, IsoDate, parse
 from genealocli.executor import Executor
 from genealocli.highlight import Date, GenealogyDslLexer
@@ -44,7 +44,7 @@ def test_invalid_shapes(text):
 
 def test_until_and_stored_values():
     ex = Executor(connect(":memory:"))
-    script = ('new source "Registre" type "church register":\n'
+    script = ('new source "Registre" repo D1 type "church register":\n'
               '    new citation locator "f. 1":\n'
               '        mentions @m\n'
               '        @m:\n            lived at "Barr" on 1/2/1850 until 31/12/1852\n')

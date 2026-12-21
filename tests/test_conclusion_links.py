@@ -6,12 +6,12 @@ family."""
 import pytest
 
 from genealocli import queries
-from genealocli.database import connect
+from helpers import connect
 from genealocli.executor import Executor
 from genealocli.results import DslError
 
 BASE = """\
-new source "Register":
+new source "Register" repo D1:
     new citation locator "baptism Jean":
         mentions @b_jean, @b_nico
         @b_jean:

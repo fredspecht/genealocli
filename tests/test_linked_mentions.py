@@ -1,13 +1,13 @@
 """Relatives read in the evidences that no person stands for yet: shown in the
 family of `see P` and offered under a new person in the web console."""
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.executor import Executor
 from genealocli.queries import linked_mentions, person_family
 from genealocli.web.server import Console
 
 BASE = """\
-new source "Register":
+new source "Register" repo D1:
     new citation locator "baptism Marie":
         mentions @b_marie, @b_pierre, @b_anne
         @b_marie:

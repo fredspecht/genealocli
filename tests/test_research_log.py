@@ -5,7 +5,7 @@ import sqlite3
 import pytest
 
 from genealocli import research_log
-from genealocli.database import connect
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError, Log, QuestionState, Search, parse
 from genealocli.executor import Executor
 from genealocli.queries import person_dossier, question_journal, question_sheet, source_sheet
@@ -195,7 +195,7 @@ def test_lists_and_show_source():
             'new search in "Mairie" for Q4 pending')
     (t,) = run(ex, "list todo")
     assert [(r[0], r[1], r[2]) for r in t.rows] == [
-        ("D1 AD67", "R2", "à faire"), ("D2 AM Strasbourg", "R1", "à faire"),
+        ("D2 AD67", "R2", "à faire"), ("D3 AM Strasbourg", "R1", "à faire"),
         ("(sans dépôt)", "R4", "en attente depuis le 05/12/2026")]
     (t,) = run(ex, "list todo of S2")
     assert [r[1] for r in t.rows] == ["R2"]

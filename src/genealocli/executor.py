@@ -380,7 +380,7 @@ class Executor:
         return Created("repository", code, n.line, gen)
 
     def _source(self, n: Source, owner):
-        repository = self._ref(n.repository, "repository", n.line) if n.repository else None
+        repository = self._ref(n.repository, "repository", n.line)
         code, gen = self._new_code("source", n.code, n.line)
         with self._tx(n.line):
             self.conn.execute(

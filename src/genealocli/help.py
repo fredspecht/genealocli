@@ -121,7 +121,7 @@ TOPICS = (
               '    [address "adresse postale"]\n'
               '    [url "adresse web"]',
        text="Un dépôt est le lieu physique où des sources sont conservées. On le crée une "
-            "fois, puis chaque source s'y rattache par son code : new source \"…\" repo D1. "
+            "fois, puis chaque source s'y rattache (obligatoirement à un dépôt et un seul) par son code : new source \"…\" repo D1. "
             "Le code (D1, D2…) est attribué par l'application. Deux dépôts ne peuvent pas "
             "avoir le même nom (majuscules et espaces ignorés) : l'erreur donne le code du "
             "dépôt existant. list repositories donne les dépôts avec leur nombre de sources, "
@@ -142,32 +142,32 @@ TOPICS = (
 
     _T("source", "source : créer une source", "Couche source",
        "un document consulté (acte, registre, livre, site)",
-       signature='[@nom =] new source "titre" [type "…"] [classification|classif original|derivative|authored] '
-                 '[repository|repo DÉPÔT] [reference|ref "…"] [url "…"] [:]',
+       signature='[@nom =] new source "titre" repository|repo DÉPÔT [type "…"] [classification|classif original|derivative|authored] '
+                 '[reference|ref "…"] [url "…"] [:]',
        syntax='[@nom =] new source "titre"\n'
+              '    repository | repo DÉPÔT\n'
               '    [type "type de source"]\n'
               '    [classification | classif original | derivative | authored]\n'
-              '    [repository | repo DÉPÔT]\n'
               '    [reference | ref "cote, référence"]\n'
               '    [url "adresse"]\n'
               '    [:   puis ses citations, indentées]',
-       text="new source crée une source, le document lui-même. Les clauses sont facultatives et dans "
+       text="new source crée une source, le document lui-même. repository est obligatoire, les autres clauses sont facultatives, dans "
             "n'importe quel ordre. classification (ou son abréviation classif) indique si "
             "c'est l'original, une copie ou une transcription (derivative), ou un travail "
             "d'auteur (authored). repository (ou "
             "son abréviation repo) rattache la source à son dépôt, le lieu où elle est "
-            "conservée, créé auparavant avec new repository (help repository). reference (ou "
+            "conservée (une source a un dépôt et un seul), créé auparavant avec new repository (help repository). reference (ou "
             "son abréviation ref) indique la cote de la source dans ce dépôt. Le code (S1, "
             "S2…) est attribué par l'application et affiché à la création. Terminée par "
             "« : », la création ouvre directement le bloc des citations de la source.",
        examples=(
-           'new source "Registre des naissances de Strasbourg, 1986" '
+           'new source "Registre des naissances de Strasbourg, 1986" repo D1 '
            'type "civil registration" classification original',
            '@ad67 = new repository "Archives départementales du Bas-Rhin"\n'
            'new source "Registre paroissial de Wissembourg, 1750-1760" '
            'repo @ad67 reference "3 E 543/2"',
-           'new source "Bible familiale" classif derivative ref "Archives privées"',
-           'new source "Registre des naissances de Strasbourg, 1986" classification original:\n'
+           'new source "Bible familiale" repo D2 classif derivative',
+           'new source "Registre des naissances de Strasbourg, 1986" repo D1 classification original:\n'
            '    new citation locator "acte n° 1234"\n'
            '        text "Frédéric Specht, né le 31 mai 1986"',
        ),
@@ -203,7 +203,7 @@ TOPICS = (
        examples=(
            'new citation of S1 locator "acte n° 1234" '
            'text "Frédéric Specht, né le 31 mai 1986 à Strasbourg"',
-           'new source "Registre paroissial d\'Ittenheim":\n'
+           'new source "Registre paroissial d\'Ittenheim" repo D1:\n'
            '    new citation locator "folio 12" text "baptisé le 20 octobre 1986":\n'
            '        mentions @m\n'
            '        @m:\n'
@@ -256,7 +256,7 @@ TOPICS = (
             "est une instruction. from ne prend que le code (ou le nom @) : le code "
             "dit déjà le type de l'objet.",
        examples=(
-           'new source "Acte de naissance" classification original:\n'
+           'new source "Acte de naissance" repo D1 classification original:\n'
            '    new citation locator "acte n° 1234":\n'
            '        mentions @m\n'
            '        @m:\n'
@@ -963,8 +963,8 @@ TOPICS = (
             "toute la base. La forme CODE = … reste acceptée pour imposer un code. "
             "Les codes ignorent la casse : see c1 équivaut à see C1 (ils sont "
             "enregistrés en majuscules) ; les noms locaux @nom gardent la leur.",
-       examples=('new source "Registre paroissial"',
-                 '@acte = new source "Registre paroissial"\nfrom @acte:\n'
+       examples=('new source "Registre paroissial" repo D1',
+                 '@acte = new source "Registre paroissial" repo D1\nfrom @acte:\n'
                  '    new citation locator "folio 12"'),
        see=("source", "from", "mention"),
        aliases=("code", "identifiant", "référence", "nom", "noms", "@", "alias",
@@ -1069,7 +1069,9 @@ TOPICS = (
             "exécute un bloc).",
        examples=(
            '@strasbourg = new place "Strasbourg" type municipality',
-           'new source "Acte de naissance (exemple)" type "civil registration" '
+           '@mairie = new repository "Mairie de Strasbourg (exemple)"',
+           '@paroisse = new repository "Paroisse de Strasbourg (exemple)"',
+           'new source "Acte de naissance (exemple)" repo @mairie type "civil registration" '
            'classification original:\n'
            '    new citation locator "acte n° 1234"\n'
            '            text "Frédéric Specht, né le 31 mai 1986 à Strasbourg":\n'
@@ -1078,7 +1080,7 @@ TOPICS = (
            '            @e_naissance = born on 31/05/1986 written "31 mai 1986" '
            'at "Strasbourg" primary direct\n'
            '            @e_nom = named given "Frédéric" family "Specht" primary direct',
-           'new source "Acte de baptême (exemple)" type "parish register" '
+           'new source "Acte de baptême (exemple)" repo @paroisse type "parish register" '
            'classification original:\n'
            '    new citation locator "registre 1986, folio 12":\n'
            '        mentions @m_bapteme\n'

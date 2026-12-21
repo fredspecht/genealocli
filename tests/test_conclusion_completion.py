@@ -1,11 +1,11 @@
 """A person created from a mention (or a retained identification) completes
 the conclusions already made from its evidence (grammar rule 5 ter)."""
 
-from genealocli.database import connect
+from helpers import connect
 from genealocli.executor import Executor
 
 BASE = """\
-new source "Register":
+new source "Register" repo D1:
     new citation locator "baptism Jean":
         mentions @jean, @nico
         @jean:
@@ -75,7 +75,7 @@ def test_rejected_conclusion_is_left_alone():
 def test_role_already_held_is_not_replaced():
     conn = connect(":memory:")
     ex = Executor(conn)
-    list(ex.run('set default questions none\nnew source "Register":\n    new citation locator "m":\n'
+    list(ex.run('set default questions none\nnew source "Register" repo D1:\n    new citation locator "m":\n'
                 '        mentions @jean, @anne\n        @jean:\n'
                 '            married @anne primary direct\n'
                 'new person from @jean proved\nnew person\nnew question Marriage about P1\n'
@@ -112,7 +112,7 @@ def test_nothing_to_complete_says_nothing():
 
 LINKS = """\
 set default questions Baptism
-new source "Register":
+new source "Register" repo D1:
     new citation locator "baptism Jean":
         mentions @jean, @nico, @anne
         @jean:

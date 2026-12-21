@@ -1,12 +1,12 @@
 """Ends of the life lines of see P (Chronologie): birth else baptism, death
 else burial, from a retained conclusion, a proposed one, then an evidence."""
-from genealocli.database import connect
+from helpers import connect
 from genealocli.executor import Executor
 from genealocli.queries import person_family
 
 SCRIPT = '''
 @itt = new place "Ittenheim" type municipality
-@src = new source "Registre" type "parish register" classification original
+@src = new source "Registre" repo D1 type "parish register" classification original
 from @src:
     new citation locator "1" text "Baptême de Jean":
         mentions @m1_jean, @m1_pere
@@ -58,7 +58,7 @@ def test_death_concluded_from_evidences_of_other_types_ends_the_line():
     # has no principal (participants not inherited), its question is about P1
     ex = Executor(connect(":memory:"))
     list(ex.run('''
-@src = new source "Registre" type "parish register" classification original
+@src = new source "Registre" repo D1 type "parish register" classification original
 from @src:
     new citation locator "1" text "Baptême de Jean":
         mentions @m1

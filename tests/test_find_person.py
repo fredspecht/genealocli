@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from genealocli.assist import complete
-from genealocli.database import connect
+from helpers import connect
 from genealocli.executor import Executor
 from genealocli.queries import find_persons
 
@@ -57,7 +57,7 @@ def test_find_offers_persons(loaded):
 def test_mention_names_are_searched_too():
     """A person is found under every spelling of its mentions."""
     ex = Executor(connect(":memory:"))
-    run(ex, 'new source "Registre":\n'
+    run(ex, 'new source "Registre" repo D1:\n'
             '  new citation locator "f. 1":\n'
             '    mentions @a, @b\n'
             '    @a:\n'

@@ -10,7 +10,7 @@ What this layer checks
     calendars and qualifiers;
   * the rules that depend on the statement alone: an evidence is a verb line
     of a mention block (`@peter:` then `buried on 1665 …`), whose subject takes
-    no other role, a conclusion has a `supported by` clause, no single-valued
+    no other role, a conclusion has a `supported by` clause, a source a `repository` clause, no single-valued
     clause is repeated, `written` is only used on evidence dates.
 
 What it does not check (semantic layer, which needs the database)
@@ -159,7 +159,7 @@ class Source:
     classification: Optional[str] = None  # original | derivative | authored
     reference: Optional[str] = None
     url: Optional[str] = None
-    repository: Optional[str] = None    # repository code
+    repository: Optional[str] = None    # repository code, mandatory
 
 
 @dataclass(frozen=True)
@@ -1168,6 +1168,9 @@ class _Parser:
             cur, got, "reference", "a string after 'reference'")
         handlers["repository"] = handlers["repo"] = repository
         self._clauses(cur, handlers, "a clause: type, classification, reference, repository, url")
+        if "repository" not in got:
+            self.err("a source needs a 'repository' clause: the code of the repository that keeps it "
+                     "(new repository \"name\" creates one)", kw)
         return Source(kw.line, code, title, **got)
 
     def _citation(self, cur, kw, code, in_block):

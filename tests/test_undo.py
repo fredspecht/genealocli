@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from genealocli.database import SCHEMA_VERSION, connect
+from genealocli.database import SCHEMA_VERSION
+from helpers import connect
 from genealocli.dsl.syntax import DslSyntaxError, parse
 from genealocli.executor import DslError, Executor
 from genealocli.web.server import Console
@@ -13,7 +14,7 @@ from genealocli.web.server import Console
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
 BLOCK = """\
-new source "Registre de Barr" type "parish register" classification original:
+new source "Registre de Barr" repo D1 type "parish register" classification original:
     new citation locator "f° 3":
         mentions @jean, @pierre
         @jean:
@@ -79,8 +80,8 @@ def test_a_block_is_undone_at_once_with_what_it_created(ex):
 
 
 def test_queries_are_not_undone(ex):
-    run(ex, 'new source "A"')
-    run(ex, 'new source "B"')
+    run(ex, 'new source "A" repo D1')
+    run(ex, 'new source "B" repo D1')
     run(ex, "list sources")
     run(ex, "see S1")
     assert ex.last_change_set is None
@@ -91,7 +92,7 @@ def test_queries_are_not_undone(ex):
 def test_the_part_written_before_an_error_is_undone(ex):
     before = dump(ex.conn)
     with pytest.raises(DslError):
-        run(ex, 'new source "A"\nnew person\nsee Z9')
+        run(ex, 'new source "A" repo D1\nnew person\nsee Z9')
     assert ex.last_change_set is not None
     r = undo(ex)
     assert r.removed[0] == "S1" and "P1" in r.removed
@@ -122,8 +123,8 @@ def test_status_change_and_default_questions_are_undone(ex):
 
 
 def test_local_names_of_undone_objects_are_forgotten(ex):
-    run(ex, '@a = new source "A"')
-    run(ex, '@b = new source "B"')
+    run(ex, '@a = new source "A" repo D1')
+    run(ex, '@b = new source "B" repo D1')
     undo(ex)
     assert ex.names == {"@a": "S1"}
 
@@ -194,7 +195,7 @@ def test_every_example_is_undone_and_redone_exactly(ex):
 def test_web_console_gives_the_change_set_and_the_coloured_input(tmp_path):
     c = Console(connect(":memory:", check_same_thread=False), ":memory:",
                 history_file=tmp_path / "history")
-    out = c.run('new source "A"')
+    out = c.run('new source "A" repo D1')
     assert out["change_set"] == 1
     assert "change_set" not in c.run("list sources")
     (r,) = c.run("undo")["results"]
