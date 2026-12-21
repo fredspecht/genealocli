@@ -1690,7 +1690,7 @@ def statement_keyword(node) -> str:
     if isinstance(node, (StatusChange, HypothesisChange, QuestionState)):
         return node.verb
     if isinstance(node, ListQuery):
-        return "list"
+        return "ls"
     if isinstance(node, SetDefaultQuestions):
         return "set"
     if isinstance(node, Evidence):

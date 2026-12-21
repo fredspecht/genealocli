@@ -59,7 +59,7 @@ def test_find(query, name):
 def test_help_command_forms():
     for line in ("help", "  help citation", ".help", ".help person", "aide personne", "? dates"):
         assert is_help_command(line), line
-    for line in ('help = new source "x" repo D1', "list sources", "from S1:\n    help"):
+    for line in ('help = new source "x" repo D1', "ls sources", "from S1:\n    help"):
         assert not is_help_command(line), line
     assert help_for("help").kind == "index"
     assert help_for("aide créer une citation").topic.name == "citation"
@@ -85,10 +85,10 @@ def test_current_statement_and_signature():
     assert current_statement('K1 = new conclusion for Q1 proved') == "conclusion"
     assert signature('new person from M1')["topic"] == "person"
     assert signature('new ')["topic"] == "new"
-    sig = signature("list ci")
-    assert sig["topic"] == "list" and "citations" in sig["signature"]
-    assert "list questions [of PERSONNE]" in signature("list q")["signature"]
-    assert "list evidences [of CODE]" in signature("list e")["signature"]
+    sig = signature("ls ci")
+    assert sig["topic"] == "ls" and "citations" in sig["signature"]
+    assert "ls questions [of PERSONNE]" in signature("ls q")["signature"]
+    assert "ls evidences [of CODE]" in signature("ls e")["signature"]
 
 
 @pytest.fixture
@@ -104,11 +104,11 @@ def _texts(text, conn, kind=None):
 
 
 def test_completion_follows_the_grammar(base):
-    assert _texts("list ", base) == ["citations", "evidences", "hypotheses", "places", "questions",
+    assert _texts("ls ", base) == ["citations", "evidences", "hypotheses", "places", "questions",
                                      "repositories", "searches", "sources", "todo"]
-    assert sorted(_texts("list evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
-    assert _texts("list citations of ", base) == ["S1", "S2"]
-    assert _texts("list questions of ", base) == ["P1"]
+    assert sorted(_texts("ls evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
+    assert _texts("ls citations of ", base) == ["S1", "S2"]
+    assert _texts("ls questions of ", base) == ["P1"]
     # grammar 0.35: the code alone, of any type that has a sheet
     see = _texts("see ", base)
     assert {"P1", "S1", "S2", "C1", "M1", "Q1"} <= set(see) and "person" not in see
@@ -173,7 +173,7 @@ def test_hint_for_a_misspelled_statement(base):
 
 
 def test_hint_for_a_misspelled_clause_and_value(base):
-    assert "« sources »" in _error(base, "list sourcs").hint
+    assert "« sources »" in _error(base, "ls sourcs").hint
     exc = _error(base, "from C1:\n    M1:\n        E9 = bron on 1986\n")
     assert "« born »" in exc.hint and "help verbs" in exc.hint
     exc = _error(base, "from C1:\n    M1:\n        born on 1986 primry\n")
@@ -207,7 +207,7 @@ def test_completion_of_local_names_and_creation_blocks(base):
     assert texts == ["@fred", "@m"]
     texts = [i["text"] for i in complete("identify @", 10, base, names=names)["items"]]
     assert texts == ["@m"]
-    texts = [i["text"] for i in complete("list questions of @", 19, base, names=names)["items"]]
+    texts = [i["text"] for i in complete("ls questions of @", 17, base, names=names)["items"]]
     assert texts == ["@fred"]
 
 
@@ -234,3 +234,10 @@ def test_show_gets_no_hint_towards_see(base):
     """No backward compatibility: `show` does not point to `see`."""
     exc = _error(base, "show person P1")
     assert "see" not in (exc.hint or "")
+
+
+def test_list_gets_no_hint_towards_ls(base):
+    """Grammar 0.39: `ls` replaces `list`, without a pointer to the new word."""
+    exc = _error(base, "list sources")
+    assert "unknown statement 'list'" in exc.message
+    assert exc.hint == "Aide : help"

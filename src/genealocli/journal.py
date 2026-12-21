@@ -76,7 +76,7 @@ def clear(conn: sqlite3.Connection) -> None:
 @contextmanager
 def recording(conn: sqlite3.Connection, text: str) -> Iterator["Recorder"]:
     """Records the changes made inside the block as one change set. A set
-    that changed nothing (show, list, an error before any write) is dropped;
+    that changed nothing (see, ls, an error before any write) is dropped;
     a set that changed something empties the redo stack."""
     cur = conn.execute("INSERT INTO change_set (entered_at, input) VALUES (?, ?)",
                        (datetime.now().isoformat(timespec="seconds"), text.rstrip("\n")))

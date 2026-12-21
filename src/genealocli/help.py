@@ -104,7 +104,7 @@ TOPICS = (
             "prennent aussi le code seul. Dans un bloc, la question, "
             "la source ou la citation est sous-entendue : new conclusion sans for, "
             "new citation sans of. Restent à part : mentions @a, @b, les blocs from "
-            "CODE: et @mention:, les verbes de preuve (born, buried…), list, set "
+            "CODE: et @mention:, les verbes de preuve (born, buried…), ls, set "
             "default questions, undo et redo.",
        examples=('new person',
                  'new question Birth about P1:\n'
@@ -124,8 +124,8 @@ TOPICS = (
             "fois, puis chaque source s'y rattache (obligatoirement à un dépôt et un seul) par son code : new source \"…\" repo D1. "
             "Le code (D1, D2…) est attribué par l'application. Deux dépôts ne peuvent pas "
             "avoir le même nom (majuscules et espaces ignorés) : l'erreur donne le code du "
-            "dépôt existant. list repositories donne les dépôts avec leur nombre de sources, "
-            "list sources of D1 les sources d'un dépôt, see D1 sa fiche. Là où un code de "
+            "dépôt existant. ls repositories donne les dépôts avec leur nombre de sources, "
+            "ls sources of D1 les sources d'un dépôt, see D1 sa fiche. Là où un code de "
             "dépôt est attendu, on peut taper son nom (repo bas-rhin) et choisir dans le "
             "menu (help find).",
        examples=(
@@ -134,10 +134,10 @@ TOPICS = (
            '@ad67 = new repo "AD67"\n'
            'new source "Registre paroissial de Wissembourg" repo @ad67 ref "3 E 543/2"\n'
            'new source "Registre paroissial d\'Ittenheim" repo @ad67 ref "3 E 215/4"',
-           'list repositories',
-           'list sources of D1',
+           'ls repositories',
+           'ls sources of D1',
        ),
-       see=("source", "list", "see"),
+       see=("source", "ls", "see"),
        aliases=("repo", "repositories", "dépôt", "dépôts", "archives", "bibliothèque")),
 
     _T("source", "source : créer une source", "Couche source",
@@ -171,7 +171,7 @@ TOPICS = (
            '    new citation locator "acte n° 1234"\n'
            '        text "Frédéric Specht, né le 31 mai 1986"',
        ),
-       see=("repository", "citation", "from", "list"),
+       see=("repository", "citation", "from", "ls"),
        aliases=("sources", "document", "registre", "acte")),
 
     _T("citation", "citation : citer un passage d'une source", "Couche source",
@@ -213,7 +213,7 @@ TOPICS = (
            '    a été baptisé Jean, fils légitime de Joseph Specht\n'
            '    et d\'Anne Roth, son épouse.\n'
            '    """',
-           'list citations of S1',
+           'ls citations of S1',
        ),
        see=("source", "from", "mention", "verbs"),
        aliases=("citations", "extrait", "passage", "cite", "citer")),
@@ -234,9 +234,9 @@ TOPICS = (
            'new place "Strasbourg" type municipality coords 48.5734 7.7521',
            '@bas_rhin = new place "Bas-Rhin" type department\n'
            'new place "Ittenheim" type municipality in @bas_rhin',
-           'list places',
+           'ls places',
        ),
-       see=("conclusion", "list"),
+       see=("conclusion", "ls"),
        aliases=("lieu", "lieux", "places", "ville", "commune")),
 
     _T("from", "from : bloc rattaché à un objet", "Couche source",
@@ -487,7 +487,7 @@ TOPICS = (
            'new question Occupation about P1 on 1785',
            'new question Name about P1 on after 1918',
        ),
-       see=("conclusion", "from", "list", "values"),
+       see=("conclusion", "from", "ls", "values"),
        aliases=("questions", "recherche", "problème")),
 
     _T("conclusion", "new conclusion : conclure sur une question", "Couche conclusion",
@@ -594,7 +594,7 @@ TOPICS = (
             "hypothèse d'elle-même. "
             "Les hypothèses n'apparaissent que dans la section Questions de see P "
             "(lignes hachurées sous les conclusions de leur question), dans see Q "
-            "(sous les conclusions) et dans list hypotheses ; jamais dans le titre, la "
+            "(sous les conclusions) et dans ls hypotheses ; jamais dans le titre, la "
             "frise, la chronologie, la famille ni see E. see H1 montre le cheminement "
             "de sa question. undo défait une saisie d'hypothèse comme les autres.",
        examples=(
@@ -606,9 +606,9 @@ TOPICS = (
            'abandon H2 refuted by E36 because "Parrain le 02/03/1796."',
            'abandon H5 refuted by R3',
            'reopen H2',
-           'list hypotheses of P1',
+           'ls hypotheses of P1',
        ),
-       see=("conclusion", "question", "search", "list", "see", "undo"),
+       see=("conclusion", "question", "search", "ls", "see", "undo"),
        aliases=("hypothesize", "hypothèse", "hypothèses", "hypotheses", "confirm",
                 "abandon", "reopen", "piste", "confirmer", "abandonner")),
 
@@ -630,8 +630,8 @@ TOPICS = (
               'close QUESTION [because "synthèse"]\n'
               'suspend QUESTION because "pourquoi la recherche attend"\n'
               'reopen QUESTION\n'
-              'list todo [of PERSONNE | QUESTION | SOURCE]\n'
-              'list searches [of PERSONNE | QUESTION | SOURCE]',
+              'ls todo [of PERSONNE | QUESTION | SOURCE]\n'
+              'ls searches [of PERSONNE | QUESTION | SOURCE]',
        text="Une démarche (code R…) dit : j'ai consulté (ou je dois consulter) telle "
             "source pour telle question. Le résultat : found (trouvé, avec les citations "
             "obtenues : found C37), nothing (néant : la recherche négative, qui compte "
@@ -641,7 +641,7 @@ TOPICS = (
             "complete R5 nothing (ou found, pending, unavailable) donne plus tard le "
             "résultat d'une démarche à faire ou en attente ; une démarche faite ne change "
             "plus, on en écrit une nouvelle. La source est un code S… (créez la source "
-            "au besoin, même sans citation : son dépôt et sa cote servent à list todo), "
+            "au besoin, même sans citation : son dépôt et sa cote servent à ls todo), "
             "ou un texte libre pour ce qui n'est pas une source (« interroger la cousine "
             "Marthe »). locator dit la partie examinée (« sépultures 1790-1795 ») : c'est "
             "ce qui rend un néant probant. for nomme les questions et les hypothèses "
@@ -662,8 +662,8 @@ TOPICS = (
             "et à ses hypothèses (ouverte, confirmée, abandonnée), noté automatiquement. "
             "Il se déplie sous chaque question dans see P (« ▸ Journal »), et figure "
             "dans see Q. see S montre les démarches faites dans la source, néants "
-            "compris. list todo donne les démarches à faire et en attente, groupées par "
-            "dépôt (pour préparer une visite aux archives) ; list searches toutes les "
+            "compris. ls todo donne les démarches à faire et en attente, groupées par "
+            "dépôt (pour préparer une visite aux archives) ; ls searches toutes les "
             "démarches. see R1 et see N1 montrent la question de la démarche ou de la note.",
        examples=(
            'from Q3:\n'
@@ -678,10 +678,10 @@ TOPICS = (
            'close Q2 because "Acte de baptême explicite : né la veille."',
            'suspend Q60 because "Attendre la numérisation des registres protestants."',
            'reopen Q60',
-           'list todo',
-           'list searches of S3',
+           'ls todo',
+           'ls searches of S3',
        ),
-       see=("hypothesis", "question", "list", "see", "source"),
+       see=("hypothesis", "question", "ls", "see", "source"),
        aliases=("searches", "recherche", "recherches", "démarche", "démarches", "journal",
                 "note", "log", "complete", "note datée", "close", "suspend", "todo", "à faire", "néant",
                 "recherche négative", "plan de recherche", "résolue", "sommeil")),
@@ -730,7 +730,7 @@ TOPICS = (
        text="undo annule la dernière saisie qui a modifié la base : tout ce qui a été "
             "envoyé en une fois, une ligne, un bloc entier ou un fichier .load, avec ce "
             "que l'application a créé en même temps (questions par défaut, conclusions "
-            "complétées, naissance calculée, preuves de relation). Les see, list, pin "
+            "complétées, naissance calculée, preuves de relation). Les see, ls, pin "
             "et help ne comptent pas : undo annule la dernière saisie qui a écrit "
             "quelque chose. Si une saisie s'est arrêtée sur une erreur, undo annule ce "
             "qui avait déjà été enregistré. undo répété remonte les saisies une à une. "
@@ -747,27 +747,27 @@ TOPICS = (
        aliases=("annuler", "annulation", "défaire", "refaire", "redo", "retour")),
 
     # ------------------------------------------------------------- queries
-    _T("list", "list : lister des objets", "Requêtes",
+    _T("ls", "ls : lister des objets", "Requêtes",
        "lister les dépôts, les sources, les lieux, les citations, les questions, les preuves ou les hypothèses",
-       signature="list repositories | list sources [of DÉPÔT] | list places | list citations [of SOURCE] "
-                 "| list questions [of PERSONNE] | list evidences [of CODE] "
-                 "| list hypotheses [of PERSONNE] | list todo [of CODE] | list searches [of CODE]",
-       syntax="list repositories\nlist sources [of DÉPÔT]\nlist places\nlist citations [of SOURCE]\n"
-              "list questions [of PERSONNE]\n"
-              "list evidences [of CITATION | SOURCE | PERSONNE]\n"
-              "list hypotheses [of PERSONNE]\n"
-              "list todo [of PERSONNE | QUESTION | SOURCE]\n"
-              "list searches [of PERSONNE | QUESTION | SOURCE]",
-       text="Requêtes en lecture seule, dans l'ordre de création. list repositories donne "
-            "les dépôts et leur nombre de sources, list sources of D1 les sources d'un "
-            "dépôt. list citations of S1 "
-            "se limite aux citations d'une source. list questions of P1 donne les "
+       signature="ls repositories | ls sources [of DÉPÔT] | ls places | ls citations [of SOURCE] "
+                 "| ls questions [of PERSONNE] | ls evidences [of CODE] "
+                 "| ls hypotheses [of PERSONNE] | ls todo [of CODE] | ls searches [of CODE]",
+       syntax="ls repositories\nls sources [of DÉPÔT]\nls places\nls citations [of SOURCE]\n"
+              "ls questions [of PERSONNE]\n"
+              "ls evidences [of CITATION | SOURCE | PERSONNE]\n"
+              "ls hypotheses [of PERSONNE]\n"
+              "ls todo [of PERSONNE | QUESTION | SOURCE]\n"
+              "ls searches [of PERSONNE | QUESTION | SOURCE]",
+       text="Requêtes en lecture seule, dans l'ordre de création. ls repositories donne "
+            "les dépôts et leur nombre de sources, ls sources of D1 les sources d'un "
+            "dépôt. ls citations of S1 "
+            "se limite aux citations d'une source. ls questions of P1 donne les "
             "questions liées à une personne, comme la section Questions de see P : "
             "celles qui la concernent (about) et celles dont une conclusion lui donne "
             "le rôle principal (enfant, baptisé, défunt, époux, épouse, titulaire) ; "
             "une question où elle n'est que père, mère, témoin… n'y figure pas, "
             "dans le même ordre que see (par type de fait). Colonnes des questions : code, type de fait, libellé, nombre "
-            "de conclusions et conclusion retenue. list evidences donne les preuves : "
+            "de conclusions et conclusion retenue. ls evidences donne les preuves : "
             "toutes, celles d'une citation (of C1), d'une source (of S1) ou d'une "
             "personne (of P1 : les preuves où figure une mention identifiée à la "
             "personne, identification non écartée, avec son rôle dans la colonne rôle). "
@@ -775,16 +775,16 @@ TOPICS = (
             "(JJ/MM/AAAA), lieu tel qu'écrit, citation. Le résultat est en français : "
             "titres, colonnes et valeurs (types de fait, rôles, qualité, nature, "
             "classification), comme see ; les mots-clés à saisir restent en anglais. "
-            "list hypotheses donne la liste de recherche : les hypothèses, ouvertes "
+            "ls hypotheses donne la liste de recherche : les hypothèses, ouvertes "
             "d'abord, avec leur question, ce qu'elles envisagent, leur état et les "
             "démarches à faire ; of P1 se limite aux questions de la personne, comme see. "
-            "list todo donne les démarches à faire et en attente, groupées par dépôt ; "
-            "list searches toutes les démarches, à faire d'abord puis les plus récentes "
+            "ls todo donne les démarches à faire et en attente, groupées par dépôt ; "
+            "ls searches toutes les démarches, à faire d'abord puis les plus récentes "
             "(help search).",
-       examples=("list repositories", "list sources", "list sources of D1", "list places", "list citations", "list citations of S1",
-                 "list questions", "list questions of P1", "list evidences",
-                 "list evidences of C1", "list evidences of P1", "list hypotheses of P1",
-                 "list todo", "list searches of P1"),
+       examples=("ls repositories", "ls sources", "ls sources of D1", "ls places", "ls citations", "ls citations of S1",
+                 "ls questions", "ls questions of P1", "ls evidences",
+                 "ls evidences of C1", "ls evidences of P1", "ls hypotheses of P1",
+                 "ls todo", "ls searches of P1"),
        see=("see", "repository", "source", "citation", "place", "question", "verbs"),
        aliases=("lister", "liste", "requête", "requêtes", "query", "sources",
                 "places", "citations")),
@@ -841,7 +841,7 @@ TOPICS = (
             "probable…), qualité, types de fait et rôles de base sont traduits ; les "
             "mots-clés à saisir restent en anglais.",
        examples=("see P1", "see S1", "see C1", "see M1", "see E1", "see Q1"),
-       see=("list", "person", "source", "citation", "search"),
+       see=("ls", "person", "source", "citation", "search"),
        aliases=("afficher", "dossier", "fiche", "voir")),
 
     _T("find", "find : chercher en direct une personne, une mention, une source ou une citation", "Requêtes",
@@ -882,7 +882,7 @@ TOPICS = (
             "codes, qui montre le nom de chacun. see n'accepte qu'un code : pour trouver une "
             "fiche, c'est find.",
        examples=("find specht", "find jean mul", "find ittenheim"),
-       see=("see", "console", "list"),
+       see=("see", "console", "ls"),
        aliases=("chercher", "recherche", "rechercher", "trouver")),
 
     # ------------------------------------------------------------- shared
@@ -1149,7 +1149,7 @@ STATEMENT_TOPIC = {
     "search": "search", "note": "search", "complete": "search", "close": "search",
     "suspend": "search", "is": "relations",
     "retain": "retain", "reject": "retain", "propose": "retain", "link": "link",
-    "list": "list", "see": "see", "find": "find", "set": "set", "verbs": "verbs",
+    "ls": "ls", "see": "see", "find": "find", "set": "set", "verbs": "verbs",
     "undo": "undo", "redo": "undo",
     **{verb: "verbs" for verb in ("born", "baptized", "announced", "married", "died", "buried", "named",
                                   "worked", "lived", "testified", "sued", "judged")},
@@ -1193,7 +1193,7 @@ KEYWORD_DOC = {
     "suspend": "question en sommeil (because obligatoire)",
     "searches": "démarches de recherche", "todo": "démarches à faire et en attente",
     "retain": "retenir", "reject": "écarter", "propose": "remettre en proposition",
-    "link": "relier deux conclusions", "list": "lister", "find": "chercher une personne, une mention, un dépôt, une source ou une citation, en direct", "see": "fiche d'une personne, d'un dépôt, d'une source, d'une citation, d'une mention, d'une preuve, d'une question ou d'une hypothèse",
+    "link": "relier deux conclusions", "ls": "lister", "find": "chercher une personne, une mention, un dépôt, une source ou une citation, en direct", "see": "fiche d'une personne, d'un dépôt, d'une source, d'une citation, d'une mention, d'une preuve, d'une question ou d'une hypothèse",
     "of": "de (dépôt, citation, source ou personne)", "type": "type", "classification": "original, copie ou travail d'auteur",
     "classif": "classification (abréviation)",
     "reference": "cote, référence", "ref": "cote (abréviation de reference)", "url": "adresse web",

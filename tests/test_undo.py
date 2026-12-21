@@ -55,7 +55,7 @@ def ex():
 def test_undo_and_redo_parse_alone():
     assert type(parse("undo").statements[0]).__name__ == "Undo"
     assert type(parse("REDO").statements[0]).__name__ == "Redo"
-    for text in ("undo\nlist sources", "list sources\nredo", "undo P1", "@x = undo"):
+    for text in ("undo\nls sources", "ls sources\nredo", "undo P1", "@x = undo"):
         with pytest.raises(DslSyntaxError):
             parse(text)
 
@@ -82,7 +82,7 @@ def test_a_block_is_undone_at_once_with_what_it_created(ex):
 def test_queries_are_not_undone(ex):
     run(ex, 'new source "A" repo D1')
     run(ex, 'new source "B" repo D1')
-    run(ex, "list sources")
+    run(ex, "ls sources")
     run(ex, "see S1")
     assert ex.last_change_set is None
     assert undo(ex).removed == ["S2"]
@@ -197,7 +197,7 @@ def test_web_console_gives_the_change_set_and_the_coloured_input(tmp_path):
                 history_file=tmp_path / "history")
     out = c.run('new source "A" repo D1')
     assert out["change_set"] == 1
-    assert "change_set" not in c.run("list sources")
+    assert "change_set" not in c.run("ls sources")
     (r,) = c.run("undo")["results"]
     assert r["result"] == "undone" and r["change_set"] == 1 and r["removed"] == ["S1"]
     assert r["tokens"][0] == ["keyword", "new"]

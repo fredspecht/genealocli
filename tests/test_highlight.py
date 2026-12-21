@@ -28,7 +28,7 @@ def test_about_persons_is_a_keyword_not_a_date():
 
 
 def test_is_complete():
-    assert is_complete("list sources")
+    assert is_complete("ls sources")
     assert not is_complete("from S1:")
     assert not is_complete("from S1:\n    new citation")
     assert is_complete("from S1:\n    new citation\n")
@@ -37,10 +37,10 @@ def test_is_complete():
 def test_history_file_keeps_its_format(tmp_path):
     path = tmp_path / "history"
     # an entry written by the former terminal console (prompt_toolkit)
-    path.write_text("\n# 2026-12-01 10:00:00.000000\n+list sources\n", encoding="utf-8")
+    path.write_text("\n# 2026-12-01 10:00:00.000000\n+ls sources\n", encoding="utf-8")
     append_history(path, 'from S1:\n    new citation locator "f. 12"')
     append_history(path, "see P1")
-    assert read_history(path) == ["list sources", 'from S1:\n    new citation locator "f. 12"', "see P1"]
+    assert read_history(path) == ["ls sources", 'from S1:\n    new citation locator "f. 12"', "see P1"]
 
 
 def test_launch_options():

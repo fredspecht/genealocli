@@ -193,16 +193,16 @@ def test_lists_and_show_source():
     conn, ex = make()
     run(ex, 'new search in S4 for Q3\nnew search in S2 for Q3\nnew search in S3 for Q3 dated 07/12/2026 nothing\n'
             'new search in "Mairie" for Q4 pending')
-    (t,) = run(ex, "list todo")
+    (t,) = run(ex, "ls todo")
     assert [(r[0], r[1], r[2]) for r in t.rows] == [
         ("D2 AD67", "R2", "à faire"), ("D3 AM Strasbourg", "R1", "à faire"),
         ("(sans dépôt)", "R4", "en attente depuis le 05/12/2026")]
-    (t,) = run(ex, "list todo of S2")
+    (t,) = run(ex, "ls todo of S2")
     assert [r[1] for r in t.rows] == ["R2"]
-    (t,) = run(ex, "list searches of P1")
+    (t,) = run(ex, "ls searches of P1")
     assert [r[0] for r in t.rows] == ["R1", "R2", "R3", "R4"]     # to do, then newest first
     assert t.rows[2][1:3] == ("07/12/2026", "néant")
-    (t,) = run(ex, "list searches of Q4")
+    (t,) = run(ex, "ls searches of Q4")
     assert [r[0] for r in t.rows] == ["R4"]
     s = source_sheet(conn, "S3", "S3")
     assert [(x["code"], x["result"], x["question_labels"][0]["code"]) for x in s.searches] == \

@@ -76,7 +76,7 @@ def test_lists_sort_p2_before_p10():
     ex = Executor(connect(":memory:"))
     run(ex, "\n".join(f'new source "Source {i}" repo D1' for i in range(1, 12)))
     run(ex, 'zz = new source "Saisie à la main" repo D1')
-    (table,) = run(ex, "list sources")
+    (table,) = run(ex, "ls sources")
     assert [r[0] for r in table.rows] == [f"S{i}" for i in range(1, 12)] + ["ZZ"]
     from genealocli.database import all_codes
     assert all_codes(ex.conn)[:4] == ["D1", "S1", "S2", "S3"]
@@ -168,7 +168,7 @@ def test_version_2_base_is_migrated(tmp_path):
         for q in out.get("questions", []):      # a version 2 base had no research log
             q.pop("journal", None)
         return out
-    for query in ("see P1", "see S1", "see C1", "list evidences of P1", "list questions"):
+    for query in ("see P1", "see S1", "see C1", "ls evidences of P1", "ls questions"):
         assert data(ex, query) == data(expected, query), query
     created = run(ex, 'new source "Après migration" repo D1')[0]
     assert created.code == run(expected, 'new source "Après migration" repo D1')[0].code

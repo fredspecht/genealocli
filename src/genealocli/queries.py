@@ -1,4 +1,4 @@
-"""Read-only queries: `list ...` and `see ...` (grammar rules 13 to 15).
+"""Read-only queries: `ls ...` and `see ...` (grammar rules 13 to 15).
 
 Their output (titles, columns, values) is in French; the DSL keywords stay
 in English."""
@@ -19,7 +19,7 @@ from .relations import FAMILY_KINDS, INVERSE, RELATIONS, kind_label
 from .roles import OWN_ROLES, PARENT_KINSHIPS, SPOUSE_KINSHIPS
 
 
-# Questions of a person (shared by `list questions of P` and `see P`): the
+# Questions of a person (shared by `ls questions of P` and `see P`): the
 # questions about the person, and those of which a conclusion gives the
 # person a role that makes the fact their own (OWN_ROLES: the child of a
 # birth, the spouses of a marriage, the holder of a name...). A question where
@@ -41,7 +41,7 @@ _PERSON_QUESTIONS = (
     f"                      AND ro.label IN ({_OWN_ROLE_LABELS}))")
 
 
-# Order of the questions of a person (see P, list questions of P): by
+# Order of the questions of a person (see P, ls questions of P): by
 # priority of their fact type, then in creation order. Other types come last.
 QUESTION_PRIORITY = ("Name", "Birth", "Baptism", "Banns", "Marriage", "Death", "Burial", "Relationship")
 _QUESTION_ORDER = (
@@ -90,8 +90,8 @@ def group_order(conn, items: list, code_of, type_of) -> list:
 
 def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[str],
                of_code: Optional[str], line: int = 0) -> Table:
-    """`of_id`/`of_code`: the source of `list citations of`, the repository
-    of `list sources of`, or the person of `list questions of`."""
+    """`of_id`/`of_code`: the source of `ls citations of`, the repository
+    of `ls sources of`, or the person of `ls questions of`."""
     if what == "questions":
         return _list_questions(conn, of_id, of_code, line)
     if what == "repositories":
@@ -133,7 +133,7 @@ def list_query(conn: sqlite3.Connection, what: str, of_id: Optional[str],
 # Evidences of a person: those in which a mention identified with the
 # person (identification not rejected) is involved. Takes the person id.
 def _person_evidences(conn, person: str, code: str, columns: list, line: int) -> Table:
-    """`list evidences of P`: the evidences of the mentions identified with
+    """`ls evidences of P`: the evidences of the mentions identified with
     the person (identification not rejected), with what the person is in each:
     a role (« baptisé »), or a link of an evidence of relationship (« père de
     M1 », « enfant de M2 » when the link is written towards the person)."""
@@ -172,7 +172,7 @@ def _person_evidences(conn, person: str, code: str, columns: list, line: int) ->
 
 def list_evidences(conn: sqlite3.Connection, of_kind: Optional[str], of_id: Optional[str],
                    of_code: Optional[str], line: int = 0) -> Table:
-    """`list evidences [of CITATION | SOURCE | PERSON]`. For a person, the
+    """`ls evidences [of CITATION | SOURCE | PERSON]`. For a person, the
     role of the person in the evidence is added."""
     columns = ["code", "type", "qualité", "nature", "date", "lieu", "citation"]
     role = ", group_concat(DISTINCT ro.label)" if of_kind == "person" else ""
@@ -1405,7 +1405,7 @@ def question_sheet(conn: sqlite3.Connection, question_id: str, code: str,
 
 # ---------------------------------------------------------------------------
 # Hypotheses (grammar 0.30): answers that no evidence supports. Only the
-# Questions of see P, see Q and `list hypotheses` read them.
+# Questions of see P, see Q and `ls hypotheses` read them.
 # ---------------------------------------------------------------------------
 
 _HYPOTHESIS_ORDER = {"open": 0, "confirmed": 1, "abandoned": 2}
@@ -1511,7 +1511,7 @@ _HYPOTHESIS_STATUS = {"open": "ouverte", "confirmed": "confirmée", "abandoned":
 
 def list_hypotheses(conn: sqlite3.Connection, person_id: Optional[str],
                     person_code: Optional[str], line: int = 0) -> Table:
-    """`list hypotheses [of P]`: the research to do, open first, with where
+    """`ls hypotheses [of P]`: the research to do, open first, with where
     to look; those of the questions of a person (as in see P)."""
     sql = ("SELECT h.code FROM hypothesis h JOIN question q ON q.code = h.id_question"
            " JOIN fact_type ft USING (id_fact_type)")
@@ -1659,7 +1659,7 @@ def linked_mentions(conn: sqlite3.Connection, person_id: str) -> list:
 # ---------------------------------------------------------------------------
 # Research log (grammar 0.31): searches (R), notes (N), events, state of a
 # question. Read by the Questions of see P (the Journal of each question),
-# see Q, see S, `list searches` and `list todo`.
+# see Q, see S, `ls searches` and `ls todo`.
 # ---------------------------------------------------------------------------
 
 SEARCH_RESULT = {"found": "trouvé", "nothing": "néant", "pending": "en attente",
@@ -1814,7 +1814,7 @@ def question_journal(conn, question_id: str) -> dict:
 
 def list_searches(conn: sqlite3.Connection, of: Optional[tuple], todo_only: bool,
                   line: int = 0) -> Table:
-    """`list searches [of P|Q|S]`: the searches, newest first; `list todo`:
+    """`ls searches [of P|Q|S]`: the searches, newest first; `ls todo`:
     those to do or pending, grouped by repository (to prepare a visit)."""
     sql = "SELECT r.code FROM research r"
     args: tuple = ()

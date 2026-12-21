@@ -180,7 +180,7 @@ def test_list_hypotheses():
             '    new hypothesis on about 1800 at @itt because "x"\n'
             '    new search in "registres" for H2')
     run(ex, 'abandon H1')
-    (t,) = run(ex, "list hypotheses of P1")
+    (t,) = run(ex, "ls hypotheses of P1")
     assert t.title == "Hypothèses de P1"
     assert [r[0] for r in t.rows] == ["H2", "H1"]          # open first
     assert t.rows[0][3:] == ("vers 1800, Ittenheim", "ouverte", "R1")

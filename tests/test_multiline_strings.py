@@ -52,7 +52,7 @@ def test_lines_of_the_text_escape_indentation_rules():
 
 
 def test_statement_after_a_multiline_string():
-    script = parse('new citation of S1 text """\n  a\n  b\n  """\nlist sources')
+    script = parse('new citation of S1 text """\n  a\n  b\n  """\nls sources')
     assert len(script.statements) == 2
 
 
@@ -87,7 +87,7 @@ def test_no_completion_inside_the_text():
     assert complete(text, len(text))["items"] == []
     text = 'new citation of S1 text """\n  a\n  """ loc'
     assert [i["text"] for i in complete(text, len(text))["items"]] == ["locator"]
-    assert signature('new citation of S1 text """\nlist\n""" ')["keyword"] == "citation"
+    assert signature('new citation of S1 text """\nls\n""" ')["keyword"] == "citation"
 
 
 def test_highlight_whole_text_as_a_string():
