@@ -31,10 +31,13 @@ class Created:
     # The births computed from the ages of a mention (rule 4 quater), on the
     # evidence, or on the last question of a person created from a mention.
     computed: Optional[list] = None
+    # A mention identified in its declaration (`@jean as P1 proved`):
+    # {person, name, status, confidence}.
+    identified: Optional[dict] = None
 
     def to_data(self) -> dict:
         data = {"result": "created", **asdict(self)}
-        for key in ("inherited", "skipped", "links", "completions", "computed"):
+        for key in ("inherited", "skipped", "links", "completions", "computed", "identified"):
             if data[key] is None:
                 del data[key]
         if data["label"] is None:

@@ -25,8 +25,10 @@ _STMT_LINE = re.compile(r"\s*(?:@?[A-Za-z][A-Za-z0-9_-]*\s*=\s*)?(?:new\s+(?=[A-
                         re.I)
 # `@fred = person`: a local name defined in the text being typed.
 _NAME_DEF = re.compile(r"(@[A-Za-z][A-Za-z0-9_-]*)\s*=\s*(?:new\s+)?([A-Za-z]+)", re.I)
-# `mentions @jean, @paul`: several mentions named on one line.
-_MENTIONS_LINE = re.compile(r"^\s*mentions\b(.*)$", re.I | re.M)
+# `mentions @jean as P1 proved, @paul`: several mentions named in one statement.
+_MENTIONS_LINE = re.compile(r"\s*mentions\b", re.I)
+# A name in it: a mention, or after `as` the person it is identified with.
+_MENTIONS_NAME = re.compile(r"(\bas\s+)?(@[A-Za-z][A-Za-z0-9_-]*)", re.I)
 _KIND_OF_KEYWORD = {"repository": "repository", "repo": "repository", "source": "source", "citation": "citation", "place": "place",
                     "mention": "mention", "person": "person",
                     "question": "question", "conclusion": "conclusion",
@@ -487,10 +489,24 @@ def _names(text: str, names: Optional[dict], codes: dict) -> dict:
         kind = _KIND_OF_KEYWORD.get(m.group(2).lower())
         if kind:
             out[m.group(1)] = kind
-    for m in _MENTIONS_LINE.finditer(text):
-        for name in re.findall(r"@[A-Za-z][A-Za-z0-9_-]*", m.group(1)):
-            out[name] = "mention"
+    for name in _declared_mentions(text):
+        out[name] = "mention"
     return out
+
+
+def _declared_mentions(text: str) -> list:
+    """Local names declared by `mentions`, on its line and the continuation
+    lines (more indented) under it."""
+    found, indent = [], None
+    for line in text.split("\n"):
+        if _MENTIONS_LINE.match(line):
+            indent = _indent(line)
+        elif indent is None or not line.strip() or _indent(line) <= indent:
+            indent = None
+            continue
+        bare = re.sub(r'"(?:\\.|[^"\\])*"?', '""', line)      # not in a justification
+        found += [name for as_, name in _MENTIONS_NAME.findall(bare) if not as_]
+    return found
 
 
 def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,

@@ -570,6 +570,11 @@ def find_places(conn: sqlite3.Connection, query: str) -> list:
     return own + others
 
 
+def person_label(conn, person_id: str) -> Optional[str]:
+    """The concluded name of a person, else its name in a mention."""
+    return _person_name(conn, person_id) or mention_name_of(conn, person_id)
+
+
 def _person_name(conn, person_id: str) -> Optional[str]:
     """Retained name of a person, or else the first concluded one; the
     name of a question without a bound in time first (grammar 0.37)."""
