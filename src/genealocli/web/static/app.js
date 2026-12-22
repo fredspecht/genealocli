@@ -261,6 +261,20 @@ const TRIPLE_RE = /"""[\s\S]*?"""/g;
 const maskTriples = (text) => text.replace(TRIPLE_RE, (m) => '"' + "_".repeat(m.length - 2) + '"');
 const inTriple = (text) => maskTriples(text).includes('"""');
 
+/** Indentation of the line after one of a `mentions` statement: one step more
+ *  while a comma announces another mention, else back to that of `mentions`
+ *  (its blocks `@jean:` come next). Null outside such a statement. */
+function mentionsIndent(before) {
+  const lines = maskTriples(before).split("\n");
+  const width = (l) => l.length - l.trimStart().length;
+  let i = lines.length - 1;
+  while (i > 0 && !/^\s*mentions\b/i.test(lines[i]) && lines[i].trim() && width(lines[i - 1]) <= width(lines[i])
+         && !lines[i - 1].trimEnd().endsWith(":")) i--;
+  const head = width(lines[i]);
+  if (!/^\s*mentions\b/i.test(lines[i]) || lines.slice(i + 1).some((l) => width(l) <= head)) return null;
+  return lines[lines.length - 1].trimEnd().endsWith(",") ? head + 4 : head;
+}
+
 function newline() {
   const { selectionStart: s, value } = input;
   const lineStart = value.lastIndexOf("\n", s - 1) + 1;
@@ -269,6 +283,7 @@ function newline() {
   if (inTriple(value.slice(0, s))) { /* same indentation */ }
   else if (line.trimEnd().endsWith(":")) indent += 4;
   else if (!line.trim()) indent = Math.max(0, indent - 4);
+  else indent = mentionsIndent(value.slice(0, s)) ?? indent;
   const ins = "\n" + " ".repeat(indent);
   setInput(value.slice(0, s) + ins + value.slice(input.selectionEnd), s + ins.length);
 }
@@ -777,6 +792,11 @@ function renderCreated(list) {
     div.append(el("span", { class: "kind" }, r.kind + " "),
       r.kind === "person" && r.label ? personLink(r.code, r.label) : codeLink(r.code));
     if (r.name) div.append(el("span", { class: "note" }, ` (${r.name})`));
+    // A mention identified in its declaration (`mentions @jean as P1 proved`).
+    if (r.identified) {
+      const i = r.identified;
+      div.append(" → ", personLink(i.person, i.name), " ", badges(i.status, i.confidence));
+    }
   });
   return div;
 }

@@ -270,21 +270,31 @@ TOPICS = (
     # ------------------------------------------------------------- evidence layer
     _T("mention", "mentions : les personnes nommées dans une citation", "Couche preuve",
        "les personnes telles qu'elles apparaissent dans une citation",
-       signature="mentions @nom {, @nom}   (dans le bloc d'une citation, une mention par nom)",
+       signature="mentions @nom [as PERSONNE [STATUT] CONFIANCE [\"justification\"]] {, @nom …}",
        syntax="new citation …:   ou   from CITATION:\n"
-              "    mentions @nom { , @nom }        (une mention par nom)",
+              "    mentions @nom [identification] { , @nom [identification] }   (une mention par nom)\n"
+              'identification : as PERSONNE [STATUT] CONFIANCE ["justification"]',
        text="Une mention représente une personne telle qu'elle apparaît dans le "
             "document, avant toute conclusion sur son identité. Elle n'existe que dans "
             "le bloc d'une citation, et se crée toujours avec un nom : mentions @jean, "
             "@marie, @pierre crée une mention par nom (virgules facultatives) et "
             "affiche le code attribué à chacune ; mentions @jean en crée une seule. "
-            "Les preuves la désignent par @nom as ROLE, et new person from @nom ou "
-            "identify la relient à une personne.",
+            "Les preuves la désignent par @nom as ROLE. Si la personne existe déjà, as la "
+            "relie aussitôt à la mention : mentions @jean as P1 proved, @paul. "
+            "L'identification est alors retenue, sauf si un autre statut est écrit "
+            "(as P1 proposed possible) ; la confiance est obligatoire. Les preuves "
+            "écrites ensuite sous @jean: sont conclues pour la personne, comme après "
+            "identify. Sinon, new person from @nom ou identify la relient plus tard à "
+            "une personne.",
        examples=(
            'from C1:\n'
            '    mentions @jean, @marie, @pierre',
            'from C1:\n'
            '    mentions @jean',
+           'from C1:\n'
+           '    mentions @jean as P1 proved,\n'
+           '        @anne as P2 probable "Même âge, même village",\n'
+           '        @paul',
        ),
        see=("verbs", "person", "identify"),
        aliases=("mentions", "individu", "personnes nommées")),
@@ -444,6 +454,8 @@ TOPICS = (
        syntax='identify MENTION as PERSONNE [STATUT] CONFIANCE ["justification"]',
        text="identify rattache une mention à une personne. Le statut vaut proposed "
             "s'il est omis ; une mention n'a qu'une identification retenue à la fois. "
+            "Une mention peut aussi être identifiée dès sa déclaration (mentions @jean as "
+            "P1 proved), retenue par défaut. "
             "Plusieurs identifications concurrentes d'une même mention sont "
             "possibles : on en retient une avec retain M2 as P1. Une identification "
             "retenue complète les conclusions déjà faites à partir de la preuve de la "

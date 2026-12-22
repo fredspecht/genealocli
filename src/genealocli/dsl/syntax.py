@@ -1,4 +1,4 @@
-"""Syntax layer of the genealogy DSL (grammar version 0.39).
+"""Syntax layer of the genealogy DSL (grammar version 0.40).
 
 Turns DSL text into an AST made of frozen dataclasses. Hand-written lexer and
 recursive-descent parser, no third-party dependency (Python >= 3.9).
@@ -187,13 +187,16 @@ class Mention:
     Mention per name to the executor."""
     line: int
     code: Optional[str]
+    identify: Optional[Identify] = None     # `@a as P1 proved`
 
 
 @dataclass(frozen=True)
 class Mentions:
-    """`mentions @jean, @paul`: one mention per local name, in a citation block."""
+    """`mentions @jean as P1 proved, @paul`: one mention per local name, in a
+    citation block; a name may be identified at once with an existing person."""
     line: int
     names: tuple                        # local names, at least one
+    identified: tuple = ()              # Identify, for the names followed by `as`
 
 
 @dataclass(frozen=True)
@@ -1215,7 +1218,7 @@ class _Parser:
     # ---- evidence layer ----------------------------------------------------------
 
     def _mentions(self, cur, kw, code, in_block):
-        names = []
+        names, identified = [], []
         while True:
             tok = cur.peek()
             if tok is None:
@@ -1226,11 +1229,14 @@ class _Parser:
                 self.err(f"duplicate name {tok.value}", tok)
             names.append(tok.value)
             cur.next()
+            if cur.accept("as"):
+                # retained unless said otherwise, like `new person from`
+                identified.append(self._identification(cur, tok.line, tok.value, "retained"))
             if cur.at_end():
                 break
             if cur.peek().kind == ",":
                 cur.next()
-        return Mentions(kw.line, tuple(names))
+        return Mentions(kw.line, tuple(names), tuple(identified))
 
     def _mention_block(self, ln: _Line) -> MentionBlock:
         """`@peter:` then one evidence per verb line, the mention as subject."""
@@ -1479,6 +1485,10 @@ class _Parser:
     def _identify(self, cur, kw, code, in_block):
         mention = cur.code("a mention code")
         cur.expect("as")
+        return self._identification(cur, kw.line, mention)
+
+    def _identification(self, cur, line, mention, default_status=None):
+        """What follows `as`: PERSON [STATUS] CONFIDENCE ["justification"]."""
         person = cur.code("a person code")
         status = cur.accept(*STATUSES)
         confidence = cur.one_of(CONFIDENCES, "a confidence level "
@@ -1487,7 +1497,7 @@ class _Parser:
         tok = cur.peek()
         if tok is not None and tok.kind == "STRING":
             justification = cur.string()
-        return Identify(kw.line, mention, person, confidence, status, justification)
+        return Identify(line, mention, person, confidence, status or default_status, justification)
 
     def _question(self, cur, kw, code, in_block):
         fact_type = cur.name("a fact type")

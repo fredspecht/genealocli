@@ -276,7 +276,7 @@ class Executor:
         if not isinstance(item, Mentions):
             yield self._statement(item, owner=owner)
             return
-        # `mentions @jean, @paul`: one mention, so one statement, per name.
+        # `mentions @jean as P1 proved, @paul`: one mention, so one statement, per name.
         if owner[0] != "citation":
             try:
                 self._error(f"'mentions' is not allowed in 'from {owner[2]}:' "
@@ -284,8 +284,11 @@ class Executor:
             except DslError as exc:
                 exc.statement = "mentions"
                 raise
+        identified = {i.mention: i for i in item.identified}
         for name in item.names:
-            yield self._statement(Mention(item.line, name), owner=owner)
+            identify = identified.get(name)
+            yield self._statement(Mention(identify.line if identify else item.line, name, identify),
+                                  owner=owner)
 
     def _mention_block(self, node: MentionBlock, owner: Optional[tuple]) -> Iterator:
         """`@peter:`: its evidences belong to the citation of the mention, which
@@ -419,7 +422,16 @@ class Executor:
         with self._tx(n.line):
             self.conn.execute("INSERT INTO mention (code, id_citation) VALUES (?,?)",
                               (code, owner[1]))
-        return Created("mention", code, n.line, gen)
+            if n.identify is None:
+                return Created("mention", code, n.line, gen)
+            # `@jean as P1 proved`: the mention and its identification stand
+            # or fall together.
+            found = self._bind(dataclasses.replace(n.identify, mention=code))
+            self._identify(found, owner)
+        person = self._ref(found.person, "person", n.line)
+        return Created("mention", code, n.line, gen, identified={
+            "person": person, "name": queries.person_label(self.conn, person),
+            "status": found.status, "confidence": found.confidence})
 
     def _evidence_mention(self, ref: str, citation_code: str, line: int) -> str:
         """Code of a mention of an evidence: it must belong to its citation."""
