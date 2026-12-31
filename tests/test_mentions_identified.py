@@ -13,7 +13,7 @@ BASE = """new source "Acte" repo D1:
     new citation:
         mentions @a
         @a:
-            named given "Jean" family "Specht" primary direct
+            named first "Jean" last "Specht" primary direct
 @jean = new person from @a proved
 @anne = new person
 new citation of S1

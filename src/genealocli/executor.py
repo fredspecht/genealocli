@@ -31,8 +31,8 @@ from .roles import FACT_TYPE_ROLES, OWN_ROLES, RELATIONSHIP
 from .relations import RELATIONS
 
 ATTRIBUTE_LABELS = {
-    "given": "Given name",
-    "family": "Family name",
+    "first": "Given name",
+    "last": "Family name",
     "nickname": "Nickname",
     "occupation": "Occupation",
 }

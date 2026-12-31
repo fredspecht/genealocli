@@ -11,16 +11,16 @@ new source "Register" repo D1:
     new citation locator "baptism Marie":
         mentions @b_marie, @b_pierre, @b_anne
         @b_marie:
-            named given "Marie", family "Muller" primary direct
+            named first "Marie", last "Muller" primary direct
         @b_pierre:
-            named given "Pierre", family "Muller" primary direct
+            named first "Pierre", last "Muller" primary direct
         @b_marie:
             baptized primary direct
                 @b_pierre as Father, @b_anne as Mother
     new citation locator "death Pierre":
         mentions @d_pierre, @d_jean, @d_louis
         @d_jean:
-            named given "Jean", family "Muller" primary direct
+            named first "Jean", last "Muller" primary direct
         @d_pierre:
             died primary direct
                 @d_jean as Son of @d_pierre, @d_louis as Brother of @d_pierre

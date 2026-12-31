@@ -20,7 +20,7 @@ new source "Registre de Barr" repo D1 type "parish register" classification orig
         @jean:
             born on 12/03/1850 at "Barr" primary direct
                 @pierre as Father
-            named given "Jean", family "Muller" primary direct
+            named first "Jean", last "Muller" primary direct
 """
 
 

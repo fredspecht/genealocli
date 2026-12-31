@@ -1,4 +1,4 @@
-"""Syntax layer of the genealogy DSL (grammar version 0.40).
+"""Syntax layer of the genealogy DSL (grammar version 0.41).
 
 Turns DSL text into an AST made of frozen dataclasses. Hand-written lexer and
 recursive-descent parser, no third-party dependency (Python >= 3.9).
@@ -135,7 +135,7 @@ class MentionAge:
 
 @dataclass(frozen=True)
 class Attribute:
-    kind: str                           # given | family | nickname | occupation | custom
+    kind: str                           # first | last | nickname | occupation | custom
     value: str
     type_name: Optional[str] = None     # attribute type label, only for "custom"
 
@@ -438,7 +438,7 @@ KEYWORDS = frozenset("""
     evidence hypothesis complete is
     identify retain reject propose link ls see find
     of type classification classif reference ref url repository repo address locator text in coords
-    as on until at age note given family nickname occupation attribute
+    as on until at age note first last nickname occupation attribute
     primary secondary direct indirect
     about before after between and written
     supported refuted by because replaces derives
@@ -527,12 +527,12 @@ _BLOCK_ALLOWED = ("new citation, mentions, a mention block (@nom:), new conclusi
 _BLOCK_OWNERS = (Source, Citation, Question)
 
 _EVIDENCE_EXPECTED = ("a clause: 'MENTION as ROLE', 'MENTION as LINK of MENTION', primary, secondary, direct, "
-                      "indirect, on, until, at, age, given, family, nickname, "
+                      "indirect, on, until, at, age, first, last, nickname, "
                       "occupation, attribute, note")
-_HYPOTHESIZE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, "
-                         "family, nickname, occupation, attribute, note, because")
+_HYPOTHESIZE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, first, "
+                         "last, nickname, occupation, attribute, note, because")
 _SEARCH_EXPECTED = ("a clause: for, locator, dated, found, nothing, pending, unavailable, note")
-_CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, family, "
+_CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, first, last, "
                       "nickname, occupation, attribute, note, supported by, "
                       "refuted by, because")
 
@@ -1067,7 +1067,7 @@ class _Parser:
 
         return {
             "on": on, "until": until,
-            "given": attr, "family": attr, "nickname": attr, "occupation": attr,
+            "first": attr, "last": attr, "nickname": attr, "occupation": attr,
             "attribute": custom_attr,
             "note": self._string_clause(cur, got, "note", "a string after 'note'"),
         }
@@ -1323,6 +1323,12 @@ class _Parser:
         elif verb == "lived":
             cur.expect("at")
             got["place_text"] = cur.string('the place as written (lived at "Barr")')
+        elif verb == "named" and cur.peek() is not None and cur.peek().kind == "STRING":
+            got["attributes"].extend(self._full_name(cur))
+
+            def name_twice(tok):
+                self.err(f"'{tok.raw}' repeats the name already written after '{kw.raw}'", tok)
+            handlers.update({"first": name_twice, "last": name_twice})
 
         def quality(tok):
             self._once(got, "quality", tok, "quality (primary/secondary)")
@@ -1379,6 +1385,21 @@ class _Parser:
         got["relations"] = tuple(got["relations"])
         got["attributes"] = tuple(got["attributes"])
         return Evidence(kw.line, code, fact_type, verb=verb, subject=subject, **got)
+
+    def _full_name(self, cur: _Cursor) -> list:
+        """`named "Frédéric" "Specht"`: the first name then the last name,
+        always both. A single string would not say which one it is."""
+        start = cur.peek()
+        first = cur.string()
+        comma, after = cur.peek(), cur.peek(1)
+        if comma is not None and comma.kind == "," and after is not None and after.kind == "STRING":
+            cur.next()
+        tok = cur.peek()
+        last = cur.string() if tok is not None and tok.kind == "STRING" else ""
+        if not first.strip() or not last.strip():
+            self.err('expected the first name then the last name (named "Frédéric" "Specht"); '
+                     'for only one of them, write named first "…" or named last "…"', start)
+        return [Attribute("first", first), Attribute("last", last)]
 
     def _relation_line(self, cur, kw, code, subject):
         """`LINK of MENTION` in a mention block: the subject is LINK of the

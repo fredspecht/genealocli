@@ -12,9 +12,9 @@ CONTEXT = '''new source "Mariage Muller-Roth" repo D1:
     new citation locator "acte 12":
         mentions @m_jean, @m_anne
         @m_jean:
-            named given "Jean", family "Muller" primary direct
+            named first "Jean", last "Muller" primary direct
         @m_anne:
-            named given "Anne", family "Roth" primary direct
+            named first "Anne", last "Roth" primary direct
 @jean = new person from @m_jean proved
 @anne = new person from @m_anne proved
 @x = new person

@@ -40,7 +40,7 @@ check("A evidence", ev1.verb == "born" and ev1.subject == "@m_birth" and ev1.cod
       and ev1.start.first == IsoDate(1986, 5, 31) and ev1.place_text == "Strasbourg"
       and ev1.involvements == (RoleRef("@m_birth", "Child"),))
 ev2 = mb.items[1]
-check("A attributes", [x.kind for x in ev2.attributes] == ["given", "family"])
+check("A attributes", [x.kind for x in ev2.attributes] == ["first", "last"])
 ev5 = a.statements[3].items[0].items[1].items[2]
 check("A baptized role", ev5.involvements == (RoleRef("@m_baptism", "Baptized"),))
 p1 = a.statements[4]

@@ -372,7 +372,7 @@ def test_creation_without_code_and_local_names(ex):
     assert created[2].to_data()["name"] == "@fred"
     assert isinstance(results[-1], Dossier) and results[-1].code == "P1"
     # the names live as long as the session (the executor)
-    (r,) = run(ex, "from C1:\n    @fred:\n        named given \"F\" primary direct")
+    (r,) = run(ex, "from C1:\n    @fred:\n        named first \"F\" primary direct")
     assert r.code == "E2"
     assert ex.names == {"@fred": "M1", "@p": "P1", "@p_name": "Q1", "@p_birth": "Q2",
                         "@p_death": "Q3", "@p_father": "Q4", "@p_mother": "Q5"}

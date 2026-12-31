@@ -16,9 +16,9 @@ new source "Registre paroissial d'Ittenheim" repo D1:
         @jean:
             announced @anne on 02/06/1955 at "Ittenheim" primary direct
                 @cure as Officiant
-            named given "Jean", family "Muller" primary direct
+            named first "Jean", last "Muller" primary direct
         @anne:
-            named given "Anne", family "Roth" primary direct
+            named first "Anne", last "Roth" primary direct
 new person from @jean proved
 new person from @anne proved
 """

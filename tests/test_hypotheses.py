@@ -15,9 +15,9 @@ new source "Registre" repo D1:
         mentions @jean, @michel
         @jean:
             @bap = baptized on 12/03/1755 at "Ittenheim" primary direct
-            named given "Jean", family "Specht" primary direct
+            named first "Jean", last "Specht" primary direct
         @michel:
-            named given "Michel", family "Specht" primary direct
+            named first "Michel", last "Specht" primary direct
     new citation locator "parrain":
         mentions @jean2
         @jean2:

@@ -304,7 +304,7 @@ TOPICS = (
        "mentions, la date et le lieu tels qu'écrits",
        signature="@MENTION:  puis  [@nom =] VERBE [MENTION [as Husband|Wife]] [on DATE] "
                  "[at \"lieu écrit\"] [age ÂGE] [primary|secondary] [direct|indirect] "
-                 "[MENTION as ROLE] [MENTION as LIEN of MENTION] [given …] [note \"…\"]",
+                 "[MENTION as ROLE] [MENTION as LIEN of MENTION] [first …] [last …] [note \"…\"]",
        syntax='new citation …:   ou   from CITATION:\n'
               '    mentions @sujet, @autre\n'
               '    @sujet:                                (bloc de mention, ou M7:)\n'
@@ -313,7 +313,7 @@ TOPICS = (
               '            [on DATE] [until DATE] [at "lieu tel qu\'écrit"]\n'
               '            [age ÂGE]          (âge de la dernière mention nommée)\n'
               '            [MENTION as ROLE] [MENTION as LIEN of MENTION]\n'
-              '            [given "…"] [family "…"] [nickname "…"] [occupation "…"]\n'
+              '            [first "…"] [last "…"] [nickname "…"] [occupation "…"]\n'
               '            [attribute TYPE "valeur"] [note "…"]\n'
               '        [@nom =] is LIEN of MENTION [QUALITÉ]   (preuve de relation)\n'
               '\n'
@@ -324,7 +324,7 @@ TOPICS = (
               'married MENTION     Marriage       Husband (MENTION : Wife)\n'
               'died                Death          Deceased\n'
               'buried              Burial         Deceased\n'
-              'named               Name           Holder\n'
+              'named "…" "…"       Name           Holder (prénom puis nom, ou first / last)\n'
               'worked as "…"       Occupation     Holder (profession)\n'
               'lived at "…"        Residence      Holder (lieu)\n'
               'testified           Judgment       Witness\n'
@@ -340,7 +340,9 @@ TOPICS = (
             "fait de Jean l'époux et d'Anne l'épouse ; @anne: married @jean as Husband "
             "part de l'épouse. announced est la publication des bans (Banns) d'un "
             "mariage, avec les mêmes rôles : @jean: announced @anne. worked as \"tisserand\" donne la profession, lived at \"Barr\" "
-            "le lieu. Les autres personnes du fait (témoin, déclarant, officiant…) "
+            "le lieu. named \"Frédéric\" \"Specht\" donne le prénom puis le nom, toujours les "
+            "deux ; named first \"Frédéric\" last \"Specht\" les nomme, dans l'ordre voulu, "
+            "et permet de n'en donner qu'un. Les autres personnes du fait (témoin, déclarant, officiant…) "
             "s'écrivent MENTION as ROLE (help roles) ; les liens de famille (père, "
             "mère, conjoint, parrain…) s'écrivent MENTION as LIEN, vers le sujet, ou "
             "MENTION as LIEN of MENTION, et chacun devient une preuve de relation à "
@@ -366,7 +368,7 @@ TOPICS = (
            '    mentions @fred\n'
            '    @fred:\n'
            '        born on 31/05/1986 written "31 mai 1986" at "Strasbourg" primary direct\n'
-           '        named given "Frédéric" family "Specht" primary direct',
+           '        named first "Frédéric" last "Specht" primary direct',
            'from C2:\n'
            '    mentions @jean, @marie\n'
            '    @jean:\n'
@@ -513,7 +515,7 @@ TOPICS = (
               'clauses facultatives, reprises de la preuve principale si absentes :\n'
               '           PERSONNE as ROLE   PERSONNE as LIEN of PERSONNE\n'
               '           on DATE   until DATE   at LIEU\n'
-              '           given/family/nickname/occupation "…"   attribute TYPE "…"\n'
+              '           first/last/nickname/occupation "…"   attribute TYPE "…"\n'
               'autres :   note "…"   refuted by PREUVE {, PREUVE}   because "justification"',
        text="Une conclusion répond à une question : elle reprend un fait sous forme "
             "structurée (personnes et rôles, date, lieu normalisé, attributs). "
@@ -579,7 +581,7 @@ TOPICS = (
               'clauses facultatives :\n'
               '           PERSONNE as ROLE   PERSONNE as LIEN of PERSONNE\n'
               '           on DATE   until DATE   at LIEU\n'
-              '           given/family/nickname/occupation "…"   attribute TYPE "…"   note "…"\n'
+              '           first/last/nickname/occupation "…"   attribute TYPE "…"   note "…"\n'
               '\n'
               'confirm H… [STATUT] CONFIANCE [clauses…] supported by PREUVE… [because "…"]\n'
               'abandon H… [refuted by PREUVE|DÉMARCHE {, …}] [because "…"]\n'
@@ -938,23 +940,23 @@ TOPICS = (
 
     _T("attributes", "attributs : nom, prénom, profession…", "Éléments communs",
        "les valeurs d'un fait : prénom, nom, surnom, profession, autres attributs",
-       signature='given "…"  family "…"  nickname "…"  occupation "…"  '
+       signature='first "…"  last "…"  nickname "…"  occupation "…"  '
                  'attribute TYPE "…"',
-       syntax='given "prénom"   family "nom"   nickname "surnom"   occupation "métier"\n'
+       syntax='first "prénom"   last "nom"   nickname "surnom"   occupation "métier"\n'
               'attribute TYPE "valeur"',
        text="Les attributs se placent dans une preuve ou une conclusion, dans l'ordre "
-            "voulu (cet ordre est conservé). given, family, nickname et occupation "
+            "voulu (cet ordre est conservé). first, last, nickname et occupation "
             "sont des raccourcis ; attribute TYPE \"valeur\" couvre les autres types "
             "d'attributs connus de la base. Le nom d'une personne est une preuve "
-            "(named, type de fait Name) puis une conclusion (new question Name).",
+            "(named, type de fait Name : named \"prénom\" \"nom\" suffit) puis une conclusion (new question Name).",
        examples=(
            'from C1:\n'
            '    M1:\n'
-           '        named given "Frédéric" family "Specht" primary direct',
+           '        named first "Frédéric" last "Specht" primary direct',
            'occupation "cultivateur"',
        ),
        see=("verbs", "conclusion"),
-       aliases=("attribut", "attribute", "given", "family", "nickname", "occupation",
+       aliases=("attribut", "attribute", "first", "last", "nickname", "occupation",
                 "nom", "prénom", "surnom", "profession", "métier", "name")),
 
     _T("codes", "codes et noms : désigner les objets", "Éléments communs",
@@ -1091,7 +1093,7 @@ TOPICS = (
            '        @m_naissance:\n'
            '            @e_naissance = born on 31/05/1986 written "31 mai 1986" '
            'at "Strasbourg" primary direct\n'
-           '            @e_nom = named given "Frédéric" family "Specht" primary direct',
+           '            @e_nom = named first "Frédéric" last "Specht" primary direct',
            'new source "Acte de baptême (exemple)" repo @paroisse type "parish register" '
            'classification original:\n'
            '    new citation locator "registre 1986, folio 12":\n'
@@ -1184,7 +1186,7 @@ KEYWORD_DOC = {
     "married": "preuve de mariage (Marriage) : married @épouse",
     "died": "preuve de décès (Death) : le sujet est le défunt",
     "buried": "preuve d'inhumation (Burial) : le sujet est le défunt",
-    "named": "preuve de nom (Name) : given, family…",
+    "named": "preuve de nom (Name) : named \"prénom\" \"nom\", ou first, last…",
     "worked": "preuve de profession (Occupation) : worked as \"…\"",
     "lived": "preuve de résidence (Residence) : lived at \"…\"",
     "testified": "jugement (Judgment) : le sujet est témoin",
@@ -1216,7 +1218,7 @@ KEYWORD_DOC = {
     "coords": "latitude longitude",
     "as": "rôle", "on": "date (début)", "until": "date de fin",
     "at": "lieu", "age": "âge de la mention : 60y, 57y10m5d",
-    "note": "note libre ; new note for QUESTION : note datée", "given": "prénom", "family": "nom de famille",
+    "note": "note libre ; new note for QUESTION : note datée", "first": "prénom", "last": "nom de famille",
     "nickname": "surnom", "occupation": "profession", "attribute": "autre attribut",
     "primary": "information de première main", "secondary": "information de seconde main",
     "direct": "répond directement", "indirect": "répond indirectement",

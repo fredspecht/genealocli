@@ -13,7 +13,7 @@ new source "Registre paroissial" repo D1:
     new citation locator "baptême 1760":
         mentions @jean
         @jean:
-            named given "Jean", family "Muller" primary direct
+            named first "Jean", last "Muller" primary direct
 new person from M1 proved
 new source "Registre des mariages" repo D1:
     new citation locator "1785":
@@ -29,7 +29,7 @@ new source "Registre des mariages" repo D1:
         mentions @j4
         @j4:
             worked as "aubergiste" on 20/09/1802 primary direct
-            named given "Jean", family "Müller" on 20/09/1802 secondary direct
+            named first "Jean", last "Müller" on 20/09/1802 secondary direct
             worked as "tonnelier" primary direct
 """
 # P1: Q1 Name, Q2 Birth, Q3 Death, Q4 Father, Q5 Mother; K1 the name (E1)
