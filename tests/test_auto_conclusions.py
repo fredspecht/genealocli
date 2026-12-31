@@ -10,7 +10,7 @@ new source "Registre" repo D1:
     new citation locator "baptême":
         mentions @hans
         @hans:
-            named given "Johann" primary direct
+            named first "Johann" primary direct
 new person from M1 proved
 new source "Registre des sépultures" repo D1:
     new citation locator "sépulture":
@@ -123,12 +123,12 @@ new source "Registre" repo D1:
     new citation locator "mariage 1":
         mentions @jean, @anne
         @jean:
-            named given "Jean" primary direct
+            named first "Jean" primary direct
             married @anne on 12/01/1700 primary direct
     new citation locator "mariage 2":
         mentions @jean2, @cath
         @cath:
-            named given "Catherine" primary direct
+            named first "Catherine" primary direct
         @jean2:
             married @cath on 03/05/1710 primary direct
 new person from M1 proved

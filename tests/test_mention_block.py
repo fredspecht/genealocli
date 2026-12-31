@@ -56,7 +56,7 @@ def test_other_mentions_links_and_ages(ex):
             '        @e = buried on 01/02/1665 age 60y primary direct\n'
             '            @anna as Spouse age 55y, @hans as Witness\n'
             '            @anna as Widow of @peter\n'
-            '        named given "Peter" family "Muller"\n')
+            '        named first "Peter" last "Muller"\n')
     # `as Spouse` is a link: a relationship evidence of its own, like `Widow of`
     assert [tuple(x) for x in roles(ex, "E1")] == [("M1", "Deceased"), ("M3", "Witness")]
     ages = ex.conn.execute("SELECT id_mention, years FROM mention_age ORDER BY 1").fetchall()

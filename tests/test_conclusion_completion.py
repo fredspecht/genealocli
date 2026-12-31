@@ -9,9 +9,9 @@ new source "Register" repo D1:
     new citation locator "baptism Jean":
         mentions @jean, @nico
         @jean:
-            named given "Jean", family "Muller" primary direct
+            named first "Jean", last "Muller" primary direct
         @nico:
-            named given "Nicolas", family "Muller" primary direct
+            named first "Nicolas", last "Muller" primary direct
         @jean:
             baptized on 12/03/1802 primary direct
                 @nico as Witness

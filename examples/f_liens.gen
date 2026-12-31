@@ -7,27 +7,27 @@ from @src:
         @b_marie:
             @eb = baptized on 1760-03-12, at "Ittenheim" primary direct
                 @b_pierre as Father, @b_anne as Mother
-            @nb = named given "Marie", family "Specht" primary direct
+            @nb = named first "Marie", last "Specht" primary direct
     new citation locator "f° 9 v°, acte n° 3" text "Baptême de Joseph, fils de Pierre Specht et Anne Muller, parrain Jean Specht oncle de l'enfant":
         mentions @j_joseph, @j_pierre, @j_anne, @j_jean
         @j_joseph:
             @ej = baptized on 1763-07-02, at "Ittenheim" primary direct
                 @j_pierre as Father, @j_anne as Mother, @j_jean as Godfather, @j_jean as Uncle of @j_joseph
-            @nj = named given "Joseph", family "Specht" primary direct
+            @nj = named first "Joseph", last "Specht" primary direct
         @j_jean:
-            @nj2 = named given "Jean", family "Specht" primary direct
+            @nj2 = named first "Jean", last "Specht" primary direct
     new citation locator "f° 41 r°, acte n° 7" text "Décès de Pierre Specht, époux d'Anne Muller ; déclaré par Marie Specht, sa fille, et Jean Specht, son frère":
         mentions @d_pierre, @d_anne, @d_marie, @d_jean
         @d_pierre:
             @ed = died on 1802-01-04, at "Ittenheim" primary direct
                 @d_anne as Wife, @d_marie as Declarant, @d_jean as Witness, @d_marie as Daughter, @d_jean as Brother
-            @nd1 = named given "Pierre", family "Specht" primary direct
+            @nd1 = named first "Pierre", last "Specht" primary direct
         @d_marie:
-            @nd2 = named given "Marie", family "Specht" primary direct
+            @nd2 = named first "Marie", last "Specht" primary direct
         @d_anne:
-            @nd3 = named given "Anne", family "Muller" primary direct
+            @nd3 = named first "Anne", last "Muller" primary direct
         @d_jean:
-            @nd4 = named given "Jean", family "Specht" primary direct
+            @nd4 = named first "Jean", last "Specht" primary direct
 @pierre = new person from @b_pierre proved
 @anne = new person from @b_anne proved
 @marie = new person from @b_marie proved

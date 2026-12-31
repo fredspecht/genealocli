@@ -14,7 +14,7 @@ new source "Registre" repo D1:
         @m_jean:
             @e1 = baptized on 12/03/1755 written "12 mars 1755", at "ittenheim" primary direct
                 @m_michel as Father, @m_marie as Mother, @m_parrain as Witness
-            @n1 = named given "Jean", family "Specht" primary direct
+            @n1 = named first "Jean", last "Specht" primary direct
     new citation locator "a2":
         mentions @m_anne, @m_pierre
         @m_anne:
@@ -110,7 +110,7 @@ def test_written_participants_take_none(ex):
 
 
 def test_nothing_taken_when_all_written(ex):
-    k = conclude(ex, "new conclusion for @q_name proved @jean as Holder, given \"Jean\" supported by @n1")
+    k = conclude(ex, "new conclusion for @q_name proved @jean as Holder, first \"Jean\" supported by @n1")
     assert k.inherited is None and k.skipped is None
     assert [tuple(r) for r in attributes(ex, k.code)] == [("Given name", "Jean")]
 

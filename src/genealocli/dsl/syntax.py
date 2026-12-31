@@ -1,4 +1,4 @@
-"""Syntax layer of the genealogy DSL (grammar version 0.40).
+"""Syntax layer of the genealogy DSL (grammar version 0.41).
 
 Turns DSL text into an AST made of frozen dataclasses. Hand-written lexer and
 recursive-descent parser, no third-party dependency (Python >= 3.9).
@@ -135,7 +135,7 @@ class MentionAge:
 
 @dataclass(frozen=True)
 class Attribute:
-    kind: str                           # given | family | nickname | occupation | custom
+    kind: str                           # first | last | nickname | occupation | custom
     value: str
     type_name: Optional[str] = None     # attribute type label, only for "custom"
 
@@ -438,7 +438,7 @@ KEYWORDS = frozenset("""
     evidence hypothesis complete is
     identify retain reject propose link ls see find
     of type classification classif reference ref url repository repo address locator text in coords
-    as on until at age note given family nickname occupation attribute
+    as on until at age note first last nickname occupation attribute
     primary secondary direct indirect
     about before after between and written
     supported refuted by because replaces derives
@@ -527,12 +527,12 @@ _BLOCK_ALLOWED = ("new citation, mentions, a mention block (@nom:), new conclusi
 _BLOCK_OWNERS = (Source, Citation, Question)
 
 _EVIDENCE_EXPECTED = ("a clause: 'MENTION as ROLE', 'MENTION as LINK of MENTION', primary, secondary, direct, "
-                      "indirect, on, until, at, age, given, family, nickname, "
+                      "indirect, on, until, at, age, first, last, nickname, "
                       "occupation, attribute, note")
-_HYPOTHESIZE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, "
-                         "family, nickname, occupation, attribute, note, because")
+_HYPOTHESIZE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, first, "
+                         "last, nickname, occupation, attribute, note, because")
 _SEARCH_EXPECTED = ("a clause: for, locator, dated, found, nothing, pending, unavailable, note")
-_CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, given, family, "
+_CONCLUDE_EXPECTED = ("a clause: 'CODE as ROLE', 'CODE as LINK of CODE', on, until, at, first, last, "
                       "nickname, occupation, attribute, note, supported by, "
                       "refuted by, because")
 
@@ -1067,7 +1067,7 @@ class _Parser:
 
         return {
             "on": on, "until": until,
-            "given": attr, "family": attr, "nickname": attr, "occupation": attr,
+            "first": attr, "last": attr, "nickname": attr, "occupation": attr,
             "attribute": custom_attr,
             "note": self._string_clause(cur, got, "note", "a string after 'note'"),
         }

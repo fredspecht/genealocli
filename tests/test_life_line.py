@@ -14,7 +14,7 @@ from @src:
             @e1 = baptized on 12/03/1755 at "Ittenheim" primary direct
                 @m1_pere as Father
         @m1_pere:
-            @n1 = named given "Michel", family "Specht" primary direct
+            @n1 = named first "Michel", last "Specht" primary direct
     new citation locator "2" text "Baptême de Pierre":
         mentions @m2_pierre, @m2_pere
         @m2_pierre:

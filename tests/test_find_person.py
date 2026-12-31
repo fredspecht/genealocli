@@ -61,9 +61,9 @@ def test_mention_names_are_searched_too():
             '  new citation locator "f. 1":\n'
             '    mentions @a, @b\n'
             '    @a:\n'
-            '      named given "Hans", family "Müller" primary direct\n'
+            '      named first "Hans", last "Müller" primary direct\n'
             '    @b:\n'
-            '      named given "Jean", family "Muller" primary direct\n')
+            '      named first "Jean", last "Muller" primary direct\n')
     run(ex, "@pa = new person from @a probable")
     run(ex, "identify @b as @pa proposed possible")
     (p,) = find_persons(ex.conn, "jean muller")

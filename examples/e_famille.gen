@@ -7,11 +7,11 @@ from @src:
         @m1_jean:
             @e1 = baptized on 1755-03-12, at "Ittenheim" primary direct
                 @m1_michel as Father, @m1_marie as Mother
-            @n1_jean = named given "Jean", family "Specht" primary direct
+            @n1_jean = named first "Jean", last "Specht" primary direct
         @m1_michel:
-            @n1_michel = named given "Michel", family "Specht" primary direct
+            @n1_michel = named first "Michel", last "Specht" primary direct
         @m1_marie:
-            @n1_marie = named given "Marie", family "Ehrhart" primary direct
+            @n1_marie = named first "Marie", last "Ehrhart" primary direct
 @jean = new person from @m1_jean proved
 @michel = new person from @m1_michel proved
 @marie = new person from @m1_marie proved
@@ -31,7 +31,7 @@ from @src:
         @m2_jean:
             @e2 = married @m2_anne on 1778-11-17, at "Ittenheim" primary direct
         @m2_anne:
-            @n2_anne = named given "Anne", family "Muller" primary direct
+            @n2_anne = named first "Anne", last "Muller" primary direct
 identify @m2_jean as @jean retained probable "Même nom, même paroisse."
 @anne = new person from @m2_anne proved
 from @anne_name:
@@ -44,7 +44,7 @@ from @src:
         @m3_michel2:
             @e3 = baptized on 1779-09-02, at "Ittenheim" primary direct
                 @m3_jean as Father, @m3_anne as Mother
-            @n3_michel2 = named given "Michel", family "Specht" primary direct
+            @n3_michel2 = named first "Michel", last "Specht" primary direct
 @michel2 = new person from @m3_michel2 proved
 identify @m3_jean as @jean retained probable "Même nom, même paroisse."
 identify @m3_anne as @anne retained probable "Même nom, même paroisse."
@@ -58,7 +58,7 @@ from @src:
         @m4_marianne:
             @e4 = baptized on 1781-04-23, at "Ittenheim" primary direct
                 @m4_jean as Father, @m4_anne as Mother
-            @n4_marianne = named given "Marie-Anne", family "Specht" primary direct
+            @n4_marianne = named first "Marie-Anne", last "Specht" primary direct
 @marianne = new person from @m4_marianne proved
 identify @m4_jean as @jean retained probable "Même nom, même paroisse."
 identify @m4_anne as @anne retained probable "Même nom, même paroisse."
@@ -72,7 +72,7 @@ from @src:
         @m5_joseph:
             @e5 = baptized on 1783-12-08, at "Ittenheim" primary direct
                 @m5_jean as Father, @m5_anne as Mother
-            @n5_joseph = named given "Joseph", family "Specht" primary direct
+            @n5_joseph = named first "Joseph", last "Specht" primary direct
 @joseph = new person from @m5_joseph proved
 identify @m5_jean as @jean retained probable "Même nom, même paroisse."
 identify @m5_anne as @anne retained probable "Même nom, même paroisse."
@@ -94,7 +94,7 @@ from @src:
         @m7_jean:
             @e7 = married @m7_cath on 1786-01-10, at "Ittenheim" primary direct
         @m7_cath:
-            @n7_cath = named given "Catherine", family "Weber" primary direct
+            @n7_cath = named first "Catherine", last "Weber" primary direct
 identify @m7_jean as @jean retained probable "Même nom, même paroisse."
 @cath = new person from @m7_cath proved
 from @cath_name:
@@ -107,7 +107,7 @@ from @src:
         @m8_georges:
             @e8 = baptized on 1787-06-19, at "Ittenheim" primary direct
                 @m8_jean as Father, @m8_cath as Mother
-            @n8_georges = named given "Georges", family "Specht" primary direct
+            @n8_georges = named first "Georges", last "Specht" primary direct
 @georges = new person from @m8_georges proved
 identify @m8_jean as @jean retained probable "Même nom, même paroisse."
 identify @m8_cath as @cath retained probable "Même nom, même paroisse."
@@ -121,7 +121,7 @@ from @src:
         @m9_catherine2:
             @e9 = baptized on 1790-02-01, at "Ittenheim" primary direct
                 @m9_jean as Father, @m9_cath as Mother
-            @n9_catherine2 = named given "Catherine", family "Specht" primary direct
+            @n9_catherine2 = named first "Catherine", last "Specht" primary direct
 @catherine2 = new person from @m9_catherine2 proved
 identify @m9_jean as @jean retained probable "Même nom, même paroisse."
 identify @m9_cath as @cath retained probable "Même nom, même paroisse."
@@ -135,7 +135,7 @@ from @src:
         @m10_therese:
             @e10 = baptized on 1792-08-30, at "Ittenheim" primary direct
                 @m10_jean as Father, @m10_cath as Mother
-            @n10_therese = named given "Thérèse", family "Specht" primary direct
+            @n10_therese = named first "Thérèse", last "Specht" primary direct
 @therese = new person from @m10_therese proved
 identify @m10_jean as @jean retained probable "Même nom, même paroisse."
 identify @m10_cath as @cath retained probable "Même nom, même paroisse."

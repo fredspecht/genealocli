@@ -17,7 +17,7 @@ new source "Registre des décès" repo D1:
         @jean:
             died on 31/05/1986 at "Barr" age 60y primary direct
                 @marie as Spouse age 57y10m5d, @paul as Declarant
-            named given "Jean", family "Muller" primary direct
+            named first "Jean", last "Muller" primary direct
 """
 # Codes: S1 C1 M1 (Jean) M2 (Marie) M3 (Paul) E1 (death) E2 (spouse, a relationship)
 # E3 (name).
@@ -219,7 +219,7 @@ new source "Tribunal de Saverne, jugements 1950" repo D1:
             sued @weber on 12/03/1950 primary direct
                 @jean as Witness age 50y, @juge as Judge
         @jean:
-            named given "Jean", family "Muller" primary direct
+            named first "Jean", last "Muller" primary direct
 new person from @jean proved
 """
 

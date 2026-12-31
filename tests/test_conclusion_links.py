@@ -17,13 +17,13 @@ new source "Register" repo D1:
         @b_jean:
             baptized on 14/02/1785 primary direct
                 @b_nico as Father
-            named given "Jean", family "Muller" primary direct
+            named first "Jean", last "Muller" primary direct
     new citation locator "burial Judith":
         mentions @judith, @jean
         @judith:
             buried on 03/11/1821 primary direct
                 @jean as Witness, @jean as Son of @judith
-            named given "Judith", family "Roth" primary direct
+            named first "Judith", last "Roth" primary direct
 set default questions none
 new person from @b_jean proved
 new person from @judith proved
