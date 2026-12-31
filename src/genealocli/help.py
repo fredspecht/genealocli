@@ -324,7 +324,7 @@ TOPICS = (
               'married MENTION     Marriage       Husband (MENTION : Wife)\n'
               'died                Death          Deceased\n'
               'buried              Burial         Deceased\n'
-              'named               Name           Holder\n'
+              'named "…" "…"       Name           Holder (prénom puis nom, ou first / last)\n'
               'worked as "…"       Occupation     Holder (profession)\n'
               'lived at "…"        Residence      Holder (lieu)\n'
               'testified           Judgment       Witness\n'
@@ -340,7 +340,9 @@ TOPICS = (
             "fait de Jean l'époux et d'Anne l'épouse ; @anne: married @jean as Husband "
             "part de l'épouse. announced est la publication des bans (Banns) d'un "
             "mariage, avec les mêmes rôles : @jean: announced @anne. worked as \"tisserand\" donne la profession, lived at \"Barr\" "
-            "le lieu. Les autres personnes du fait (témoin, déclarant, officiant…) "
+            "le lieu. named \"Frédéric\" \"Specht\" donne le prénom puis le nom, toujours les "
+            "deux ; named first \"Frédéric\" last \"Specht\" les nomme, dans l'ordre voulu, "
+            "et permet de n'en donner qu'un. Les autres personnes du fait (témoin, déclarant, officiant…) "
             "s'écrivent MENTION as ROLE (help roles) ; les liens de famille (père, "
             "mère, conjoint, parrain…) s'écrivent MENTION as LIEN, vers le sujet, ou "
             "MENTION as LIEN of MENTION, et chacun devient une preuve de relation à "
@@ -946,7 +948,7 @@ TOPICS = (
             "voulu (cet ordre est conservé). first, last, nickname et occupation "
             "sont des raccourcis ; attribute TYPE \"valeur\" couvre les autres types "
             "d'attributs connus de la base. Le nom d'une personne est une preuve "
-            "(named, type de fait Name) puis une conclusion (new question Name).",
+            "(named, type de fait Name : named \"prénom\" \"nom\" suffit) puis une conclusion (new question Name).",
        examples=(
            'from C1:\n'
            '    M1:\n'
@@ -1184,7 +1186,7 @@ KEYWORD_DOC = {
     "married": "preuve de mariage (Marriage) : married @épouse",
     "died": "preuve de décès (Death) : le sujet est le défunt",
     "buried": "preuve d'inhumation (Burial) : le sujet est le défunt",
-    "named": "preuve de nom (Name) : first, last…",
+    "named": "preuve de nom (Name) : named \"prénom\" \"nom\", ou first, last…",
     "worked": "preuve de profession (Occupation) : worked as \"…\"",
     "lived": "preuve de résidence (Residence) : lived at \"…\"",
     "testified": "jugement (Judgment) : le sujet est témoin",

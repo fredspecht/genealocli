@@ -47,3 +47,35 @@ def test_offered_by_completion():
     items = [i["text"] for i in complete(text, len(text))["items"]]
     assert "first" in items and "last" in items
     assert "given" not in items and "family" not in items
+
+
+@pytest.mark.parametrize("names", ['"Frédéric" "Specht"', '"Frédéric", "Specht"',
+                                   'first "Frédéric" last "Specht"'])
+def test_named_short_and_keyword_forms_are_equivalent(names):
+    assert attributes(names + ' nickname "Fred" primary direct') == [
+        ("first", "Frédéric"), ("last", "Specht"), ("nickname", "Fred")]
+
+
+@pytest.mark.parametrize("names", ['"Specht"', '"Specht" primary', '"" "Specht"', '"Jean" ""'])
+def test_short_form_needs_both_names(names):
+    with pytest.raises(DslSyntaxError, match='named first "…" or named last "…"'):
+        attributes(names)
+
+
+@pytest.mark.parametrize("names", ['"Jean" "Specht" last "Muller"', '"Jean" "Specht" primary first "Paul"'])
+def test_short_form_and_keywords_do_not_mix(names):
+    with pytest.raises(DslSyntaxError, match="repeats the name"):
+        attributes(names)
+
+
+def test_short_form_is_only_for_named():
+    for text in ('@f:\n    born "Jean" "Specht"', '@f:\n    named "Jean" "Paul" "Specht"',
+                 'new conclusion for Q1 proved "Jean" "Specht"'):
+        with pytest.raises(DslSyntaxError, match="unexpected"):
+            parse(text)
+
+
+def test_completion_after_short_form():
+    text = 'from C1:\n    @f:\n        named "Jean" "Specht" '
+    items = [i["text"] for i in complete(text, len(text))["items"]]
+    assert "primary" in items and "first" not in items and "last" not in items

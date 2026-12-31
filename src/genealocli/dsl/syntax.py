@@ -1323,6 +1323,12 @@ class _Parser:
         elif verb == "lived":
             cur.expect("at")
             got["place_text"] = cur.string('the place as written (lived at "Barr")')
+        elif verb == "named" and cur.peek() is not None and cur.peek().kind == "STRING":
+            got["attributes"].extend(self._full_name(cur))
+
+            def name_twice(tok):
+                self.err(f"'{tok.raw}' repeats the name already written after '{kw.raw}'", tok)
+            handlers.update({"first": name_twice, "last": name_twice})
 
         def quality(tok):
             self._once(got, "quality", tok, "quality (primary/secondary)")
@@ -1379,6 +1385,21 @@ class _Parser:
         got["relations"] = tuple(got["relations"])
         got["attributes"] = tuple(got["attributes"])
         return Evidence(kw.line, code, fact_type, verb=verb, subject=subject, **got)
+
+    def _full_name(self, cur: _Cursor) -> list:
+        """`named "Frédéric" "Specht"`: the first name then the last name,
+        always both. A single string would not say which one it is."""
+        start = cur.peek()
+        first = cur.string()
+        comma, after = cur.peek(), cur.peek(1)
+        if comma is not None and comma.kind == "," and after is not None and after.kind == "STRING":
+            cur.next()
+        tok = cur.peek()
+        last = cur.string() if tok is not None and tok.kind == "STRING" else ""
+        if not first.strip() or not last.strip():
+            self.err('expected the first name then the last name (named "Frédéric" "Specht"); '
+                     'for only one of them, write named first "…" or named last "…"', start)
+        return [Attribute("first", first), Attribute("last", last)]
 
     def _relation_line(self, cur, kw, code, subject):
         """`LINK of MENTION` in a mention block: the subject is LINK of the
