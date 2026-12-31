@@ -9,6 +9,8 @@ const scroller = $("#scroll");
 const menu = $("#completions");
 
 const state = {
+  base: "",           // name of the base of this tab, sent with every request
+  views: {},          // base -> its conversation, pins and history while another is shown
   codes: {},          // code -> kind (source, person...)
   labels: {},         // French labels of the values shown by see
   history: [],        // oldest first
@@ -49,7 +51,7 @@ async function api(path, body) {
   const opts = body === undefined ? {} : {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ base: state.base, ...body }),
   };
   const res = await fetch(path, opts);
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
@@ -194,6 +196,11 @@ const sigBar = $("#signature");
 
 /** The syntax of the statement being typed, under the input. */
 function showSignature(text, sig) {
+  if (/^\s*(use(\s|$)|ls\s+bases\s*$|new\s+base(\s|$))/i.test(text)) {
+    sigBar.replaceChildren(el("span", { class: "dim" },
+      "ls bases : les bases  ·  use NOM : en ouvrir une autre  ·  new base NOM : en créer une  · "), helpLink("help bases"));
+    return;
+  }
   const console_ = /^\s*(pin|unpin(?:\s+all)?)\s*$/i.exec(text);
   if (console_) {
     const what = console_[1].toLowerCase().replace(/\s+/g, " ");
@@ -502,7 +509,7 @@ input.addEventListener("keyup", (e) => {
 
 document.addEventListener("keydown", (e) => {
   // Typing anywhere goes to the prompt, as in a terminal.
-  if (document.activeElement === input || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.activeElement.matches("input, textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key.length === 1 && !window.getSelection().toString()) input.focus();
 });
 
@@ -545,7 +552,9 @@ async function run(text, tokens, opts = {}) {
 
 async function execute(text, tokens, opts, entry, body, out) {
   try {
-    const res = await api("/api/run", { text, remember: !opts.loaded });
+    // Typed before the base had changed: it runs, and shows, in the new one.
+    if (entry.parentNode !== transcript) transcript.append(entry);
+    const res = await api("/api/run", { text, remember: !opts.loaded, script: !!opts.loaded });
     setCodes(res.codes);
     // The change set of an input that changed the base: `undo` greys its card.
     if (res.change_set) entry.dataset.changeSet = res.change_set;
@@ -554,6 +563,11 @@ async function execute(text, tokens, opts, entry, body, out) {
       try { renderTokens(body, (await api("/api/highlight", { text })).tokens); } catch (_) { /* */ }
     }
     if (res.client === "clear") { transcript.replaceChildren(); return; }
+    if (res.client === "use") {
+      await showBase(res.base);
+      entry.remove();
+      return;
+    }
     if (res.client === "json") { toggleJson(); entry.remove(); return; }
     if (res.client === "pin") {
       // pin moves the result: on success both the result and the pin line
@@ -654,6 +668,7 @@ function renderOne(r) {
     case "changed":
       return el("div", { class: "line-ok" }, el("span", { class: "mark" }, "✓ "), linkify(r.message));
     case "table": return renderTable(r);
+    case "bases": return renderBases(r);
     case "person": return renderPerson(r);
     case "citation": return renderCitation(r);
     case "repository": return renderRepository(r);
@@ -2226,11 +2241,153 @@ window.addEventListener("drop", async (e) => {
   }
 });
 
+// ------------------------------------------------------------------ bases
+
+const baseButton = $("#db");
+const baseMenu = $("#base-menu");
+
+/** One base: a link, so that Ctrl + click opens it in another browser tab. */
+function baseRow(b, current) {
+  return el("a", {
+    class: "base-row", href: baseUrl(b.name), title: b.path, "aria-current": b.name === current ? "true" : null,
+    onclick: (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) { closeBases(); return; }
+      e.preventDefault();
+      closeBases();
+      if (b.name !== state.base) changeBase(`use "${b.name}"`, (msg) => transcript.append(el("div", { class: "error" }, msg)));
+      input.focus();
+    },
+  }, el("span", { class: "mark" }, b.name === current ? "✓" : ""), el("span", { class: "n" }, b.name),
+     el("span", { class: "k" }, `${b.persons} personne${b.persons > 1 ? "s" : ""} · ${b.modified}`));
+}
+
+/** Runs `use` or `new base` from the menu, after the statements already sent;
+ *  `refused` shows the message when it fails. */
+function changeBase(command, refused) {
+  const turn = state.queue.then(async () => {
+    try {
+      const res = await api("/api/run", { text: command, remember: false });
+      if (res.client === "use") { await showBase(res.base); return true; }
+      refused(res.error.message);
+    } catch (err) { refused(`Cannot reach the genealocli server (${err.message}).`); }
+    return false;
+  });
+  state.queue = turn;
+  return turn;
+}
+
+const baseUrl = (name) => `?base=${encodeURIComponent(name)}`;
+
+function renderBases(r) {
+  return el("div", { class: "bases" }, el("div", { class: "title" }, "Bases ", el("span", { class: "count" }, `(${r.items.length})`)),
+    r.items.map((b) => baseRow(b, r.current)), el("div", { class: "dim" }, `dossier : ${r.folder}`));
+}
+
+function closeBases() {
+  baseMenu.hidden = true;
+  baseButton.setAttribute("aria-expanded", "false");
+}
+
+async function openBases() {
+  let r;
+  try {
+    const res = await api("/api/run", { text: "ls bases", remember: false });
+    if (res.error) { baseMenu.replaceChildren(el("div", { class: "error" }, res.error.message)); }
+    r = res.results[0];
+  } catch (err) {
+    baseMenu.replaceChildren(el("div", { class: "error" }, `Cannot reach the genealocli server (${err.message}).`));
+  }
+  if (r) {
+    const add = el("button", { class: "base-row", type: "button", onclick: () => { const form = newBaseForm(); add.replaceWith(form); form.querySelector("input").focus(); } },
+      el("span", { class: "mark" }, "+"), "Nouvelle base…");
+    baseMenu.replaceChildren(...r.items.map((b) => baseRow(b, r.current)), el("hr"), add,
+      el("div", { class: "foot" }, /Mac/.test(navigator.platform) ? "Cmd" : "Ctrl", " + clic : ouvrir dans un autre onglet"));
+  }
+  const at = baseButton.getBoundingClientRect();
+  baseMenu.style.left = `${at.left}px`;
+  baseMenu.style.top = `${at.bottom + 6}px`;
+  baseMenu.hidden = false;
+  baseButton.setAttribute("aria-expanded", "true");
+  (baseMenu.querySelector("[aria-current]") || baseMenu.querySelector(".base-row"))?.focus();
+}
+
+/** The name of the base to create, typed in the menu; a refusal shows there. */
+function newBaseForm() {
+  const name = el("input", { type: "text", placeholder: "nom de la nouvelle base", "aria-label": "Nom de la nouvelle base", spellcheck: "false" });
+  const form = el("form", {
+    class: "base-new",
+    onsubmit: async (e) => {
+      e.preventDefault();
+      if (!name.value.trim()) return;
+      baseMenu.querySelector(".error")?.remove();
+      const done = await changeBase(`new base "${name.value.trim()}"`,
+        (msg) => form.after(el("div", { class: "error" }, msg)));
+      if (done) { closeBases(); input.focus(); }
+    },
+  }, el("span", { class: "mark" }, "+"), name);
+  return form;
+}
+
+baseButton.addEventListener("click", () => { if (baseMenu.hidden) openBases(); else closeBases(); });
+document.addEventListener("mousedown", (e) => {
+  if (!baseMenu.hidden && !baseMenu.contains(e.target) && !baseButton.contains(e.target)) closeBases();
+});
+baseMenu.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); closeBases(); baseButton.focus(); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  const rows = [...baseMenu.querySelectorAll(".base-row")];
+  const i = rows.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1);
+  rows[(i + rows.length) % rows.length]?.focus();
+});
+
+// What belongs to one base: P1 is another person in another base, so the
+// results and the pins of a base are never left on the screen of the other.
+const VIEW = { history: () => [], histPos: () => null, draft: () => "", last: () => null, pins: () => 0 };
+
+/** Shows another base in this tab: puts away the conversation, the pins and
+ *  the history of the current one, and brings back those of the other. */
+async function showBase(name) {
+  if (name === state.base) return;
+  const query = baseUrl(name);
+  const [meta, hist] = await Promise.all([api("/api/meta" + query), api("/api/history" + query)]);
+  const old = { talk: document.createDocumentFragment(), pinned: document.createDocumentFragment(),
+                text: input.value, top: scroller.scrollTop };
+  for (const key of Object.keys(VIEW)) old[key] = state[key];
+  old.talk.append(...transcript.childNodes);
+  old.pinned.append(...pinPanel.childNodes);
+  state.views[state.base] = old;
+  const view = state.views[name];
+  delete state.views[name];
+  for (const [key, empty] of Object.entries(VIEW)) state[key] = view ? view[key] : empty();
+  state.history = hist.items;
+  state.histPos = null;
+  setBase(meta);
+  if (view) {
+    transcript.append(view.talk);
+    pinPanel.append(view.pinned);
+    scroller.scrollTop = view.top;
+  } else {
+    welcome(meta);
+    paintPins();
+  }
+  setInput(view ? view.text : "");
+}
+
+function setBase(meta) {
+  state.base = meta.db;
+  baseButton.textContent = meta.db;
+  baseButton.title = `${meta.path} · changer de base`;
+  document.title = `genealocli · ${meta.db}`;
+  window.history.replaceState(null, "", baseUrl(meta.db));
+  setCodes(meta.codes);
+}
+
 function welcome(meta) {
   transcript.append(el("div", { class: "welcome" },
     el("div", {}, el("span", { class: "spark" }, "✻ "), el("b", {}, "genealocli"),
       el("span", { class: "dim" }, `  v${meta.version}`)),
-    el("div", {}, "base: ", meta.db),
+    el("div", {}, "base : ", meta.db),
     el("div", { class: "dim" },
       "Tapez une instruction du DSL. ", helpLink("help"), " : aide, ",
       helpLink("help example"), " : scénario complet. Cliquez un code pour l'ouvrir.")));
@@ -2238,13 +2395,23 @@ function welcome(meta) {
 
 async function init() {
   try {
-    const [meta, hist] = await Promise.all([api("/api/meta"), api("/api/history")]);
-    $("#db").textContent = meta.db;
-    document.title = `genealocli · ${meta.db}`;
-    setCodes(meta.codes);
+    // ?base=NAME: the base of this tab, kept when the page is reloaded
+    const asked = new URLSearchParams(location.search).get("base");
+    let meta = null;
+    let missing = false;
+    if (asked) {
+      try { meta = await api("/api/meta" + baseUrl(asked)); }
+      catch (err) { if (!err.message.startsWith("404")) throw err; missing = true; }
+    }
+    meta = meta || await api("/api/meta");
+    state.history = (await api("/api/history" + baseUrl(meta.db))).items;
+    setBase(meta);
     state.labels = meta.labels || {};
-    state.history = hist.items;
     welcome(meta);
+    if (missing) {
+      transcript.append(el("div", { class: "note" },
+        `La base « ${asked} » n'existe pas dans ce dossier : la base « ${meta.db} » est ouverte à la place.`));
+    }
     paintPins();
   } catch (err) {
     transcript.append(el("div", { class: "error" }, `Cannot reach the genealocli server: ${err.message}`));

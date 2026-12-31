@@ -19,7 +19,7 @@ Dépendance : `pygments` (coloration). Le serveur web n'utilise que la biblioth�
 ## Utilisation
 
 ```bash
-genealocli                                   # ouvre http://localhost:8765/ sur ./genealogy.db (créée si absente)
+genealocli                                   # ouvre http://localhost:8765/ sur la dernière base utilisée (la première fois : ./genealogy.db, créée si absente)
 genealocli --db :memory:                     # base jetable
 genealocli --db test.db --load examples/a_frederic_specht.gen   # exécute un script avant de démarrer
 genealocli --db test.db --port 9000 --no-browser
@@ -31,7 +31,7 @@ On tape des instructions du DSL en bas de page ; chaque résultat s'affiche comm
 
 - coloration syntaxique pendant la saisie ;
 - complétion par Tab des mots-clés et des codes existants (menu quand il y a plusieurs choix, avec le type de chaque code) ;
-- historique gardé dans `~/.genealocli_history` (même fichier qu'avant : l'historique de l'ancienne console du terminal est conservé) ;
+- historique propre à chaque base, gardé dans `~/.genealocli/history/` (la première base ouverte garde l'ancien fichier commun `~/.genealocli_history`) ;
 - résultats dessinés, en français : tableaux pour `ls`, fiches pour `see P1` (naissance et décès sur la ligne du nom, chronologie de la famille en lignes de vie aux noms cliquables, la ligne de la personne colorée selon son lieu de vie, mentions en tableau, questions en tableau question, conclusion, évaluation (icône statut et confiance), preuves, toutes les conclusions de chaque question une ligne chacune, retenue puis proposées puis écartées), `see S1`, `see C1` et `see M1` (enchaînement source → citations → mentions → personnes dessiné en arbre, l'élément affiché mis en valeur par une pilule (code et libellé), les branches hors de son chemin repliées), `see Q1` (cheminement d'une question en colonnes : conclusions concurrentes, preuves pour et contre, citations et sources, mentions et personnes, liens entre conclusions) ;
 - questions d'une nouvelle personne : toute création de personne crée aussitôt les questions des types par défaut (réglés par `set default questions`), affichées sous `created person P3` ;
 - codes cliquables : une personne, une source, une citation, une mention, une preuve ou une question lance `see`, les autres codes s'insèrent dans la saisie ;
@@ -39,6 +39,18 @@ On tape des instructions du DSL en bas de page ; chaque résultat s'affiche comm
 - `pin` épingle dans le panneau de droite une copie figée du résultat de la dernière commande ; les épingles s'empilent (la plus récente en haut), × en retire une, `unpin` retire la dernière épinglée et `unpin all` les retire toutes.
 
 Le serveur écoute sur 127.0.0.1 (ce seul ordinateur) et refuse les requêtes venant d'autres sites.
+
+### Plusieurs bases
+
+Une base est un fichier `.db`. Le nom de la base, en haut de l'écran, ouvre le menu des bases du dossier : un clic change de base, Ctrl + clic l'ouvre dans un autre onglet, « Nouvelle base… » en crée une. Au clavier :
+
+| Saisie | Effet |
+|---|---|
+| `ls bases` | bases du dossier de la base ouverte au démarrage, avec leur nombre de personnes et leur date de modification |
+| `use muller-roth` | ouvre une autre base (noms proposés pendant la saisie) |
+| `new base essais` | crée `essais.db` dans ce dossier et l'ouvre |
+
+Chaque base garde sa conversation, ses épingles, son historique et son `undo` ; chaque onglet du navigateur reste sur sa base (`?base=…` dans l'adresse). Ces commandes sont hors de la grammaire : elles s'écrivent seules et un script `.gen` les refuse. La dernière base utilisée est retenue dans `~/.genealocli/state.json`. Renommer ou supprimer une base se fait sur son fichier, serveur arrêté.
 
 ### Aide (en français)
 

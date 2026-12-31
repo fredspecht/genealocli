@@ -13,12 +13,13 @@
 <header class="bar">
   <span class="brand"><span class="spark">✻</span> genealocli</span>
   <span class="sep">·</span>
-  <span id="db" class="dim" title="SQLite base"></span>
+  <button id="db" type="button" aria-haspopup="true" aria-expanded="false"></button>
   <span id="count" class="dim"></span>
   <span class="grow"></span>
   <button id="style-toggle" class="btn" title="Style serif (Source Serif, fond ivoire) ou style actuel">Aa serif</button>
   <button id="json-toggle" class="btn" title="Raw JSON view of the results (.json)">json</button>
 </header>
+<div id="base-menu" hidden></div>
 
 <div class="panels">
 <main id="scroll" class="panel panel-left">

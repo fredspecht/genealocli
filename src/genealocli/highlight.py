@@ -43,6 +43,9 @@ class GenealogyDslLexer(RegexLexer):
         "root": [
             (r"^\.[a-z]+.*$", MetaCommand),                  # console commands (.help, .load)
             (r"(?im)^(?:pin|unpin(?:[ \t]+all)?)(?=[ \t]*$)", Keyword),  # console commands
+            (r"(?im)^use(?=[ \t]|$)", Keyword),
+            (r"(?im)^(ls)([ \t]+)(bases)(?=[ \t]*$)", bygroups(Keyword, Whitespace, Keyword)),
+            (r"(?im)^(new)([ \t]+)(base)(?=[ \t]|$)", bygroups(Keyword, Whitespace, Keyword)),
             (r"\s+", Whitespace),
             (r'"""[\s\S]*?"""', String),                   # transcription on several lines
             (r'"""[\s\S]*', String),                         # ... still being typed

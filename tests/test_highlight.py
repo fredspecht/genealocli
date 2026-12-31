@@ -45,6 +45,6 @@ def test_history_file_keeps_its_format(tmp_path):
 
 def test_launch_options():
     args = build_parser().parse_args([])
-    assert (args.db, args.port, args.host, args.no_browser) == ("genealogy.db", 8765, "127.0.0.1", False)
+    assert (args.db, args.port, args.host, args.no_browser) == (None, 8765, "127.0.0.1", False)
     args = build_parser().parse_args(["--db", "x.db", "web", "--port", "0", "--load", "a.gen"])
     assert (args.db, args.port, args.load) == ("x.db", 0, ["a.gen"])

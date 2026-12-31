@@ -3,25 +3,31 @@
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 from pathlib import Path
 
 from . import __version__
-from .database import connect
+from .bases import Memory
 from .dsl.syntax import DslSyntaxError
-from .executor import DslError, Executor
+from .executor import DslError
 
 DEFAULT_DB = "genealogy.db"
-HISTORY_FILE = Path.home() / ".genealocli_history"
+HOME = Path.home() / ".genealocli"                  # last base used, history of each base
+OLD_HISTORY = Path.home() / ".genealocli_history"   # one history for all bases, before
 
 
 def _cmd_web(args) -> int:
-    from .web.server import serve
+    from .web.server import Bases, serve
 
-    conn = connect(args.db, check_same_thread=False)
-    history = None if args.db == ":memory:" else HISTORY_FILE
+    memory = Memory(HOME, OLD_HISTORY)
+    try:
+        bases = Bases.start(args.db or memory.last() or DEFAULT_DB, memory)
+    except (OSError, sqlite3.Error) as exc:
+        print(f"cannot open the base: {exc}", file=sys.stderr)
+        return 1
     if args.load:
-        executor = Executor(conn)
+        executor = bases.get().executor
         for path in args.load:
             try:
                 for _ in executor.run(Path(path).read_text(encoding="utf-8")):
@@ -33,8 +39,7 @@ def _cmd_web(args) -> int:
                 print(f"{path}: {exc.pretty()}", file=sys.stderr)
                 return 1
     try:
-        serve(conn, args.db, host=args.host, port=args.port,
-              open_browser=not args.no_browser, history_file=history)
+        serve(bases, host=args.host, port=args.port, open_browser=not args.no_browser)
     except OSError as exc:
         print(f"cannot listen on {args.host}:{args.port}: {exc.strerror or exc}", file=sys.stderr)
         return 1
@@ -46,9 +51,9 @@ def _web_options(p: argparse.ArgumentParser, default=None) -> None:
     sub-command, so that options given before it are not overwritten."""
     def d(value):
         return value if default is None else default
-    p.add_argument("--db", default=d(DEFAULT_DB),
-                   help=f"SQLite file (created if missing; default {DEFAULT_DB}; "
-                        "':memory:' for a throw-away base)")
+    p.add_argument("--db", default=d(None),
+                   help=f"SQLite file (created if missing; by default the last base used, "
+                        f"else {DEFAULT_DB}; ':memory:' for a throw-away base)")
     p.add_argument("--port", type=int, default=d(8765), help="port (default 8765; 0 picks a free one)")
     p.add_argument("--host", default=d("127.0.0.1"),
                    help="address to listen on (default 127.0.0.1, this computer only)")

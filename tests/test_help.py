@@ -105,7 +105,7 @@ def _texts(text, conn, kind=None):
 
 def test_completion_follows_the_grammar(base):
     assert _texts("ls ", base) == ["citations", "evidences", "hypotheses", "places", "questions",
-                                     "repositories", "searches", "sources", "todo"]
+                                     "repositories", "searches", "sources", "todo", "bases"]
     assert sorted(_texts("ls evidences of ", base)) == ["C1", "C2", "P1", "S1", "S2"]
     assert _texts("ls citations of ", base) == ["S1", "S2"]
     assert _texts("ls questions of ", base) == ["P1"]
@@ -120,7 +120,7 @@ def test_completion_follows_the_grammar(base):
     assert all(c[0] in "KM" for c in retain)
     assert "as" in _texts("retain M1 ", base)
     assert _texts("new ", base) == ["citation", "conclusion", "hypothesis", "note", "person",
-                                    "place", "question", "repo", "repository", "search", "source"]
+                                    "place", "question", "repo", "repository", "search", "source", "base"]
     assert _texts("K9 = new conclusion for Q1 retained ", base) == [
         "improbable", "possible", "probable", "proved"]
     assert "replaces" in _texts("link K1 ", base)
