@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from helpers import connect
-from genealocli.web.server import Console, highlight_tokens, is_complete, make_server
+from genealocli.web.server import Bases, Console, highlight_tokens, is_complete, make_server
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 
@@ -135,7 +135,7 @@ def test_complete(console):
 
 @pytest.fixture
 def server(console):
-    srv = make_server(console, "127.0.0.1", 0)
+    srv = make_server(Bases(console), "127.0.0.1", 0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}"
     srv.shutdown()

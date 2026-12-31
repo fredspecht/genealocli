@@ -509,6 +509,26 @@ def _declared_mentions(text: str) -> list:
     return found
 
 
+_USE = re.compile(r"\s*use\s+(\S.*)?$", re.I)
+
+
+def complete_base(text: str, pos: int, bases) -> Optional[dict]:
+    """The bases offered after `use` while its name is typed; choosing one
+    opens it. `bases` lists them. None for any other text."""
+    m = _USE.match(text) if pos == len(text) and "\n" not in text else None
+    if m is None:
+        return None
+    word = (m.group(1) or "").strip().strip('"')
+    found = [b for b in bases() if word.casefold() in b["name"].casefold()]
+    # the name typed in full, then those that begin with the word
+    found.sort(key=lambda b: (b["name"].casefold() != word.casefold(),
+                              not b["name"].casefold().startswith(word.casefold())))
+    return {"start": m.start(1) if m.group(1) else pos, "word": word, "search": True,
+            "items": [{"text": b["name"], "kind": "base", "run": True, "command": f'use "{b["name"]}"',
+                       "meta": f"{b['persons']} personne{'s' if b['persons'] > 1 else ''} · {b['modified']}"}
+                      for b in found]}
+
+
 def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
              codes: Optional[dict] = None, names: Optional[dict] = None) -> dict:
     """Completions at `pos`: {'start', 'word', 'items': [{'text', 'kind', 'meta'}]}.
@@ -539,6 +559,8 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
         if "all".startswith(word.lower()) and word.lower() != "all":
             out["items"] = [{"text": "all", "kind": "keyword", "meta": KEYWORD_DOC["unpin all"]}]
         return out
+    # the console commands `ls bases`, `new base`, alone on the first line
+    bases_word = {"ls": "bases", "new": "base"}.get(prefix.strip().lower()) if "\n" not in text else None
     codes = _codes(conn) if codes is None else codes
     codes = {**codes, **_names(prefix, names, codes)}
     if not _valid_before(prefix):
@@ -660,11 +682,14 @@ def complete(text: str, pos: int, conn: Optional[sqlite3.Connection] = None,
                 else "keyword")
         items.append({"text": _MULTI.get(k, k), "kind": kind,
                       "meta": KEYWORD_DOC.get(k, "")})
+    if bases_word and bases_word.startswith(low) and bases_word != low:
+        items.append({"text": bases_word, "kind": "keyword", "meta": KEYWORD_DOC[bases_word]})
     if not prefix.strip():       # console commands, alone on the first line
         items += [{"text": k, "kind": "keyword", "meta": KEYWORD_DOC.get(k, "")}
                   for k in CONSOLE_COMMANDS if " " not in k and k.startswith(low) and k != low]
-        if "find".startswith(low) and low != "find" and "\n" not in prefix:
-            items.append({"text": "find", "kind": "keyword", "meta": KEYWORD_DOC.get("find", "")})
+        for k in ("find", "use"):
+            if k.startswith(low) and low != k and "\n" not in prefix:
+                items.append({"text": k, "kind": "keyword", "meta": KEYWORD_DOC.get(k, "")})
 
     out["items"] = items
     return out

@@ -1113,6 +1113,25 @@ TOPICS = (
        aliases=("exemple", "exemples", "examples", "scénario", "tutoriel", "tutorial",
                 "démarrer", "start")),
 
+    _T("bases", "bases : plusieurs bases de données", "Guides",
+       "lister, ouvrir et créer des bases ; passer de l'une à l'autre",
+       syntax='ls bases          liste les bases du dossier\n'
+              'use NOM           ouvre une autre base\n'
+              'new base NOM      crée une base et l\'ouvre',
+       text="Une base est un fichier .db ; la liste montre celles du dossier de la base "
+            "ouverte au démarrage. Le nom de la base, en haut de l'écran, ouvre le même choix : un clic "
+            "change de base, Ctrl + clic (Cmd + clic sur Mac) l'ouvre dans un autre onglet du "
+            "navigateur, où les deux bases restent côte à côte. Chaque base garde sa "
+            "conversation, ses épingles, son historique de saisie et son undo. Après use, le menu "
+            "propose les bases pendant la saisie ; le nom s'écrit avec ou sans guillemets. "
+            "Ces commandes s'écrivent seules sur leur ligne et sont refusées dans un script .gen. "
+            "Au démarrage, genealocli rouvre la dernière base utilisée ; "
+            "genealocli --db FICHIER en choisit une autre. Pour renommer ou supprimer une base, "
+            "arrêtez le serveur puis renommez ou supprimez son fichier.",
+       see=("console", "undo"),
+       aliases=("base", "use", "ls bases", "new base", "base de données", "database",
+                "changer de base", "nouvelle base")),
+
     _T("console", "console : touches et commandes", "Guides",
        "saisie, blocs, complétion, historique et commandes de la console",
        syntax='help [SUJET]      aide sur le DSL (aussi : aide, ?, .help)\n'
@@ -1121,6 +1140,9 @@ TOPICS = (
               '.clear            efface l\'écran (aussi Ctrl+L)\n'
               'undo              annule la dernière saisie qui a modifié la base\n'
               'redo              refait la dernière saisie annulée\n'
+              'ls bases          liste les bases (help bases)\n'
+              'use NOM           ouvre une autre base\n'
+              'new base NOM      crée une base et l\'ouvre\n'
               'pin               déplace à droite le résultat de la dernière commande\n'
               'unpin             retire la dernière épingle\n'
               'unpin all         retire toutes les épingles',
@@ -1143,7 +1165,7 @@ TOPICS = (
             "(flèche Haut) pour la revoir. Une épingle est une copie "
             "figée : elle ne change pas si la base change ensuite.",
        examples=('help verbs', 'help dates', 'help example'),
-       see=("example", "codes"),
+       see=("example", "codes", "bases"),
        aliases=("aide", "help", "touches", "clavier", "commandes", "commande",
                 "raccourcis", "keys", "load", "json", "pin", "unpin", "épingler",
                 "épingle", "désépingler")),
@@ -1239,6 +1261,8 @@ KEYWORD_DOC = {
     "set": "set default questions : questions par défaut",
     "undo": "annuler la dernière saisie qui a modifié la base",
     "redo": "refaire la dernière saisie annulée",
+    "bases": "les bases du dossier", "base": "créer une base et l'ouvrir",
+    "use": "ouvrir une autre base",
     "pin": "déplacer à droite le résultat de la dernière commande",
     "unpin": "retirer la dernière épingle du panneau droit",
     "unpin all": "retirer toutes les épingles du panneau droit",

@@ -3,12 +3,15 @@
 It runs the parser, the executor and the lexer of the DSL and adds a JSON API
 in front of them:
 
-  GET  /api/meta                 base name, codes in the base with their kind
-  GET  /api/history              history of the commands (~/.genealocli_history)
+  GET  /api/meta?base=NAME       base name, codes in the base with their kind
+  GET  /api/history?base=NAME    history of the commands of the base
   POST /api/highlight {text,pos} tokens of the text, with their colour class,
                                  and the syntax of the statement at the cursor
   POST /api/complete {text,pos}  what the grammar accepts at the cursor
   POST /api/run {text}           runs statements or a console command
+
+Several bases can be open at once: each request names its own (`base`), so
+that two browser tabs work on two bases. Without a name, the last base used.
 
 Standard library only (http.server). The server listens on 127.0.0.1 by
 default and refuses requests whose Host is not local, so that another web
@@ -22,6 +25,7 @@ import json
 import re
 import sqlite3
 import threading
+import urllib.parse
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,8 +37,9 @@ from pygments.token import Comment, Error, Keyword, Literal, Name, Number, Opera
 
 from .. import __version__
 from ..fr import LABELS
-from ..assist import complete, hint_topic, signature
-from ..database import CODED_TABLES, resolve
+from ..assist import complete, complete_base, hint_topic, signature
+from ..bases import MEMORY, BaseError, Folder, Memory, base_command, base_name
+from ..database import CODED_TABLES, connect, resolve
 from ..queries import linked_mentions
 from ..dsl.syntax import KEYWORDS, console_command, in_triple_string, mask_triple_strings
 from ..executor import DslError, DslSyntaxError, Executor
@@ -135,9 +140,10 @@ class Console:
     """The state of one web console: a base, its executor and its history."""
 
     def __init__(self, conn: sqlite3.Connection, db_label: str,
-                 history_file: Optional[Path] = None) -> None:
+                 history_file: Optional[Path] = None, path: Optional[Path] = None) -> None:
         self.conn = conn
         self.db_label = db_label
+        self.path = path            # None for a base in memory
         self.executor = Executor(conn)
         self.history_file = history_file
         self.lock = threading.Lock()
@@ -154,7 +160,8 @@ class Console:
 
     def meta(self) -> dict:
         with self.lock:
-            return {"version": __version__, "db": self.db_label, "codes": self.codes(),
+            return {"version": __version__, "db": self.db_label,
+                    "path": str(self.path or self.db_label), "codes": self.codes(),
                     "keywords": sorted(KEYWORDS), "labels": LABELS}
 
     def complete(self, text: str, pos: int) -> dict:
@@ -273,6 +280,103 @@ class Console:
         return out
 
 
+class Bases:
+    """The consoles of the bases of one folder, each opened when first used."""
+
+    def __init__(self, first: Console, folder: Optional[Folder] = None,
+                 memory: Optional[Memory] = None) -> None:
+        self.folder = folder or Folder(str(first.path or MEMORY))
+        self.memory = memory or Memory(None)
+        self.lock = threading.RLock()
+        self.consoles = {first.db_label: first}
+        self.current = first.db_label         # the last one used
+        self._used(first)
+
+    @classmethod
+    def start(cls, db: str, memory: Memory) -> "Bases":
+        """Opens (and creates if needed) the base given on the command line."""
+        folder = Folder(db)
+        return cls(cls._open(folder.start, memory), folder, memory)
+
+    @staticmethod
+    def _open(path: Optional[Path], memory: Memory) -> Console:
+        conn = connect(str(path or MEMORY), check_same_thread=False)
+        return Console(conn, base_name(path) if path else MEMORY, memory.history(path), path)
+
+    def _used(self, console: Console) -> None:
+        self.current = console.db_label
+        if console.path:
+            self.memory.use(console.path)
+
+    def get(self, name: str = "") -> Console:
+        """The console of a base (the last used without a name). Raises
+        BaseError when it does not exist, or no longer does."""
+        with self.lock:
+            name = name or self.current
+            console = self.consoles.get(name)
+            if console and (console.path is None or console.path.is_file()):
+                return console
+            if console:                    # its file was removed or renamed
+                del self.consoles[name]
+                with console.lock:
+                    console.conn.close()
+            path = self.folder.find(name)
+            name = base_name(path)         # `name` may differ by its case
+            if name not in self.consoles:
+                try:
+                    self.consoles[name] = self._open(path, self.memory)
+                except sqlite3.Error as exc:
+                    raise BaseError(f"impossible d'ouvrir {path.name} : {exc}") from exc
+            return self.consoles[name]
+
+    def create(self, name: str) -> Console:
+        with self.lock:
+            path = self.folder.new(name)
+            try:
+                console = self._open(path, self.memory)
+            except sqlite3.Error as exc:
+                raise BaseError(f"impossible de créer {path.name} : {exc}") from exc
+            self.consoles[console.db_label] = console
+            return console
+
+    def list(self) -> list:
+        with self.lock:
+            items = self.folder.list()
+            memory = self.consoles.get(MEMORY)
+            if memory:
+                with memory.lock:
+                    n = memory.conn.execute("SELECT COUNT(*) FROM person").fetchone()[0]
+                items.insert(0, {"name": MEMORY, "path": MEMORY, "persons": n, "modified": "non enregistrée"})
+            return items
+
+    def run(self, base: str, text: str, remember: bool = True, script: bool = False) -> dict:
+        """Runs a text on a base, or a command on the bases themselves. A
+        `script` (a file dropped on the page) cannot hold these commands."""
+        try:
+            console = self.get(base)
+            command = None if script else base_command(text)
+            if command is None:
+                self._used(console)
+                return console.run(text, remember)
+            if remember:
+                console.remember(text.strip())
+            verb, name = command
+            if verb == "ls":
+                return {"results": [{"result": "bases", "current": console.db_label,
+                                     "folder": str(self.folder.path), "items": self.list()}]}
+            if not name:
+                raise BaseError("use : donnez le nom de la base à ouvrir (ls bases les liste)" if verb == "use"
+                                else "new base : donnez le nom de la base à créer (new base muller-roth)")
+            console = self.get(name) if verb == "use" else self.create(name)
+            self._used(console)
+            return {"results": [], "client": "use", "base": console.db_label, "created": verb == "new"}
+        except (BaseError, OSError) as exc:
+            return {"results": [], "error": {"message": str(exc), "topic": "bases"}}
+
+    def complete(self, base: str, text: str, pos: int) -> dict:
+        return complete_base(text, pos, self.list) or self.get(base).complete(text, pos)
+
+
 # ---------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------
@@ -292,7 +396,7 @@ def _static(name: str) -> Optional[bytes]:
 
 
 class Handler(BaseHTTPRequestHandler):
-    console: Console
+    bases: Bases
     check_host = True
     server_version = f"genealocli/{__version__}"
 
@@ -322,11 +426,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._host_ok():
             return self._json({"error": "forbidden host"}, HTTPStatus.FORBIDDEN)
-        path = self.path.split("?", 1)[0]
-        if path == "/api/meta":
-            return self._json(self.console.meta())
-        if path == "/api/history":
-            return self._json({"items": self.console.history()})
+        path, _, query = self.path.partition("?")
+        if path in ("/api/meta", "/api/history"):
+            try:
+                console = self.bases.get(urllib.parse.parse_qs(query).get("base", [""])[0])
+            except (BaseError, OSError) as exc:
+                return self._json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+            return self._json(console.meta() if path == "/api/meta" else {"items": console.history()})
         name = "index.html" if path == "/" else path.lstrip("/")
         body = _static(name)
         if body is None:
@@ -345,24 +451,29 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length") or 0)
             data = json.loads(self.rfile.read(length) or b"{}")
             text = str(data.get("text", ""))
+            base = str(data.get("base") or "")
         except (ValueError, AttributeError):
             return self._json({"error": "bad JSON"}, HTTPStatus.BAD_REQUEST)
         path = self.path.split("?", 1)[0]
         if path == "/api/run":
-            return self._json(self.console.run(text, remember=bool(data.get("remember", True))))
+            return self._json(self.bases.run(base, text, remember=bool(data.get("remember", True)),
+                                             script=bool(data.get("script", False))))
         if path == "/api/highlight":
             pos = int(data.get("pos", len(text)))
             return self._json({"tokens": highlight_tokens(text), "complete": is_complete(text),
                                "signature": signature_data(text, max(0, min(pos, len(text))))})
         if path == "/api/complete":
             pos = int(data.get("pos", len(text)))
-            return self._json(self.console.complete(text, max(0, min(pos, len(text)))))
+            try:
+                return self._json(self.bases.complete(base, text, max(0, min(pos, len(text)))))
+            except (BaseError, OSError) as exc:
+                return self._json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
         return self._json({"error": "not found"}, HTTPStatus.NOT_FOUND)
 
 
-def make_server(console: Console, host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
+def make_server(bases: Bases, host: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
     handler = type("ConsoleHandler", (Handler,), {
-        "console": console,
+        "bases": bases,
         "check_host": host in ("127.0.0.1", "localhost", "::1"),
     })
     server = ThreadingHTTPServer((host, port), handler)
@@ -370,13 +481,11 @@ def make_server(console: Console, host: str = "127.0.0.1", port: int = 8765) -> 
     return server
 
 
-def serve(conn: sqlite3.Connection, db_label: str, host: str = "127.0.0.1", port: int = 8765,
-          open_browser: bool = True, history_file: Optional[Path] = None) -> None:
-    console = Console(conn, db_label, history_file)
-    server = make_server(console, host, port)
+def serve(bases: Bases, host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) -> None:
+    server = make_server(bases, host, port)
     shown = "localhost" if host in ("127.0.0.1", "::1") else host
     url = f"http://{shown}:{server.server_address[1]}/"
-    print(f"genealocli web console on {url}  (base: {db_label})")
+    print(f"genealocli web console on {url}  (base: {bases.get().path or MEMORY})")
     print("Ctrl-C to stop.")
     if open_browser:
         threading.Timer(0.3, webbrowser.open, args=(url,)).start()
